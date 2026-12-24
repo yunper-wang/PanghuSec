@@ -1,0 +1,105 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing Git tag to create or update a GitHub Release for (e.g. v1.8.3)'
+        required: true
+        type: string
+
+concurrency:
+  group: release-${{ github.workflow }}-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  github-release:
+    name: Publish GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository with full tag history
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Prepare release metadata and notes
+        id: prep
+        env:
+          RAW_TAG: ${{ inputs.tag || github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          TAG="${RAW_TAG#refs/tags/}"
+          if ! git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            echo "Tag ${TAG} does not exist in repository" >&2
+            exit 1
+          fi
+
+          # Find previous version tag reachable before this tag for compare URL
+          PREV_TAG="$(git tag --merged "${TAG}^" --list 'v*.*.*' --sort=-version:refname 2>/dev/null | head -n 1 || true)"
+
+          NOTES_FILE="$(mktemp)"
+          bash scripts/extract-release-notes.sh "${TAG}" "${REPO}" "${PREV_TAG}" > "${NOTES_FILE}"
+
+          HAS_NOTES="false"
+          if [ -s "${NOTES_FILE}" ]; then
+            HAS_NOTES="true"
+          fi
+
+          PRERELEASE="false"
+          case "${TAG}" in
+            *-*) PRERELEASE="true" ;;
+          esac
+
+          {
+            echo "tag=${TAG}"
+            echo "prev_tag=${PREV_TAG}"
+            echo "notes_file=${NOTES_FILE}"
+            echo "has_notes=${HAS_NOTES}"
+            echo "prerelease=${PRERELEASE}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ steps.prep.outputs.tag }}
+          NOTES_FILE: ${{ steps.prep.outputs.notes_file }}
+          HAS_NOTES: ${{ steps.prep.outputs.has_notes }}
+          PRERELEASE: ${{ steps.prep.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          if gh release view "${TAG}" -R "${REPO}" >/dev/null 2>&1; then
+            echo "Updating existing GitHub Release ${TAG}..."
+            EDIT_ARGS=(release edit "${TAG}" -R "${REPO}" --title "${TAG}")
+            if [ "${HAS_NOTES}" = "true" ]; then
+              EDIT_ARGS+=(--notes-file "${NOTES_FILE}")
+            fi
+            if [ "${PRERELEASE}" = "true" ]; then
+              EDIT_ARGS+=(--prerelease)
+            else
+              EDIT_ARGS+=(--latest)
+            fi
+            gh "${EDIT_ARGS[@]}"
+          else
+            echo "Creating GitHub Release ${TAG}..."
+            CREATE_ARGS=(release create "${TAG}" -R "${REPO}" --title "${TAG}" --verify-tag)
+            if [ "${HAS_NOTES}" = "true" ]; then
+              CREATE_ARGS+=(--notes-file "${NOTES_FILE}")
+            else
+              CREATE_ARGS+=(--generate-notes)
+            fi
+            if [ "${PRERELEASE}" = "true" ]; then
+              CREATE_ARGS+=(--prerelease)
+            else
+              CREATE_ARGS+=(--latest)
+            fi
+            gh "${CREATE_ARGS[@]}"
+          fi
