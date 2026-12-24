@@ -1,0 +1,87 @@
+# Runtime data
+data/
+docker-data/
+chat_uploads/
+*.db
+*.db-shm
+*.db-wal
+*.db-journal
+*.instance.lock
+*.sqlite
+*.sqlite3
+
+# Local configuration and secrets
+config.yaml
+config.local.yaml
+config.yaml.backup
+*.backup
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+
+# Upgrade / settings backups
+.upgrade-backup/
+
+# Agent runtime task boards under skills_dir
+skills/.agent/
+
+# Build outputs
+panghusec-server
+panghusec-server.exe
+cyberstrike-ai
+cyberstrike-ai.exe
+csai-server
+*.test
+bin/
+dist/
+build/
+.build/
+target/
+.gradle/
+coverage.out
+coverage.html
+
+# One-click update artifacts (internal/update): machine-local, written at the install root
+.update-lock
+.update-rollback-pending.json
+.update-rollback-pending.json.tmp
+.update-staging/
+.update-backup/
+.update-state.json
+.update-state.json.tmp
+.update-build-pending
+.update-build-pending.tmp
+panghusec-server.prev
+cyberstrike-ai.prev
+
+# Logs and temporary files
+/log/
+*.log
+*.bak
+*~
+tmp/
+temp/
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Node / browser extension
+node_modules/
+/web/frontend/test-results/
+/web/frontend/playwright-report/
+
+# macOS / Windows / editors
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+
+/web/frontend/node_modules

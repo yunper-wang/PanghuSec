@@ -1,0 +1,72 @@
+[package]
+# Internal crate name intentionally kept as `csai-server` for the PanghuSec
+# rename: it is not user-facing, and renaming it would churn every
+# `csai_server::` import, Cargo.lock entry and doc path for no benefit.
+# The shipped binary is `panghusec-server` (see [[bin]] below).
+name = "csai-server"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "PanghuSec server: Rust security agent platform backend"
+
+[[bin]]
+name = "panghusec-server"
+path = "src/main.rs"
+
+[dependencies]
+async-trait.workspace = true
+aes.workspace = true
+futures-util.workspace = true
+aes-gcm.workspace = true
+argon2.workspace = true
+agent-core = { path = "../agent-core" }
+agent-builtin-tools = { path = "../agent-builtin-tools" }
+agent-provider = { path = "../agent-provider" }
+agent-runtime = { path = "../agent-runtime" }
+agent-session = { path = "../agent-session" }
+agent-tools = { path = "../agent-tools" }
+agent-tool-recipes = { path = "../agent-tool-recipes" }
+axum.workspace = true
+axum-server.workspace = true
+base64 = "0.22"
+bcrypt.workspace = true
+cbc.workspace = true
+chrono.workspace = true
+dingtalk-stream-sdk = "0.2"
+encoding_rs.workspace = true
+flate2.workspace = true
+hex.workspace = true
+image.workspace = true
+ipnet = "2"
+jsonschema.workspace = true
+open-lark = { version = "0.14", default-features = false, features = ["im", "websocket"] }
+qqbot-sdk-rs = "0.6"
+reqwest.workspace = true
+rustls.workspace = true
+rand.workspace = true
+rcgen.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+serde_yaml.workspace = true
+psl.workspace = true
+sha2.workspace = true
+sha1.workspace = true
+sqlx.workspace = true
+subtle.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tokio-rustls.workspace = true
+tokio-stream.workspace = true
+tokio-tungstenite.workspace = true
+tokio-util.workspace = true
+tar.workspace = true
+tower-http.workspace = true
+url.workspace = true
+uuid.workspace = true
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[dev-dependencies]
+tokio-tungstenite.workspace = true
+tower.workspace = true
