@@ -11,12 +11,15 @@ import {
   Switch, Table, Tag, Textarea, Toolbar, useToast
 } from './ui.jsx';
 import { sortRows } from './DataTable.jsx';
+import { ListViewTabs } from './ListPattern.jsx';
+import { clampPage } from '../lib/list-state.js';
 import { Icon } from './icons.jsx';
 
 /**
- * 通用资源页引擎 v2：列表 + 搜索/筛选 chips + 排序 + 分页 + 详情抽屉 +
- * 新建/编辑表单 + 删除/批量操作 + 保存视图 + URL hash 同步。
- * v1 props 全部兼容；新增可选 props 见文件末尾规格注释。
+ * 通用资源页引擎 v3（结构级重设计 v2「盾牌指挥台」）：页头面板+统计条 /
+ * 筛选胶囊带+已生效 chips / 表格 / 详情抽屉（状态摘要+字段磁贴+原始数据
+ * 折叠区）/ 新建编辑表单 + 删除/批量操作 + 保存视图 + URL hash 同步。
+ * 全部既有 props 兼容；新增可选 eyebrow / headerStats 见文件末尾规格注释。
  *
  * URL 同步：搜索/筛选/排序/分页写入 hash query（rp=<资源标识> 区分同页多表，
  * 其余参数如 tab 原样保留），用 history.replaceState 静默更新、不派发
@@ -27,23 +30,53 @@ import { Icon } from './icons.jsx';
  * 支持时传 sortParams={{field:'sort_by',dir:'sort_order'}} 改走服务端排序。
  */
 
-/* 内嵌样式（rp- 前缀，令牌变量，深色随令牌适配） */
+/* 内嵌样式（rp- 前缀，PanghuSec v4 令牌变量，深色随令牌适配） */
 const RP_CSS = `
-.rp-chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:0 12px 12px}
-.rp-chip{display:inline-flex;align-items:center;gap:6px;height:26px;padding:0 4px 0 10px;
-  border:0;border-radius:var(--radius-pill);max-width:min(320px,100%);
-  background:var(--brand-soft);color:var(--text);font-size:var(--fs-sm)}
+.rp-deck{overflow:hidden}
+.rp-deck::before{content:'';display:block;height:3px;background:var(--accent-grad)}
+.rp-filter-band{margin:14px var(--sp-5) 4px;padding:12px;border:1px solid var(--hairline-2);
+  border-radius:var(--radius-xl);background:var(--filter-band-bg)}
+.rp-filter-band .toolbar{margin-bottom:0}
+.rp-filter{display:inline-flex;align-items:center;gap:7px;padding:3px 3px 3px 12px;
+  border:1px solid var(--hairline);border-radius:var(--radius-pill);background:var(--surface)}
+.rp-filter .select,.rp-filter .input{border:0;background:transparent;box-shadow:none;
+  min-height:30px;padding-top:2px;padding-bottom:2px}
+.rp-filter .select:focus,.rp-filter .input:focus{box-shadow:none;border:0}
+.rp-filter:focus-within{border-color:var(--focus);box-shadow:var(--focus-ring)}
+.rp-chips{display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+  margin-top:10px;padding-top:10px;border-top:1px dashed var(--hairline)}
+.rp-chips-label{font-size:var(--fs-meta);font-weight:650;letter-spacing:.08em;color:var(--text-3)}
+.rp-chip{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:2px 4px 2px 11px;
+  border:1px solid var(--deck-line);
+  border-radius:var(--radius-pill);max-width:min(320px,100%);
+  background:var(--row-selected-bg);color:var(--text);font-size:var(--fs-sm);font-weight:550}
+.rp-chip::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--orange);flex:none}
 .rp-chip-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .rp-chip button{flex:none;transition:background var(--dur-fast),color var(--dur-fast)}
 .rp-chip button:active{background:var(--surface-active)}
 .rp-chip button{display:inline-grid;place-items:center;width:18px;height:18px;border:0;
   border-radius:50%;background:none;color:var(--text-2);cursor:pointer;padding:0}
-.rp-chip button:hover{background:var(--surface);color:var(--text)}
+.rp-chip button:hover{background:var(--accent-soft);color:var(--accent)}
 .rp-chip button:focus-visible,.rp-clear-all:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.rp-clear-all{border:0;background:none;color:var(--brand);font-size:var(--fs-sm);
+.rp-clear-all{border:0;background:none;color:var(--accent);font-size:var(--fs-sm);
   font-weight:600;cursor:pointer;padding:2px 4px;border-radius:4px}
 .rp-clear-all:hover{text-decoration:underline}
-.rp-filter-label{font-size:var(--fs-sm);color:var(--text-2);white-space:nowrap}
+.rp-filter-label{font-size:var(--fs-sm);font-weight:600;color:var(--text-2);white-space:nowrap}
+.rp-inline-alert{padding:12px var(--sp-5) 0}
+.rp-detail-hero{display:flex;align-items:center;gap:8px;flex-wrap:wrap;
+  padding:14px 16px;margin-bottom:16px;border:1px solid var(--deck-line);
+  border-radius:var(--radius-xl);background:var(--deck-tint)}
+.rp-detail-hero:empty{display:none}
+.rp-raw{margin-top:20px;border:1px solid var(--hairline-2);border-radius:var(--radius-xl);
+  padding:6px 14px 14px;background:var(--filter-band-bg)}
+.rp-raw summary{cursor:pointer;padding:9px 2px;font-weight:650;font-size:var(--fs-sm);color:var(--text)}
+.rp-raw summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
+.rp-form-panel{padding:16px 16px 2px;border:1px solid var(--hairline-2);
+  border-radius:var(--radius-xl);background:var(--filter-band-bg)}
+.rp-form-panel .input,.rp-form-panel .select,.rp-form-panel .textarea{background:var(--surface)}
+@media (max-width:900px){.rp-filter-band{margin-inline:var(--sp-4)}
+.rp-inline-alert{padding-inline:var(--sp-4)}
+.rp-filter{max-width:100%}.rp-filter .select,.rp-filter .input{min-width:0}}
 `;
 let rpStyleInjected = false;
 function ensureRpStyle() {
@@ -57,16 +90,22 @@ function ensureRpStyle() {
 }
 
 function extractList(payload, listKey) {
-  if (Array.isArray(payload)) return { items: payload, total: payload.length };
-  if (!payload || typeof payload !== 'object') return { items: [], total: 0 };
+  if (Array.isArray(payload)) return { items: payload, total: payload.length, totalKnown: true };
+  if (!payload || typeof payload !== 'object') return { items: [], total: 0, totalKnown: false };
   const keys = [listKey, 'items', 'list', 'data', 'rows'].filter(Boolean);
   for (const key of keys) {
     if (Array.isArray(payload[key])) {
-      return { items: payload[key], total: payload.total ?? payload.count ?? payload[key].length };
+      const known = payload.total ?? payload.count;
+      return {
+        items: payload[key],
+        total: known ?? payload[key].length,
+        // 无 total 时本页条数只作分页兜底，计数文案标「本页 N 条」不冒充总数
+        totalKnown: known !== undefined && known !== null
+      };
     }
   }
   // BUG-25 不猜首个数组字段；调用方须配 listKey 或返回 items/list/data/rows
-  return { items: [], total: payload.total ?? 0 };
+  return { items: [], total: payload.total ?? 0, totalKnown: payload.total != null };
 }
 
 function fillPath(template, row) {
@@ -143,6 +182,7 @@ function TextFilter({ spec, value, onCommit }) {
 
 export default function ResourcePage({
   title, description, headerActions, hideTitle = false,
+  eyebrow, headerStats, // v2 可选：页头眉题 / 追加统计项 [{label,value,hint,tone}]
   listEndpoint, listKey, query: fixedQuery,
   searchParam = 'q', searchPlaceholder = '搜索…', searchable = true,
   pageParam = 'page', pageSizeParam = 'page_size', defaultPageSize = 20,
@@ -156,6 +196,7 @@ export default function ResourcePage({
   toolbarExtra,     // node 或 (ctx)=>node
   filters = [],     // [{name,label,type:'select'|'text',options,placeholder,param,width,chipLabel}]
   extraChips = [],  // 外部筛选 chips [{key,label,onRemove}]（toolbarExtra 自管筛选时用）
+  listViews = [],   // v3 视图页签 [{id,label,active,onClick}]（外部状态派生时用）
   sortParams,       // {field,dir} 服务端排序参数名；缺省客户端排当前页
   urlSync = true,   // 搜索/筛选/排序/分页同步 hash query
   savedViews = true,
@@ -188,12 +229,16 @@ export default function ResourcePage({
     const filterValues = {};
     for (const spec of filters) {
       const v = query.get(urlKeys.filter(spec.name));
-      if (v) filterValues[spec.name] = v;
+      if (!v) continue;
+      // 枚举白名单：非法深链接值回落全部，不发错误请求
+      if (spec.options?.length
+        && !spec.options.some(o => String(typeof o === 'object' ? o.value : o) === v)) continue;
+      filterValues[spec.name] = v;
     }
     const sortKey = query.get(urlKeys.sort);
     return {
       keyword: query.get(urlKeys.q) || '',
-      page: Math.max(1, Number(query.get(urlKeys.page)) || 1),
+      page: clampPage(query.get(urlKeys.page)),
       pageSize: Number(query.get(urlKeys.size)) >= 1 && Number(query.get(urlKeys.size)) <= 500
         ? Number(query.get(urlKeys.size)) : defaultPageSize,
       sort: sortKey && columns.some(c => c.key === sortKey)
@@ -207,6 +252,7 @@ export default function ResourcePage({
   const [initial] = useState(() => readUrlState());
   const [rows, setRows] = useState([]);
   const [total, setTotal] = useState(0);
+  const [totalKnown, setTotalKnown] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [page, setPage] = useState(initial?.page || 1);
@@ -236,9 +282,10 @@ export default function ResourcePage({
       }
       const payload = await api.get(listEndpoint, query);
       if (seq !== requestSeq.current) return;
-      const { items, total: t } = extractList(payload, listKey);
+      const { items, total: t, totalKnown: known } = extractList(payload, listKey);
       setRows(items);
       setTotal(t);
+      setTotalKnown(known);
       setError(null);
     } catch (err) {
       if (seq !== requestSeq.current) return;
@@ -253,11 +300,12 @@ export default function ResourcePage({
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => { setSelected(new Set()); }, [page, appliedKeyword, listEndpoint]);
-  // 总数收缩后页码越界 → 回到最后一页
+  // 总数收缩后页码越界 → 回到最后一页（总数未知时不拿本页条数推算）
   useEffect(() => {
+    if (!totalKnown) return;
     const pages = Math.max(1, Math.ceil(total / pageSize));
     if (!loading && total > 0 && page > pages) setPage(pages);
-  }, [total, pageSize, page, loading]);
+  }, [total, totalKnown, pageSize, page, loading]);
 
   /* ---------- URL 同步：静默 replaceState，不派发 hashchange ---------- */
   const stateSig = JSON.stringify({
@@ -335,8 +383,12 @@ export default function ResourcePage({
     setKeyword('');
     setAppliedKeyword('');
     setFilterValues({});
+    setSort(null);
     setPage(1);
-  }, []);
+    // 外部筛选（extraChips）一并清除，避免假覆盖
+    extraChips.forEach(chip => chip.onRemove?.());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(extraChips.map(c => c.key))]);
   const hasActiveFilter = Boolean(appliedKeyword)
     || Object.values(filterValues).some(Boolean) || extraChips.length > 0;
 
@@ -685,17 +737,36 @@ export default function ResourcePage({
     </Button>
   ) : null;
 
+  const headStats = [
+    // 无 total 时标「本页记录」，禁止本页条数冒充总记录（N2/C2）
+    { label: totalKnown ? '总记录' : '本页记录',
+      value: loading && !rows.length ? '…' : (totalKnown ? total : rows.length) },
+    { label: '本页', value: rows.length, hint: ` / 每页 ${pageSize}` },
+    { label: '已选', value: selected.size, tone: selected.size ? 'accent' : undefined },
+    { label: '生效筛选', value: chips.length, tone: chips.length ? 'accent' : undefined },
+    ...(headerStats || [])
+  ];
+
   return (
-    <div>
+    <div className="rp-page">
       {hideTitle ? null : (
-        <PageHeader title={title} description={description} actions={(
-          <>{headerActions}{primaryAction}</>
-        )} />
+        <PageHeader title={title} description={description} eyebrow={eyebrow}
+          stats={headStats} actions={(
+            <>{headerActions}{primaryAction}</>
+          )} />
       )}
 
-      <Card>
-        <div style={{ padding: '14px 12px 0' }}>
-          <Toolbar>
+      <Card className="rp-deck">
+        <div className="rp-filter-band">
+          <ListViewTabs ariaLabel={`${title || '资源'}视图`}
+            views={listViews.map(v => ({
+              id: v.id, label: v.label, patch: {},
+              activeWhen: () => Boolean(v.active)
+            }))}
+            onApplyView={view => listViews.find(v => v.id === view.id)?.onClick?.()}
+            loading={loading} error={error && !rows.length ? error : null}
+            total={totalKnown ? total : null} pageCount={rows.length} />
+          <Toolbar label={`${title || '资源'}筛选`}>
             {searchable ? (
               <SearchInput value={keyword} placeholder={searchPlaceholder}
                 onChange={setKeyword}
@@ -707,11 +778,14 @@ export default function ResourcePage({
               </Button>
             ) : null}
             {filters.map(spec => (spec.type === 'text' ? (
-              <TextFilter key={spec.name} spec={spec}
-                value={filterValues[spec.name] || ''}
-                onCommit={v => setFilter(spec.name, v)} />
+              <span key={spec.name} className="rp-filter">
+                <span className="rp-filter-label">{spec.label}</span>
+                <TextFilter spec={spec}
+                  value={filterValues[spec.name] || ''}
+                  onCommit={v => setFilter(spec.name, v)} />
+              </span>
             ) : (
-              <span key={spec.name} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <span key={spec.name} className="rp-filter">
                 <label className="rp-filter-label" htmlFor={`rp-f-${slug}-${spec.name}`}>
                   {spec.label}
                 </label>
@@ -728,30 +802,30 @@ export default function ResourcePage({
             {hideTitle ? <>{headerActions}{primaryAction}</> : null}
             <Button variant="ghost" icon="refresh" onClick={load} loading={loading}>刷新</Button>
           </Toolbar>
-        </div>
-
-        {chips.length ? (
+          {chips.length ? (
           <div className="rp-chips" aria-label="已生效筛选">
+            <span className="rp-chips-label">已生效</span>
             {chips.map(chip => (
-              <span key={chip.key} className="rp-chip" title={chip.label}>
+              <span key={chip.key} className="rp-chip" title={chip.label}
+                data-list-chip={chip.key}>
                 <span className="rp-chip-label">{chip.label}</span>
                 <button type="button" aria-label={`移除筛选 ${chip.label}`}
                   onClick={chip.onRemove}><Icon name="x" size={12} /></button>
               </span>
             ))}
-            <button type="button" className="rp-clear-all"
-              onClick={() => { clearFilters(); setSort(null); }}>
+            <button type="button" className="rp-clear-all" onClick={clearFilters}>
               清除全部
             </button>
           </div>
-        ) : null}
+          ) : null}
+        </div>
 
         {error && !loading && !rows.length ? (
           <ErrorState error={error} onRetry={load} />
         ) : (
           <>
             {error && rows.length ? (
-              <div style={{ padding: '0 12px' }}>
+              <div className="rp-inline-alert">
                 <Alert tone="error" action={<Button size="sm" onClick={load}>重试</Button>}>
                   刷新失败，当前显示上次数据：{errorMessage(error)}
                 </Alert>
@@ -785,10 +859,10 @@ export default function ResourcePage({
                 )
               } : undefined}
               pagination={{
-                page, pageSize, total,
+                page, pageSize, total, totalKnown, pageCount: rows.length,
                 onPage: setPage,
                 onPageSize: size => { setPageSize(size); setPage(1); },
-                showQuickJumper: total > pageSize * 5
+                showQuickJumper: totalKnown && total > pageSize * 5
               }}
             />
           </>
@@ -796,16 +870,27 @@ export default function ResourcePage({
       </Card>
 
       {/* 详情抽屉：字段表 + 原始 JSON */}
-      <Drawer open={Boolean(detailRow)} wide={detail?.wide}
+      <Drawer open={Boolean(detailRow)} wide={detail?.wide} eyebrow={title}
         title={detail?.title ? detail.title(detailData || detailRow || {}) : `${title}详情`}
         onClose={() => setDetailRow(null)}>
         {detailLoading ? <SkeletonRows rows={6} />
           : detailError ? <ErrorState error={detailError} onRetry={() => openDetail(detailRow)} />
           : detailData ? (
             <>
-              <dl className="kv">
+              <div className="rp-detail-hero">
+                {detailFields
+                  .filter(f => f.type === 'tag' || f.type === 'severity' || f.type === 'bool')
+                  .map(f => (
+                    <span key={f.key} className="rp-hero-item">
+                      <span className="rp-filter-label">{f.label}</span>{' '}
+                      {f.render ? f.render(detailData[f.key], detailData)
+                        : renderCell({ ...f, render: undefined }, detailData)}
+                    </span>
+                  ))}
+              </div>
+              <dl className="kv rp-kv">
                 {detailFields.map(f => (
-                  <div key={f.key} style={{ display: 'contents' }}>
+                  <div key={f.key} className="rp-kv-item">
                     <dt>{f.label}</dt>
                     <dd>{f.render ? f.render(detailData[f.key], detailData)
                       : renderCell({ ...f, render: undefined }, detailData)}</dd>
@@ -814,17 +899,17 @@ export default function ResourcePage({
               </dl>
               {detail?.extra ? detail.extra(detailData, ctx) : null}
               {detail?.json !== false ? (
-                <div style={{ marginTop: 20 }}>
-                  <h4 style={{ marginBottom: 8 }}>原始数据</h4>
+                <details className="rp-raw" open>
+                  <summary>原始数据</summary>
                   <JsonView value={detailData} />
-                </div>
+                </details>
               ) : null}
             </>
           ) : null}
       </Drawer>
 
       {/* 新建/编辑抽屉 */}
-      <Drawer open={Boolean(formState)}
+      <Drawer open={Boolean(formState)} eyebrow={title}
         title={formState?.mode === 'create' ? (form?.createLabel || '新建') : '编辑'}
         dirty={Boolean(formState) && JSON.stringify(formValues) !== formState.initial}
         onClose={() => setFormState(null)}
@@ -835,7 +920,7 @@ export default function ResourcePage({
           </>
         )}>
         {form ? (
-          <div className={form.twoColumn ? 'form-grid' : undefined}>
+          <div className={`rp-form-panel${form.twoColumn ? ' form-grid' : ''}`}>
             {form.fields
               .filter(spec => !(formState?.mode === 'edit' && spec.createOnly))
               .map(spec => (
@@ -898,4 +983,6 @@ v2 新增（全部可选）：
   ctx 扩展：{reload,toast,selected,rows,keyword,filters,sort,setFilter,clearFilters}
 注：工具栏主操作唯一突出（新建在页头 primary，搜索/刷新为次级）；
     空态有下一步：筛选无结果→清除筛选，无数据且可写→新建。
+v2 结构级新增（可选）：eyebrow='…' 页头眉题；headerStats=[{label,value,
+    hint,tone}] 追加到页头统计条（总记录/本页/已选/生效筛选为内置项）。
 */

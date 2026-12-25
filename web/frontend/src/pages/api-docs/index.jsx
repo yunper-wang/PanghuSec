@@ -6,6 +6,7 @@ import {
 } from '../../components/ui.jsx';
 import { api, errorMessage } from '../../lib/http.js';
 import { useQuery } from '../../lib/router.js';
+import { ListFilterBar, ListViewTabs, useListState } from '../../components/ListPattern.jsx';
 import '../pages-b.css';
 
 /**
@@ -19,6 +20,27 @@ const METHODS = ['get', 'post', 'put', 'patch', 'delete', 'head', 'options'];
 const METHOD_TONES = {
   GET: 'success', POST: 'info', PUT: 'warning', PATCH: 'warning',
   DELETE: 'danger', HEAD: 'neutral', OPTIONS: 'neutral'
+};
+
+/* L42 API 操作目录：q 复用既有键，method 新增进 URL；op 深链接原样保留 */
+const API_DOCS_SPEC = {
+  id: 'L42',
+  fields: [
+    { key: 'q', label: '搜索', type: 'search', zone: 'primary',
+      placeholder: '搜索路径 / 摘要 / 分组…' },
+    { key: 'method', label: '方法', type: 'select', zone: 'primary', defaultValue: 'all',
+      width: 128,
+      options: [
+        { value: 'all', label: '全部方法' },
+        ...METHODS.map(m => ({ value: m.toUpperCase(), label: m.toUpperCase() }))
+      ] }
+  ],
+  views: [
+    { id: 'all', label: '全部', patch: { method: 'all' }, activeWhen: s => s.method === 'all' },
+    ...['GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map(m => ({
+      id: m, label: m, patch: { method: m }, activeWhen: s => s.method === m
+    }))
+  ]
 };
 
 function collectOperations(spec) {
@@ -60,8 +82,16 @@ export default function ApiDocsPage() {
   const [spec, setSpec] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [keyword, setKeyword] = useState(query.q || '');
-  const [method, setMethod] = useState('all');
+  const listState = useListState(API_DOCS_SPEC);
+  const keyword = listState.draftKeyword;
+  const method = listState.state.method;
+  // 既有即时过滤保留：输入即过滤，防抖写 URL（replace）
+  useEffect(() => {
+    if (keyword.trim() === listState.state.q) return undefined;
+    const timer = setTimeout(() => listState.submitSearch(keyword), 400);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keyword, listState.state.q]);
   const [collapsed, setCollapsed] = useState(() => new Set());
 
   const load = useCallback(async () => {
@@ -124,10 +154,6 @@ export default function ApiDocsPage() {
     setPinnedId(op.id);
     patchQuery({ op: op.id }, { replace: true });
   };
-  const applySearch = value => {
-    setKeyword(value);
-    patchQuery({ q: value.trim() || null }, { replace: true });
-  };
 
   const toggleGroup = tag => setCollapsed(prev => {
     const next = new Set(prev);
@@ -172,19 +198,15 @@ export default function ApiDocsPage() {
         <div className="ad3-layout">
           <Card title={`操作目录（${filtered.length}/${operations.length}）`}
             style={{ display: 'flex', flexDirection: 'column', maxHeight: 'calc(100vh - 220px)' }}>
-            <div className="pgb-filters" style={{ display: 'flex', gap: 8 }}>
-              <SearchInput value={keyword} placeholder="搜索路径 / 摘要 / 分组…"
-                ariaLabel="搜索操作" onChange={applySearch} />
-              <Select value={method} style={{ width: 128, flex: 'none' }}
-                aria-label="按方法筛选" onChange={e => setMethod(e.target.value)}
-                options={[
-                  { value: 'all', label: '全部方法' },
-                  ...METHODS.map(m => ({ value: m.toUpperCase(), label: m.toUpperCase() }))
-                ]} />
-            </div>
+            <ListViewTabs spec={API_DOCS_SPEC} list={listState} ariaLabel="方法视图"
+              total={filtered.length} />
+            <ListFilterBar spec={API_DOCS_SPEC} list={listState} label="操作筛选" />
             <div style={{ flex: 1, overflowY: 'auto', marginTop: 10 }}>
               {groups.length === 0 ? (
-                <Empty title="无匹配操作" description="换个关键词或方法筛选试试。" />
+                <Empty title="没有符合条件的结果" description="换个关键词或方法筛选试试。"
+                  action={listState.isFiltered ? (
+                    <Button size="sm" onClick={listState.clearAll}>清除筛选</Button>
+                  ) : undefined} />
               ) : groups.map(([tag, ops]) => (
                 <div key={tag}>
                   <button type="button" onClick={() => toggleGroup(tag)}

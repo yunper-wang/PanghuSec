@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../components/icons.jsx';
 
 /** 最近访问页面（命令面板置顶），只存 pageId 数组。 */
-const RECENT_KEY = 'cyberstrike-recent-pages';
+const RECENT_KEY = 'panghusec-recent-pages';
+const LEGACY_RECENT_KEY = 'cyberstrike-recent-pages';
 const RECENT_MAX = 6;
 
 export function recordRecentPage(pageId) {
@@ -15,7 +16,7 @@ export function recordRecentPage(pageId) {
 
 export function readRecentPages() {
   try {
-    const parsed = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+    const parsed = JSON.parse(localStorage.getItem(RECENT_KEY) || localStorage.getItem(LEGACY_RECENT_KEY) || '[]');
     return Array.isArray(parsed) ? parsed.filter(id => typeof id === 'string') : [];
   } catch {
     return [];
@@ -68,22 +69,22 @@ export function useDialogFocus(open, containerRef, initialRef, onClose) {
 
 /** 页面常用别名（中文口语 + 英文缩写），只用于搜索匹配，不改页面契约。 */
 const PAGE_ALIASES = {
-  dashboard: '首页 概览 总览 home overview',
-  chat: '对话 聊天 新建对话 ai assistant',
+  dashboard: '首页 概览 总览 仪表盘 home overview gauge',
+  chat: '对话 聊天 智能对话 新建对话 ai assistant',
   'deep-assessments': '测评 评估 渗透 assessment',
-  security: '防护 审批 hitl guard',
+  security: '防护 安全审批 审批 hitl guard',
   projects: '项目 project',
-  assets: '资产 asset cmdb',
-  vulnerabilities: '漏洞 vuln vulnerability cve',
-  tasks: '任务 task job',
-  workflows: '工作流 编排 workflow',
-  webshell: 'webshell shell 终端',
-  c2: 'c2 会话 session',
-  'chat-files': '文件 file',
+  assets: '资产 资产台账 asset cmdb',
+  vulnerabilities: '漏洞 漏洞台账 vuln vulnerability cve',
+  tasks: '任务 任务队列 task job',
+  workflows: '工作流 工作流编排 编排 workflow',
+  webshell: 'webshell webshell通道 shell 终端',
+  c2: 'c2 c2会话 会话 session',
+  'chat-files': '文件 作业文件 file',
   'plugin-hub': '插件 能力 plugin',
-  mcp: 'mcp 工具 tool',
-  knowledge: '知识库 文档 knowledge',
-  skills: '技能 skill',
+  mcp: 'mcp mcp工具 工具 tool',
+  knowledge: '知识 知识库 文档 knowledge',
+  skills: '技能 技能库 skill',
   agents: '智能体 agent',
   'roles-management': '角色 role',
   'platform-rbac': '权限 rbac 授权',
@@ -227,10 +228,15 @@ export default function CommandPalette({
 
   let index = -1;
   return (
-    <div className="palette-overlay"
+    <div className="palette-overlay ph-palette-overlay"
       onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="palette" ref={containerRef} role="dialog" aria-modal="true"
         aria-label="命令面板">
+        <div className="palette-eyebrow" aria-hidden="true">
+          <span className="palette-eyebrow-dot" />
+          PanghuSec 命令台
+          <span className="palette-eyebrow-sub">页面 · 动作 · 主题</span>
+        </div>
         <div className="palette-input-row">
           <Icon name="search" size={19} />
           <input
@@ -285,7 +291,7 @@ export default function CommandPalette({
                     onMouseEnter={() => { if (!suppressHover.current) setActiveIndex(itemIndex); }}
                     onClick={() => runItem(item)}
                   >
-                    <Icon name={item.icon} size={17} />
+                    <span className="palette-icon" aria-hidden="true"><Icon name={item.icon} size={16} /></span>
                     <span className="palette-label">{item.label}</span>
                     <span className="palette-hint">{item.hint}</span>
                     <span className="palette-enter" aria-hidden="true">

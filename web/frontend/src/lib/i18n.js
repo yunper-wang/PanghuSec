@@ -7,11 +7,14 @@ import { useEffect, useState } from 'react';
  * 仍以中文硬编码为主，逐页迁移时用 t('section.key', fallback) 替换即可，
  * 缺键/加载失败一律回退中文 fallback，绝不白屏。
  *
- * 语言选择：localStorage `cyberstrike-language` 优先，其次
- * navigator.language 归一（en*→en-US、ru*→ru-RU、ar*→ar-SA，其余 zh-CN）。
+ * 语言选择：localStorage `panghusec-language` 优先（PanghuSec 品牌迁移；
+ * 旧键 `cyberstrike-language`、`csai_lang` 仅兜底读、不再写入）。
+ * 未显式选择时默认 zh-CN（不按 navigator.language 猜测，避免中英混排）。
  */
 export const SUPPORTED_LOCALES = ['zh-CN', 'en-US', 'ru-RU', 'ar-SA'];
-export const LANGUAGE_STORAGE_KEY = 'cyberstrike-language';
+export const LANGUAGE_STORAGE_KEY = 'panghusec-language';
+export const LEGACY_LANGUAGE_STORAGE_KEYS = ['cyberstrike-language', 'csai_lang'];
+export const LANGUAGE_CHANGE_EVENT = 'panghusec:languagechange';
 
 export function normalizeLocale(value) {
   const raw = String(value || '').trim();
@@ -25,12 +28,13 @@ export function normalizeLocale(value) {
 
 export function detectLocale() {
   try {
-    const stored = localStorage.getItem(LANGUAGE_STORAGE_KEY);
+    const stored = localStorage.getItem(LANGUAGE_STORAGE_KEY)
+      || LEGACY_LANGUAGE_STORAGE_KEYS.map(k => localStorage.getItem(k)).find(Boolean);
     if (stored) return normalizeLocale(stored);
   } catch { /* 隐私模式忽略 */ }
-  return normalizeLocale(
-    typeof navigator !== 'undefined' ? navigator.language : 'zh-CN'
-  );
+  // v3 语言策略：页面文案以简体中文为准，未显式选择语言时默认 zh-CN，
+  // 避免 en 浏览器出现「英文导航+中文正文」的半接入状态；显式选择仍生效。
+  return 'zh-CN';
 }
 
 /** 点分键查找 + {{name}} 插值；缺失返回 fallback。纯函数可测。 */

@@ -29,11 +29,12 @@ config.yaml.backup
 skills/.agent/
 
 # Build outputs
-panghusec-server
-panghusec-server.exe
-cyberstrike-ai
-cyberstrike-ai.exe
-csai-server
+/panghusec-server
+/panghusec-server.exe
+/cyberstrike-ai
+/cyberstrike-ai.exe
+/csai-server
+/csai-server.exe
 *.test
 bin/
 dist/

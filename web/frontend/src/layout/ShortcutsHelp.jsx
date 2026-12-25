@@ -24,11 +24,14 @@ export default function ShortcutsHelp({ open, onClose }) {
     <div className="overlay modal-wrap"
       onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}
       onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } }}>
-      <div className="modal" ref={containerRef} role="dialog" aria-modal="true"
+      <div className="modal ph-shortcuts" ref={containerRef} role="dialog" aria-modal="true"
         aria-labelledby="shortcuts-help-title">
         <header className="sheet-head">
-          <Icon name="keyboard" size={19} />
-          <h3 id="shortcuts-help-title">键盘快捷键</h3>
+          <span className="shortcuts-icon" aria-hidden="true"><Icon name="keyboard" size={18} /></span>
+          <span className="shortcuts-title">
+            <h3 id="shortcuts-help-title">键盘快捷键</h3>
+            <span className="shortcuts-sub">PanghuSec 命令台</span>
+          </span>
           <button type="button" ref={closeRef} className="icon-btn plain"
             aria-label="关闭快捷键帮助" onClick={onClose}>
             <Icon name="x" size={17} />

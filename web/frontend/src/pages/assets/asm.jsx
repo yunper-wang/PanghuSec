@@ -9,6 +9,7 @@ import {
 } from '../../components/ui.jsx';
 import { listOf, useResource } from './shared.jsx';
 import { projectOptions, useProjects } from './library.jsx';
+import { ListFilterBar, ListViewTabs, useListState } from '../../components/ListPattern.jsx';
 
 /**
  * ASM 扫描：资源（ARL/星环/ScopeSentry）CRUD/测试/预设模板校准、
@@ -181,7 +182,35 @@ const EMPTY_RESOURCE = {
   behavior: 'auto', delivery_mode: 'after_turn', running_prompt: '', idle_prompt: ''
 };
 
+const ASM_RESOURCE_SPEC = {
+  id: 'L09',
+  fields: [
+    { key: 'q', urlKey: 'asm_res_q', label: '搜索', type: 'search',
+      placeholder: '搜索资源名称 / 地址…' },
+    { key: 'status', urlKey: 'asm_res_status', label: '状态', type: 'select',
+      defaultValue: 'all',
+      options: [
+        { value: 'all', label: '全部状态' },
+        { value: 'enabled', label: '已启用' },
+        { value: 'disabled', label: '已停用' }
+      ] }
+  ],
+  views: [
+    { id: 'all', label: '全部', patch: { status: 'all' } },
+    { id: 'enabled', label: '已启用', patch: { status: 'enabled' } },
+    { id: 'disabled', label: '已停用', patch: { status: 'disabled' } }
+  ]
+};
+
 function ResourcesSection({ resourcesRes, resources, canManage, addOpen, setAddOpen, onCreateTask }) {
+  const listState = useListState(ASM_RESOURCE_SPEC);
+  const visibleResources = resources.filter(r =>
+    (listState.state.status === 'all'
+      || (listState.state.status === 'enabled') === (r.enabled !== false))
+    && (!listState.state.q
+      || [r.name, r.base_url, providerLabel(r.provider)]
+        .some(v => String(v || '').toLowerCase()
+          .includes(listState.state.q.toLowerCase()))));
   const toast = useToast();
   const [editing, setEditing] = useState(null);
   const [templateResource, setTemplateResource] = useState(null);
@@ -209,6 +238,10 @@ function ResourcesSection({ resourcesRes, resources, canManage, addOpen, setAddO
         新增 ASM 资源
       </Button>
     ) : null}>
+      <ListViewTabs spec={ASM_RESOURCE_SPEC} list={listState} ariaLabel="资源视图"
+        loading={resourcesRes.loading} error={Boolean(resourcesRes.error)}
+        total={visibleResources.length} />
+      <ListFilterBar spec={ASM_RESOURCE_SPEC} list={listState} label="资源筛选" />
       {resourcesRes.error && !resourcesRes.loading ? (
         <ErrorState error={resourcesRes.error} onRetry={() => resourcesRes.reload()} />
       ) : (
@@ -251,10 +284,14 @@ function ResourcesSection({ resourcesRes, resources, canManage, addOpen, setAddO
               }
             }
           ]}
-          rows={resources} rowKey={r => r.id} loading={resourcesRes.loading}
-          emptyTitle="暂无 ASM 资源"
-          emptyDescription="添加 ARL / 灯塔、星环或 ScopeSentry 资源后即可创建扫描任务。"
-          emptyAction={canManage ? (
+          rows={visibleResources} rowKey={r => r.id} loading={resourcesRes.loading}
+          emptyTitle={listState.isFiltered ? '没有符合条件的结果' : '暂无 ASM 资源'}
+          emptyDescription={listState.isFiltered
+            ? '当前搜索/状态筛选下没有 ASM 资源。'
+            : '添加 ARL / 灯塔、星环或 ScopeSentry 资源后即可创建扫描任务。'}
+          emptyAction={listState.isFiltered ? (
+            <Button size="sm" onClick={() => listState.clearAll()}>清除筛选</Button>
+          ) : canManage ? (
             <Button size="sm" variant="primary" icon="plus"
               onClick={() => setAddOpen(true)}>新增 ASM 资源</Button>
           ) : null}
@@ -685,14 +722,40 @@ function TasksSection({
   initialProjectId, detailTaskId, onOpenTask, onCreate, onAddResource, onImport
 }) {
   const toast = useToast();
-  const [filters, setFilters] = useState({
-    provider: '', resourceId: '', projectId: initialProjectId || '',
-    status: '', query: '', page: 1, pageSize: 20
-  });
-  const [queryDraft, setQueryDraft] = useState('');
+  const spec = useMemo(() => ({
+    id: 'L10',
+    fields: [
+      { key: 'query', urlKey: 'asm_task_q', label: '搜索', type: 'search',
+        placeholder: '搜索任务名称、目标…' },
+      { key: 'status', urlKey: 'asm_task_status', label: '状态', type: 'select',
+        placeholder: '全部状态',
+        options: Object.entries(TASK_STATUS).map(([value, [label]]) => ({ value, label })) },
+      { key: 'provider', urlKey: 'asm_task_provider', label: '平台', type: 'select',
+        zone: 'more', placeholder: '全部平台',
+        options: Object.entries(PROVIDERS).map(([value, meta]) => ({ value, label: meta.label })) },
+      { key: 'resourceId', urlKey: 'asm_task_resource', label: '资源', type: 'select',
+        zone: 'more', placeholder: '全部资源',
+        options: resources.map(r => ({ value: r.id, label: r.name })) },
+      // project_id 沿用既有深链接键（initialProjectId 来源），零改名
+      { key: 'projectId', urlKey: 'project_id', label: '项目', type: 'select',
+        zone: 'more', placeholder: '全部项目',
+        options: projectOptions(projects, initialProjectId || '') }
+    ],
+    views: [
+      { id: 'all', label: '全部', patch: { status: '' } },
+      { id: 'running', label: '运行中', patch: { status: 'running' } },
+      { id: 'completed', label: '已完成', patch: { status: 'completed' } },
+      { id: 'failed', label: '失败', patch: { status: 'failed' } }
+    ],
+    page: { urlKey: 'asm_task_page', sizeUrlKey: 'asm_task_page_size',
+      sizes: [10, 20, 50, 100], defaultSize: 20 }
+  }), [resources, projects, initialProjectId]);
+  const listState = useListState(spec);
+  const filters = {
+    ...listState.state, page: listState.page, pageSize: listState.pageSize
+  };
   const [confirm, setConfirm] = useState(null);
   const [confirmLoading, setConfirmLoading] = useState(false);
-  const patchFilters = patch => setFilters(prev => ({ ...prev, ...patch, page: patch.page || 1 }));
 
   const tasksRes = useResource(
     () => api.get('/asm/tasks', {
@@ -716,42 +779,21 @@ function TasksSection({
         新建扫描任务
       </Button>
     ) : null}>
+      <ListViewTabs spec={spec} list={listState} ariaLabel="扫描任务视图"
+        loading={tasksRes.loading} error={Boolean(tasksRes.error)}
+        total={tasksRes.data?.total ?? undefined} pageCount={tasks.length} />
       <div>
-        <Toolbar>
-          <SearchInput value={queryDraft} placeholder="搜索任务名称、目标…"
-            onChange={setQueryDraft}
-            onSubmit={v => patchFilters({ query: v.trim() })} />
-          <Button icon="search" onClick={() => patchFilters({ query: queryDraft.trim() })}>
-            搜索
-          </Button>
-          <Select value={filters.provider} placeholder="全部平台" aria-label="平台"
-            options={Object.entries(PROVIDERS).map(([value, meta]) => ({ value, label: meta.label }))}
-            onChange={e => patchFilters({ provider: e.target.value })} />
-          <Select value={filters.resourceId} placeholder="全部资源" aria-label="资源"
-            options={resources.map(r => ({ value: r.id, label: r.name }))}
-            onChange={e => patchFilters({ resourceId: e.target.value })} />
-          <Select value={filters.projectId} placeholder="全部项目" aria-label="项目"
-            options={projectOptions(projects, filters.projectId)}
-            onChange={e => patchFilters({ projectId: e.target.value })} />
-          <Select value={filters.status} placeholder="全部状态" aria-label="任务状态"
-            options={Object.entries(TASK_STATUS).map(([value, [label]]) => ({ value, label }))}
-            onChange={e => patchFilters({ status: e.target.value })} />
-          {(filters.query || filters.provider || filters.resourceId
-            || filters.projectId || filters.status) ? (
-            <Button size="sm" variant="text" onClick={() => {
-              setQueryDraft('');
-              setFilters({
-                provider: '', resourceId: '', projectId: '', status: '',
-                query: '', page: 1, pageSize: filters.pageSize
-              });
-            }}>清除筛选</Button>
-          ) : null}
-          <Toolbar.Spacer />
-          {hasActive ? <span className="muted small">有任务运行中，自动刷新</span> : null}
-          <Button icon="refresh" loading={tasksRes.loading} onClick={() => tasksRes.reload()}>
-            刷新
-          </Button>
-        </Toolbar>
+        <ListFilterBar spec={spec} list={listState} label="扫描任务筛选"
+          extraPrimary={(
+            <Button icon="search" onClick={() => listState.submitSearch()}>搜索</Button>
+          )}
+          actions={(
+            <>
+              {hasActive ? <span className="muted small">有任务运行中，自动刷新</span> : null}
+              <Button icon="refresh" loading={tasksRes.loading}
+                onClick={() => tasksRes.reload()}>刷新</Button>
+            </>
+          )} />
       </div>
       {tasksRes.error && !tasksRes.loading ? (
         <ErrorState error={tasksRes.error} onRetry={() => tasksRes.reload()} />
@@ -821,13 +863,7 @@ function TasksSection({
               : '新建扫描任务后，进度与结果本地化状态会显示在这里。'}
             emptyAction={(filters.query || filters.provider || filters.resourceId
               || filters.projectId || filters.status) ? (
-              <Button size="sm" onClick={() => {
-                setQueryDraft('');
-                setFilters({
-                  provider: '', resourceId: '', projectId: '', status: '',
-                  query: '', page: 1, pageSize: filters.pageSize
-                });
-              }}>清除筛选</Button>
+              <Button size="sm" onClick={() => listState.clearAll()}>清除筛选</Button>
             ) : canManage ? (
               <Button size="sm" variant="primary" icon="plus"
                 onClick={() => onCreate('')}>新建扫描任务</Button>
@@ -835,8 +871,10 @@ function TasksSection({
             onRowClick={r => onOpenTask(r.id)}
             pagination={{
               page: filters.page, pageSize: filters.pageSize, total,
-              onPage: page => setFilters(prev => ({ ...prev, page })),
-              onPageSize: size => setFilters(prev => ({ ...prev, pageSize: size, page: 1 }))
+              totalKnown: tasksRes.data?.total !== undefined && tasksRes.data?.total !== null,
+              pageCount: tasks.length,
+              onPage: listState.setPage,
+              onPageSize: size => listState.setPageSize(size)
             }}
             actions={r => (
               <>
@@ -1126,7 +1164,14 @@ function TaskDetailDrawer({
               }}
               pagination={{
                 page, pageSize: 20, total: resultTotal,
-                onPage: next => { setPage(next); setSelectedKeys([]); }, onPageSize: () => {}
+                totalKnown: (resultsRes.data?.payload?.total
+                  ?? resultsRes.data?.results?.total
+                  ?? resultsRes.data?.total) !== undefined
+                  && (resultsRes.data?.payload?.total
+                    ?? resultsRes.data?.results?.total
+                    ?? resultsRes.data?.total) !== null,
+                pageCount: resultRows.length,
+                onPage: listState.setPage, onPageSize: () => {}
               }}
               actions={(r, i) => (
                 <Button variant="text" size="sm" onClick={() => openRowDetail(r, i)}>详情</Button>
@@ -1781,11 +1826,29 @@ function ImportDrawer({ kind, task, itemKeys, projects, onClose }) {
 
 /* ================= Agent 联动记录 ================= */
 
+const ASM_CONTINUATION_SPEC = {
+  id: 'L11',
+  fields: [
+    { key: 'q', urlKey: 'asm_cont_q', label: '搜索', type: 'search',
+      placeholder: '搜索对话、任务…' },
+    { key: 'status', urlKey: 'asm_cont_status', label: '状态', type: 'select',
+      placeholder: '全部状态',
+      options: Object.entries(CONTINUATION_STATUS)
+        .map(([value, [label]]) => ({ value, label })) }
+  ],
+  views: [
+    { id: 'all', label: '全部', patch: { status: '' } },
+    { id: 'running', label: '正在续跑', patch: { status: 'running' } },
+    { id: 'failed', label: '唤醒失败', patch: { status: 'failed' } }
+  ],
+  page: { urlKey: 'asm_cont_page', sizes: [20], defaultSize: 20 }
+};
+
 function ContinuationsSection() {
-  const [status, setStatus] = useState('');
-  const [query, setQuery] = useState('');
-  const [appliedQuery, setAppliedQuery] = useState('');
-  const [page, setPage] = useState(1);
+  const listState = useListState(ASM_CONTINUATION_SPEC);
+  const status = listState.state.status;
+  const appliedQuery = listState.state.q;
+  const page = listState.page;
   const res = useResource(
     () => api.get('/asm/agent-continuations', {
       status: status || undefined, query: appliedQuery || undefined,
@@ -1801,26 +1864,20 @@ function ContinuationsSection() {
 
   return (
     <Card title="Agent 异步联动记录">
+      <ListViewTabs spec={ASM_CONTINUATION_SPEC} list={listState} ariaLabel="联动记录视图"
+        loading={res.loading} error={Boolean(res.error)}
+        total={res.data?.total ?? undefined} pageCount={items.length} />
       <div>
-        <Toolbar>
-          <SearchInput value={query} placeholder="搜索对话、任务…"
-            onChange={setQuery}
-            onSubmit={v => { setAppliedQuery(v.trim()); setPage(1); }} />
-          <Button icon="search"
-            onClick={() => { setAppliedQuery(query.trim()); setPage(1); }}>筛选</Button>
-          <Select value={status} placeholder="全部状态" aria-label="联动状态"
-            options={Object.entries(CONTINUATION_STATUS)
-              .map(([value, [label]]) => ({ value, label }))}
-            onChange={e => { setStatus(e.target.value); setPage(1); }} />
-          {(appliedQuery || status) ? (
-            <Button size="sm" variant="text" onClick={() => {
-              setQuery(''); setAppliedQuery(''); setStatus(''); setPage(1);
-            }}>清除筛选</Button>
-          ) : null}
-          <Toolbar.Spacer />
-          {hasActive ? <span className="muted small">有联动进行中，自动刷新</span> : null}
-          <Button icon="refresh" loading={res.loading} onClick={() => res.reload()}>刷新</Button>
-        </Toolbar>
+        <ListFilterBar spec={ASM_CONTINUATION_SPEC} list={listState} label="联动记录筛选"
+          extraPrimary={(
+            <Button icon="search" onClick={() => listState.submitSearch()}>筛选</Button>
+          )}
+          actions={(
+            <>
+              {hasActive ? <span className="muted small">有联动进行中，自动刷新</span> : null}
+              <Button icon="refresh" loading={res.loading} onClick={() => res.reload()}>刷新</Button>
+            </>
+          )} />
       </div>
       {res.error && !res.loading ? (
         <ErrorState error={res.error} onRetry={() => res.reload()} />
@@ -1873,13 +1930,13 @@ function ContinuationsSection() {
             ? '当前筛选下没有联动记录。'
             : 'ASM 扫描完成后唤醒 Agent 的记录会显示在这里。'}
           emptyAction={(appliedQuery || status) ? (
-            <Button size="sm" onClick={() => {
-              setQuery(''); setAppliedQuery(''); setStatus(''); setPage(1);
-            }}>清除筛选</Button>
+            <Button size="sm" onClick={() => listState.clearAll()}>清除筛选</Button>
           ) : null}
           pagination={{
             page, pageSize: 20, total,
-            onPage: next => { setPage(next); setSelectedKeys([]); }, onPageSize: () => {}
+            totalKnown: res.data?.total !== undefined && res.data?.total !== null,
+            pageCount: items.length,
+            onPage: listState.setPage, onPageSize: () => {}
           }}
         />
       )}

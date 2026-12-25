@@ -5,12 +5,27 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
  * 与旧深链接兼容（chat?conversation=、assets?tab= 等 query 全量透传）。
  */
 
-export const NAV_GROUPS = [
-  { id: 'workbench', label: '工作台', pages: ['dashboard', 'chat', 'deep-assessments', 'security'] },
-  { id: 'operations', label: '安全作业', pages: ['projects', 'assets', 'vulnerabilities', 'tasks', 'workflows', 'webshell', 'c2', 'chat-files'] },
-  { id: 'capabilities', label: '能力中心', pages: ['plugin-hub', 'mcp', 'knowledge', 'skills', 'agents', 'roles-management'] },
-  { id: 'platform', label: '平台管理', pages: ['platform-rbac', 'settings', 'api-docs'] }
+/**
+ * v3 任务域（信息架构单一数据源）：第一眼是 5 个任务，不是 21 个菜单项。
+ * 只决定导航呈现与顺序；路由 id、路径、权限守卫以 PAGES 为准，零变更。
+ */
+export const NAV_DOMAINS = [
+  { id: 'watch', label: '态势', icon: 'gauge', hint: '先看要处置什么',
+    pages: ['dashboard', 'security'] },
+  { id: 'work', label: '作业', icon: 'chat', hint: '发起与推进测评',
+    pages: ['chat', 'deep-assessments', 'projects', 'tasks', 'workflows'] },
+  { id: 'risk', label: '风险', icon: 'bug', hint: '资产、漏洞与通道',
+    pages: ['vulnerabilities', 'assets', 'webshell', 'c2', 'chat-files'] },
+  { id: 'capability', label: '能力', icon: 'grid', hint: '工具、知识与智能体',
+    pages: ['plugin-hub', 'mcp', 'knowledge', 'skills', 'agents', 'roles-management'] },
+  { id: 'platform', label: '平台', icon: 'sliders', hint: '权限、设置与接口',
+    pages: ['platform-rbac', 'settings', 'api-docs'] }
 ];
+/** 兼容旧引用名；内容已是 v3 任务域。 */
+export const NAV_GROUPS = NAV_DOMAINS;
+export function domainOfPage(pageId) {
+  return NAV_DOMAINS.find(d => d.pages.includes(pageId)) || null;
+}
 
 /**
  * 21 页注册表：id 即路由段。anyPermission 为页面级守卫（与旧契约一致，
@@ -18,26 +33,26 @@ export const NAV_GROUPS = [
  * icon 为 components/icons.jsx 中的图标名。
  */
 export const PAGES = [
-  { id: 'dashboard', label: '仪表盘', icon: 'home', anyPermission: ['dashboard:read'], anyPermission: ['dashboard:read'] },
-  { id: 'chat', label: '对话', icon: 'chat', anyPermission: ['chat:read'], anyPermission: ['chat:read'] },
-  { id: 'deep-assessments', label: '深度测评', icon: 'target', anyPermission: ['assessments:read'], anyPermission: ['assessments:read'] },
+  { id: 'dashboard', label: '仪表盘', icon: 'home', anyPermission: ['dashboard:read'] },
+  { id: 'chat', label: '对话', icon: 'chat', anyPermission: ['chat:read'] },
+  { id: 'deep-assessments', label: '深度测评', icon: 'target', anyPermission: ['assessments:read'] },
   { id: 'security', label: '安全防护', icon: 'shield', anyPermission: ['hitl:read', 'config:read'] },
-  { id: 'projects', label: '项目管理', icon: 'briefcase', anyPermission: ['project:read'], anyPermission: ['project:read'] },
+  { id: 'projects', label: '项目管理', icon: 'briefcase', anyPermission: ['project:read'] },
   { id: 'assets', label: '资产管理', icon: 'flag', anyPermission: ['asset:read', 'fofa:execute', 'mcp:read'] },
-  { id: 'vulnerabilities', label: '漏洞管理', icon: 'bug', anyPermission: ['vulnerability:read'], anyPermission: ['vulnerability:read'] },
-  { id: 'tasks', label: '任务管理', icon: 'checklist', anyPermission: ['tasks:read'], anyPermission: ['tasks:read'] },
-  { id: 'workflows', label: '工作流', icon: 'branch', anyPermission: ['workflow:read'], anyPermission: ['workflow:read'] },
-  { id: 'webshell', label: 'WebShell 管理', icon: 'terminal', anyPermission: ['webshell:read'], anyPermission: ['webshell:read'] },
-  { id: 'c2', label: 'C2', icon: 'bolt', anyPermission: ['c2:read'], anyPermission: ['c2:read'] },
-  { id: 'chat-files', label: '文件管理', icon: 'folder', anyPermission: ['files:read'], anyPermission: ['files:read'] },
+  { id: 'vulnerabilities', label: '漏洞管理', icon: 'bug', anyPermission: ['vulnerability:read'] },
+  { id: 'tasks', label: '任务管理', icon: 'checklist', anyPermission: ['tasks:read'] },
+  { id: 'workflows', label: '工作流', icon: 'branch', anyPermission: ['workflow:read'] },
+  { id: 'webshell', label: 'WebShell 管理', icon: 'terminal', anyPermission: ['webshell:read'] },
+  { id: 'c2', label: 'C2', icon: 'bolt', anyPermission: ['c2:read'] },
+  { id: 'chat-files', label: '文件管理', icon: 'folder', anyPermission: ['files:read'] },
   { id: 'plugin-hub', label: '能力平台', icon: 'grid', anyPermission: ['plugins:read'] },
-  { id: 'mcp', label: 'MCP', icon: 'server', anyPermission: ['mcp:read'], anyPermission: ['mcp:read'] },
-  { id: 'knowledge', label: '知识', icon: 'book', anyPermission: ['knowledge:read'], anyPermission: ['knowledge:read'] },
-  { id: 'skills', label: '技能', icon: 'puzzle', anyPermission: ['skills:read'], anyPermission: ['skills:read'] },
-  { id: 'agents', label: '智能体', icon: 'users', anyPermission: ['agents:read'], anyPermission: ['agents:read'] },
-  { id: 'roles-management', label: '角色管理', icon: 'user', anyPermission: ['roles:read'], anyPermission: ['roles:read'] },
-  { id: 'platform-rbac', label: '平台权限', icon: 'lock', anyPermission: ['rbac:read'], anyPermission: ['rbac:read'] },
-  { id: 'settings', label: '系统设置', icon: 'settings', anyPermission: ['config:read'], anyPermission: ['config:read'] },
+  { id: 'mcp', label: 'MCP', icon: 'server', anyPermission: ['mcp:read'] },
+  { id: 'knowledge', label: '知识', icon: 'book', anyPermission: ['knowledge:read'] },
+  { id: 'skills', label: '技能', icon: 'puzzle', anyPermission: ['skills:read'] },
+  { id: 'agents', label: '智能体', icon: 'users', anyPermission: ['agents:read'] },
+  { id: 'roles-management', label: '角色管理', icon: 'user', anyPermission: ['roles:read'] },
+  { id: 'platform-rbac', label: '平台权限', icon: 'lock', anyPermission: ['rbac:read'] },
+  { id: 'settings', label: '系统设置', icon: 'settings', anyPermission: ['config:read'] },
   { id: 'api-docs', label: 'API 文档', icon: 'doc', anyPermission: ['openapi:read'] }
 ];
 

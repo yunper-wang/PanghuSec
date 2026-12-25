@@ -9,7 +9,10 @@ import { severityMeta, statusMeta } from '../lib/format.js';
 import { errorMessage } from '../lib/http.js';
 
 /**
- * 通用组件库 v2。所有 v1 导出名与 props 保持兼容，新增 props 全部可选：
+ * 通用组件库 v3（PanghuSec 结构级重设计 v2「盾牌指挥台」：页头面板+
+ * 统计条 / 筛选胶囊带 / 分段页签 / 浮动抽屉 / 轨道环空态；配色沿用
+ * 深海军蓝/盾牌蓝 + 胖虎橙黄强调，
+ * 见 styles/tokens.css）。所有 v1 导出名与 props 保持兼容，新增 props 全部可选：
  * - Table/Pagination 转出自 DataTable.jsx（列显隐/密度/排序/批量条/虚拟滚动）。
  * - Toast 支持撤销：toast.success(msg, { actionLabel:'撤销', onAction, duration })。
  * - Drawer/Modal 焦点陷阱 + Esc + 返回焦点 + aria-modal；initialFocus 选择器可选。
@@ -33,24 +36,24 @@ const UI_CSS = `
 .search-input input::-webkit-search-cancel-button{display:none}
 .search-clear{position:absolute;right:5px;top:50%;transform:translateY(-50%);display:inline-grid;
   place-items:center;width:28px;height:28px;border:0;border-radius:50%;background:none;color:var(--text-3)}
-.search-clear:hover{background:var(--surface-hover);color:var(--text)}
-.toast-action{flex:none;border:0;background:none;padding:2px 4px;color:var(--brand);
+.search-clear:hover{background:var(--accent-soft);color:var(--accent)}
+.toast-action{flex:none;border:0;background:none;padding:2px 4px;color:var(--accent);
   font:inherit;font-weight:650;cursor:pointer;border-radius:4px}
 .toast-action:hover{text-decoration:underline}
 .ui-menu-wrap{position:relative;display:inline-block}
-.ui-menu{position:fixed;z-index:200;min-width:200px;max-width:min(300px,calc(100vw - 24px));
+.ui-menu{position:fixed;z-index:200;min-width:208px;max-width:min(300px,calc(100vw - 24px));
   max-height:340px;overflow:auto;
-  background:var(--surface);border:1px solid var(--hairline);border-radius:var(--radius-xl);
+  background:var(--surface);border:1px solid var(--deck-line);border-radius:var(--radius-xl);
   box-shadow:var(--shadow);padding:6px;animation:pop-in .15s ease}
 .ui-menu[data-pos=false]{opacity:0;pointer-events:none}
-.ui-menu-item{display:flex;align-items:center;gap:9px;width:100%;min-height:34px;padding:7px 10px;border:0;
+.ui-menu-item{display:flex;align-items:center;gap:9px;width:100%;min-height:38px;padding:7px 10px;border:0;
   border-radius:var(--radius);background:none;color:var(--text);font-size:var(--fs-sm);line-height:1.35;
   text-align:left;cursor:pointer;white-space:nowrap;
   transition:background var(--dur-fast),color var(--dur-fast)}
 .ui-menu-slot{flex:none;width:16px;display:inline-grid;place-items:center;color:var(--text-3)}
 .ui-menu-item.danger .ui-menu-slot{color:var(--danger)}
 .ui-menu-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ui-menu-item:hover:not(:disabled),.ui-menu-item.ui-active{background:var(--surface-hover)}
+.ui-menu-item:hover:not(:disabled),.ui-menu-item.ui-active{background:var(--brand-soft)}
 .ui-menu-item:active:not(:disabled){background:var(--surface-active)}
 .switch-wrap{display:inline-flex;align-items:center;gap:8px;border:0;background:none;padding:0;
   font:inherit;color:inherit;cursor:pointer;min-height:28px;text-align:left;border-radius:var(--radius-sm)}
@@ -65,26 +68,26 @@ const UI_CSS = `
 .ui-tooltip-wrap{position:relative;display:inline-flex}
 .ui-tooltip{position:absolute;bottom:calc(100% + 7px);left:50%;transform:translateX(-50%);
   z-index:60;max-width:280px;padding:6px 10px;border-radius:var(--radius);
-  background:var(--text);color:var(--surface);font-size:var(--fs-xs);line-height:1.45;
+  background:var(--navy);color:#fff;font-size:var(--fs-xs);line-height:1.45;
   white-space:normal;width:max-content;box-shadow:var(--shadow);pointer-events:none}
 .markdown pre.md-has-copy{position:relative;padding-right:64px}
-.md-copy-btn{position:absolute;top:8px;right:8px;border:0;
-  background:var(--surface-2);color:var(--text-2);border-radius:var(--radius-pill);
+.md-copy-btn{position:absolute;top:8px;right:8px;border:1px solid var(--terminal-border);
+  background:var(--shield);color:#fff;border-radius:var(--radius-pill);
   padding:3px 9px;font-size:var(--fs-xs);cursor:pointer}
-.md-copy-btn:hover{background:var(--surface-hover);color:var(--text)}
+.md-copy-btn:hover{background:var(--accent-grad);color:var(--accent-ink)}
 .json-tree{font-family:var(--font-mono);font-size:var(--fs-sm);line-height:1.65}
 .json-tools{display:flex;gap:6px;justify-content:flex-end;margin-bottom:6px}
-.json-tool{border:0;background:var(--surface-2);color:var(--text-2);
+.json-tool{border:1px solid var(--hairline);background:var(--surface);color:var(--text-2);
   border-radius:var(--radius-pill);padding:3px 9px;font-size:var(--fs-xs);cursor:pointer}
-.json-tool:hover{background:var(--surface-hover);color:var(--text)}
+.json-tool:hover{background:var(--brand-soft);color:var(--brand);border-color:var(--brand)}
 .json-node{white-space:pre-wrap;word-break:break-all}
 .json-children{margin-left:18px;border-left:1px solid var(--hairline);padding-left:10px}
 .json-toggle{border:0;background:none;color:inherit;cursor:pointer;padding:0 3px;
   font:inherit;border-radius:4px}
-.json-key{color:color-mix(in srgb,var(--accent) 50%,#fff)}
-.json-string{color:color-mix(in srgb,var(--success) 55%,#fff)}
-.json-number{color:color-mix(in srgb,var(--warning) 60%,#fff)}
-.json-bool{color:color-mix(in srgb,var(--info) 55%,#fff)}
+.json-key{color:#93b8ec}
+.json-string{color:#6fd598}
+.json-number{color:#fbbf24}
+.json-bool{color:#f0a35e}
 .json-null{opacity:.6}
 .json-summary{opacity:.65;font-style:italic}
 `;
@@ -139,6 +142,7 @@ export function Button({
   ensureUiStyle();
   const cls = ['btn',
     variant === 'primary' ? 'btn-primary' : variant === 'danger' ? 'btn-danger'
+      : variant === 'secondary' ? 'btn-secondary'
       : variant === 'ghost' ? 'btn-ghost'
         : variant === 'text' || variant === 'link' ? 'btn-text' : '',
     size === 'sm' ? 'btn-sm' : '', className].join(' ');
@@ -336,12 +340,16 @@ export function Tooltip({ label, children }) {
 }
 
 /* ================= 卡片 / 指标 ================= */
-export function Card({ title, extra, pad, className = '', children, ...rest }) {
+export function Card({ title, extra, pad, eyebrow, icon, className = '', children, ...rest }) {
   return (
-    <section className={`card ${className}`} {...rest}>
-      {(title || extra) && (
+    <section className={`card ph-card ${className}`} {...rest}>
+      {(title || extra || eyebrow) && (
         <header className="card-head">
-          {title ? <h3>{title}</h3> : <span style={{ flex: 1 }} />}
+          {icon ? <span className="card-head-mark" aria-hidden="true"><Icon name={icon} size={16} /></span> : null}
+          <span className="card-head-text">
+            {eyebrow ? <span className="ph-eyebrow">{eyebrow}</span> : null}
+            {title ? <h3>{title}</h3> : null}
+          </span>
           {extra}
         </header>
       )}
@@ -353,9 +361,9 @@ export function Card({ title, extra, pad, className = '', children, ...rest }) {
 /** KPI 卡：标签 + 数字 + 一行副信息，高度收敛（修旧版半截空白）。 */
 export function Stat({ label, value, sub, icon, tone }) {
   return (
-    <div className="card stat">
+    <div className="card stat ph-stat">
       <span className="stat-label">
-        {icon ? <Icon name={icon} size={15} /> : null}{label}
+        {icon ? <span className="stat-mark" aria-hidden="true"><Icon name={icon} size={14} /></span> : null}{label}
       </span>
       <span className="stat-value" style={tone ? { color: `var(--${tone})` } : undefined}>
         {value ?? '—'}
@@ -366,22 +374,51 @@ export function Stat({ label, value, sub, icon, tone }) {
 }
 
 /* ================= 页头 / 工具栏 / 页签 ================= */
-/** 页面内标题唯一出处：标题 + 说明 + 主操作区（顶栏只显示当前页名，不重复）。 */
-export function PageHeader({ title, description, actions, children }) {
+/**
+ * 页面内标题唯一出处（v2 指挥台面板）：左盾牌轨 + 标题块 + 右操作簇，
+ * 底部可选统计条。新增可选 props：eyebrow / icon / stats=[{label,value,
+ * hint,tone}] / className；旧 props（title/description/actions/children）不变。
+ */
+export function PageHeader({ title, description, actions, children, eyebrow, icon, stats, className = '' }) {
   return (
-    <div className="page-head">
-      <div className="page-head-text">
-        <h1>{title}</h1>
-        {description ? <p className="page-desc">{description}</p> : null}
-        {children}
+    <div className={`page-head ph-head ${className}`}>
+      <span className="ph-head-rail" aria-hidden="true" />
+      <div className="ph-head-main">
+        <div className="page-head-text ph-head-text">
+          {(eyebrow || icon) ? (
+            <span className="ph-eyebrow">
+              {icon ? <Icon name={icon} size={13} /> : null}{eyebrow}
+            </span>
+          ) : null}
+          <h1>{title}</h1>
+          {description ? <p className="page-desc">{description}</p> : null}
+          {children}
+        </div>
+        {actions ? <div className="page-head-actions ph-head-actions">{actions}</div> : null}
       </div>
-      {actions ? <div className="page-head-actions">{actions}</div> : null}
+      {stats?.length ? (
+        <dl className="ph-head-stats">
+          {stats.map(s => (
+            <div key={s.label} className="ph-head-stat">
+              <dt>{s.label}</dt>
+              <dd style={s.tone ? { color: `var(--${s.tone})` } : undefined}>
+                {s.value ?? '—'}
+                {s.hint ? <span className="ph-head-stat-hint">{s.hint}</span> : null}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
     </div>
   );
 }
 
-export function Toolbar({ children, className = '' }) {
-  return <div className={`toolbar ${className}`}>{children}</div>;
+/** 筛选/工具带（v2 胶囊带）；label 可选作无障碍名。 */
+export function Toolbar({ children, className = '', label }) {
+  return (
+    <div className={`toolbar ph-toolbar ${className}`}
+      role={label ? 'group' : undefined} aria-label={label}>{children}</div>
+  );
 }
 Toolbar.Spacer = function Spacer() { return <span className="spacer" />; };
 
@@ -414,6 +451,8 @@ export function Tabs({ tabs, value, onChange, ariaLabel }) {
           onKeyDown={e => onKeyDown(e, i)}
           onClick={() => onChange(t.key)}>
           {t.label}
+          {t.count !== undefined && t.count !== null
+            ? <span className="tab-count" aria-label={`${t.count} 项`}>{t.count}</span> : null}
         </button>
       ))}
     </div>
@@ -603,13 +642,17 @@ export function SearchInput({
 }
 
 /* ================= 空态 / 错误 / 提示 ================= */
-export function Empty({ title = '暂无数据', description, icon = 'inbox', action }) {
+/** 空状态（v2 轨道环）；variant='error' 供 ErrorState 复用同一骨架。 */
+export function Empty({ title = '暂无数据', description, icon = 'inbox', action, variant }) {
   return (
-    <div className="empty">
-      <span className="empty-icon"><Icon name={icon} size={22} strokeWidth={1.6} /></span>
+    <div className={`empty ph-empty${variant ? ` ph-empty-${variant}` : ''}`}
+      role={variant === 'error' ? 'alert' : undefined}>
+      <span className="empty-orbit" aria-hidden="true">
+        <span className="empty-icon"><Icon name={icon} size={24} strokeWidth={1.6} /></span>
+      </span>
       <h3>{title}</h3>
       {description ? <p>{description}</p> : null}
-      {action}
+      {action ? <div className="empty-action">{action}</div> : null}
     </div>
   );
 }
@@ -617,9 +660,9 @@ export function Empty({ title = '暂无数据', description, icon = 'inbox', act
 export function Alert({ tone = 'info', children, action }) {
   const icon = tone === 'error' || tone === 'warning' ? 'alert' : tone === 'success' ? 'check' : 'info';
   return (
-    <div className={`alert alert-${tone}`}
+    <div className={`alert ph-alert alert-${tone}`}
       role={tone === 'error' ? 'alert' : 'status'}>
-      <Icon name={icon} size={17} style={{ flex: 'none', marginTop: 2 }} />
+      <span className="alert-mark" aria-hidden="true"><Icon name={icon} size={16} /></span>
       <div style={{ flex: 1, minWidth: 0 }}>{children}</div>
       {action}
     </div>
@@ -628,27 +671,51 @@ export function Alert({ tone = 'info', children, action }) {
 
 export function ErrorState({ error, onRetry, title = '加载失败' }) {
   return (
-    <div className="empty" role="alert">
-      <span className="empty-icon" style={{ color: 'var(--danger)' }}>
-        <Icon name="alert" size={22} strokeWidth={1.6} />
-      </span>
-      <h3>{title}</h3>
-      <p>{errorMessage(error, '未知错误')}</p>
-      {onRetry ? <Button icon="refresh" onClick={onRetry}>重试</Button> : null}
+    <Empty variant="error" icon="alert" title={title}
+      description={errorMessage(error, '未知错误')}
+      action={onRetry ? <Button variant="primary" icon="refresh" onClick={onRetry}>重试</Button> : null} />
+  );
+}
+
+/**
+ * 加载骨架（v2）：variant='rows' 列表行（头像位+双行）/ 'cards' 卡片格 /
+ * 'lines' 纯文本行（旧外观）。rows 语义不变。
+ */
+export function SkeletonRows({ rows = 5, variant = 'rows' }) {
+  if (variant === 'cards') {
+    return (
+      <div className="skeleton-cards" role="status" aria-busy="true" aria-label="加载中">
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} className="skeleton-card" aria-hidden="true">
+            <div className="skeleton" style={{ height: 14, width: '42%' }} />
+            <div className="skeleton" style={{ height: 26, width: '64%' }} />
+            <div className="skeleton" style={{ height: 12, width: '82%' }} />
+          </div>
+        ))}
+      </div>
+    );
+  }
+  return (
+    <div className="skeleton-rows" role="status" aria-busy="true" aria-label="加载中">
+      {Array.from({ length: rows }, (_, i) => (variant === 'lines' ? (
+        <div key={i} className="skeleton" aria-hidden="true"
+          style={{ height: 20, width: `${92 - (i % 3) * 14}%` }} />
+      ) : (
+        <div key={i} className="skeleton-row" aria-hidden="true">
+          <span className="skeleton skeleton-dot" />
+          <span className="skeleton-row-lines">
+            <span className="skeleton" style={{ width: `${58 - (i % 3) * 12}%` }} />
+            <span className="skeleton" style={{ width: `${86 - (i % 4) * 11}%` }} />
+          </span>
+          <span className="skeleton skeleton-pill" />
+        </div>
+      )))}
     </div>
   );
 }
 
-export function SkeletonRows({ rows = 5 }) {
-  return (
-    <div className="skeleton-rows" role="status" aria-busy="true" aria-label="加载中">
-      {Array.from({ length: rows }, (_, i) => (
-        <div key={i} className="skeleton" aria-hidden="true"
-          style={{ height: 20, width: `${92 - (i % 3) * 14}%` }} />
-      ))}
-    </div>
-  );
-}
+/** 全站统一加载态别名（与 SkeletonRows 同 props）。 */
+export function LoadingState(props) { return <SkeletonRows {...props} />; }
 
 /* ================= 抽屉 / 弹窗 / 确认（焦点陷阱） ================= */
 const FOCUSABLE = 'a[href],button:not(:disabled),input:not(:disabled),'
@@ -716,7 +783,7 @@ function useFocusTrap(open, containerRef, onClose, initialFocus) {
   }, [open, containerRef, trapId]);
 }
 
-export function Drawer({ open, title, onClose, footer, wide, initialFocus, dirty, children }) {
+export function Drawer({ open, title, subtitle, eyebrow, onClose, footer, wide, initialFocus, dirty, children }) {
   ensureUiStyle();
   const ref = useRef(null);
   const titleId = useId();
@@ -729,10 +796,15 @@ export function Drawer({ open, title, onClose, footer, wide, initialFocus, dirty
   if (!open) return null;
   return (
     <div className="overlay" onMouseDown={e => { if (e.target === e.currentTarget) guardedClose(); }}>
-      <aside ref={ref} className={`drawer${wide ? ' wide' : ''}`}
+      <aside ref={ref} className={`drawer ph-drawer${wide ? ' wide' : ''}`}
         role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <header className="sheet-head">
-          <h3 className="ellipsis" id={titleId} title={typeof title === 'string' ? title : undefined}>{title}</h3>
+          <span className="sheet-head-rail" aria-hidden="true" />
+          <span className="sheet-head-text">
+            {eyebrow ? <span className="ph-eyebrow">{eyebrow}</span> : null}
+            <h3 className="ellipsis" id={titleId} title={typeof title === 'string' ? title : undefined}>{title}</h3>
+            {subtitle ? <span className="sheet-subtitle">{subtitle}</span> : null}
+          </span>
           <IconBtn icon="x" label="关闭" plain onClick={guardedClose} />
         </header>
         <div className="sheet-body">{children}</div>
@@ -742,7 +814,7 @@ export function Drawer({ open, title, onClose, footer, wide, initialFocus, dirty
   );
 }
 
-export function Modal({ open, title, onClose, footer, wide, initialFocus, closeDisabled, children }) {
+export function Modal({ open, title, subtitle, eyebrow, onClose, footer, wide, initialFocus, closeDisabled, children }) {
   ensureUiStyle();
   const ref = useRef(null);
   const titleId = useId();
@@ -753,10 +825,15 @@ export function Modal({ open, title, onClose, footer, wide, initialFocus, closeD
   return (
     <div className="overlay modal-wrap"
       onMouseDown={e => { if (e.target === e.currentTarget) guardedClose?.(); }}>
-      <div ref={ref} className={`modal${wide ? ' wide' : ''}`}
+      <div ref={ref} className={`modal ph-modal${wide ? ' wide' : ''}`}
         role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <header className="sheet-head">
-          <h3 className="ellipsis" id={titleId} title={typeof title === 'string' ? title : undefined}>{title}</h3>
+          <span className="sheet-head-rail" aria-hidden="true" />
+          <span className="sheet-head-text">
+            {eyebrow ? <span className="ph-eyebrow">{eyebrow}</span> : null}
+            <h3 className="ellipsis" id={titleId} title={typeof title === 'string' ? title : undefined}>{title}</h3>
+            {subtitle ? <span className="sheet-subtitle">{subtitle}</span> : null}
+          </span>
           <IconBtn icon="x" label="关闭" plain disabled={closeDisabled} onClick={guardedClose} />
         </header>
         <div className="sheet-body">{children}</div>

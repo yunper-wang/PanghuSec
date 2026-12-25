@@ -3,10 +3,11 @@ import {
   api, isValidExpiry, readStoredAuth, setAuthToken, UNAUTHORIZED_EVENT, writeStoredAuth
 } from './http.js';
 
-const SESSION_SYNC_KEY = 'cyberstrike-auth-sync';
+const SESSION_SYNC_KEY = 'panghusec-auth-sync';
+const LEGACY_SESSION_SYNC_KEY = 'cyberstrike-auth-sync';
 
 /**
- * 会话结构（本地存储键 cyberstrike-auth）：
+ * 会话结构（本地存储键 panghusec-auth，旧键只读兜底）：
  * { token, expiresAt(ISO), appVersion, user, roles[], permissions[], scope }
  * 后端字段 expires_at / app_version 在此归一，页面只见驼峰。
  */
@@ -76,7 +77,7 @@ export function AuthProvider({ children }) {
   // BUG-05: 其他标签页登出/换号时，本页立即清会话（不等待 401）。
   useEffect(() => {
     const onStorage = event => {
-      if (event.key !== SESSION_SYNC_KEY || !event.newValue) return;
+      if ((event.key !== SESSION_SYNC_KEY && event.key !== LEGACY_SESSION_SYNC_KEY) || !event.newValue) return;
       try {
         const signal = JSON.parse(event.newValue);
         const mine = sessionRef.current?.user?.id || null;

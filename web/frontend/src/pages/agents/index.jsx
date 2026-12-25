@@ -8,6 +8,7 @@ import {
   JsonView, MarkdownView, PageHeader, SearchInput, Select, SkeletonRows,
   Table, Tabs, Tag, Textarea, Toolbar, useToast
 } from '../../components/ui.jsx';
+import { ListFilterBar, ListViewTabs, useListState } from '../../components/ListPattern.jsx';
 import '../pages-b.css';
 
 /**
@@ -21,6 +22,27 @@ const agentPath = filename => `${AGENTS_PATH}/${encodeURIComponent(filename)}`;
 
 const KIND_LABELS = { sub: '子智能体', orchestrator: '编排智能体', plan_execute: '计划执行' };
 const kindLabel = kind => KIND_LABELS[kind] || kind || '子智能体';
+
+/* L35/L36 v3 列表模式规格：同路由两面 urlKey 带面内前缀防串扰 */
+const CATALOG_SPEC = {
+  id: 'L35',
+  fields: [
+    { key: 'q', urlKey: 'cat_q', label: '搜索', type: 'search', zone: 'primary',
+      placeholder: '搜索名称、文件或绑定角色…' },
+    { key: 'kind', urlKey: 'cat_kind', label: '类型', type: 'select', zone: 'primary',
+      defaultValue: 'all',
+      options: [
+        { value: 'all', label: '全部类型' },
+        ...Object.entries(KIND_LABELS).map(([value, label]) => ({ value, label }))
+      ] }
+  ],
+  views: [
+    { id: 'all', label: '全部', patch: { kind: 'all' }, activeWhen: s => s.kind === 'all' },
+    ...Object.entries(KIND_LABELS).map(([value, label]) => ({
+      id: value, label, patch: { kind: value }, activeWhen: s => s.kind === value
+    }))
+  ]
+};
 
 function useLoader(loader, deps) {
   const [state, setState] = useState({ data: null, loading: true, error: null });
@@ -62,7 +84,15 @@ function Catalog() {
   const { hasPermission } = useAuth();
   const canWrite = hasPermission('agents:write');
   const canDelete = hasPermission('agents:delete');
-  const [keyword, setKeyword] = useState('');
+  const listState = useListState(CATALOG_SPEC);
+  const { state: filters, draftKeyword: keyword } = listState;
+  // 既有即时过滤保留：输入即过滤，防抖写 URL
+  useEffect(() => {
+    if (keyword.trim() === filters.q) return undefined;
+    const timer = setTimeout(() => listState.submitSearch(keyword), 400);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keyword, filters.q]);
   const [detail, setDetail] = useState(null);
   const [editor, setEditor] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
@@ -73,10 +103,14 @@ function Catalog() {
   const allRows = Array.isArray(list.data?.agents) ? list.data.agents : [];
   const rows = useMemo(() => {
     const needle = keyword.trim().toLowerCase();
-    if (!needle) return allRows;
-    return allRows.filter(item => [item.name, item.id, item.filename, item.description, item.bind_role]
-      .some(v => String(v || '').toLowerCase().includes(needle)));
-  }, [allRows, keyword]);
+    return allRows.filter(item => {
+      // 类型列缺失时按子智能体展示（kindLabel 口径），过滤同口径
+      if (filters.kind !== 'all' && (item.kind || 'sub') !== filters.kind) return false;
+      if (!needle) return true;
+      return [item.name, item.id, item.filename, item.description, item.bind_role]
+        .some(v => String(v || '').toLowerCase().includes(needle));
+    });
+  }, [allRows, keyword, filters.kind]);
 
   const openAgent = async (row, mode) => {
     setOpening(`${mode}:${row.filename}`);
@@ -151,11 +185,10 @@ function Catalog() {
           {canWrite ? <Button variant="primary" icon="plus" onClick={openCreate}>新建智能体</Button> : null}
         </Toolbar>
       )}>
-        <div>
-          <Toolbar>
-            <SearchInput value={keyword} placeholder="搜索名称、文件或绑定角色…" onChange={setKeyword} />
-          </Toolbar>
-        </div>
+        <ListViewTabs spec={CATALOG_SPEC} list={listState} ariaLabel="智能体视图"
+          loading={list.loading} error={list.error && !list.data ? list.error : null}
+          total={rows.length} />
+        <ListFilterBar spec={CATALOG_SPEC} list={listState} label="智能体筛选" />
         {list.error && !list.loading ? (
           <ErrorState error={list.error} onRetry={list.reload} />
         ) : (
@@ -176,8 +209,13 @@ function Catalog() {
                 render: row => row.description || '—' }
             ]}
             rows={rows} rowKey={row => row.filename} loading={list.loading}
-            emptyTitle={keyword ? '没有匹配的智能体' : '暂无智能体'}
-            emptyDescription={canWrite ? '新建智能体后，可在此编辑其指令与工具。' : '当前账号只能查看。'}
+            emptyTitle={listState.isFiltered || keyword ? '没有符合条件的结果' : '暂无智能体'}
+            emptyDescription={listState.isFiltered || keyword
+              ? '调整或清除筛选条件后再试。'
+              : (canWrite ? '新建智能体后，可在此编辑其指令与工具。' : '当前账号只能查看。')}
+            emptyAction={listState.isFiltered ? (
+              <Button size="sm" onClick={listState.clearAll}>清除筛选</Button>
+            ) : undefined}
             actions={row => (
               <>
                 <Button variant="text" size="sm" loading={opening === `details:${row.filename}`}
@@ -318,6 +356,32 @@ const verdictTag = status => {
   return <Tag tone={tone}>{label}</Tag>;
 };
 
+const MISSIONS_SPEC = {
+  id: 'L36',
+  fields: [
+    { key: 'q', urlKey: 'mis_q', label: '搜索', type: 'search', zone: 'primary',
+      placeholder: '搜索任务 ID 或目标…' },
+    { key: 'status', urlKey: 'mis_status', label: '状态', type: 'select', zone: 'primary',
+      defaultValue: 'all',
+      options: [
+        { value: 'all', label: '全部状态' },
+        ...Object.entries(MISSION_STATUS).map(([value, [label]]) => ({ value, label }))
+      ],
+      formatChip: v => `状态：${MISSION_STATUS[v]?.[0] || v}` }
+  ],
+  views: [
+    { id: 'all', label: '全部', patch: { status: 'all' }, activeWhen: s => s.status === 'all' },
+    { id: 'needs_attention', label: '需处理', patch: { status: 'needs_attention' },
+      activeWhen: s => s.status === 'needs_attention' },
+    { id: 'running', label: '执行中', patch: { status: 'running' },
+      activeWhen: s => s.status === 'running' },
+    { id: 'verified', label: '已验收', patch: { status: 'verified' },
+      activeWhen: s => s.status === 'verified' },
+    { id: 'failed', label: '失败', patch: { status: 'failed' },
+      activeWhen: s => s.status === 'failed' }
+  ]
+};
+
 function Missions() {
   const toast = useToast();
   const { hasPermission } = useAuth();
@@ -334,8 +398,26 @@ function Missions() {
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  const listState = useListState(MISSIONS_SPEC);
+  const { state: filters, draftKeyword: keyword } = listState;
+  useEffect(() => {
+    if (keyword.trim() === filters.q) return undefined;
+    const timer = setTimeout(() => listState.submitSearch(keyword), 400);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keyword, filters.q]);
   const list = useLoader(() => api.get('/runtime/missions', { limit: 100 }), []);
-  const rows = Array.isArray(list.data?.missions) ? list.data.missions : [];
+  const allRows = Array.isArray(list.data?.missions) ? list.data.missions : [];
+  // 筛选只作用于最近 100 条（后端无搜索参数），计数文案带此限定，禁止冒充全集
+  const rows = useMemo(() => {
+    const needle = keyword.trim().toLowerCase();
+    return allRows.filter(row => {
+      if (filters.status !== 'all' && row.status !== filters.status) return false;
+      if (!needle) return true;
+      return [row.missionId, row.id, row.objective, row.contract?.objective]
+        .some(v => String(v || '').toLowerCase().includes(needle));
+    });
+  }, [allRows, keyword, filters.status]);
 
   const openDetail = useCallback(async missionId => {
     setSelectedId(missionId);
@@ -404,15 +486,24 @@ function Missions() {
 
   return (
     <div>
-      {rows.length >= 100 ? (
-        <Alert tone="warning">仅显示最近 100 条验收任务，更早的任务未在此列出。</Alert>
+      {allRows.length >= 100 ? (
+        <Alert tone="warning">仅显示最近 100 条验收任务，更早的任务未在此列出；下方筛选与计数均只作用于这 100 条。</Alert>
       ) : null}
-      <Card title={`验收任务（${rows.length}${rows.length >= 100 ? '，已截断' : ''}）`} extra={(
+      <Card title={`验收任务（${rows.length}${allRows.length >= 100 ? '，已截断' : ''}）`} extra={(
         <Toolbar>
           <Button icon="refresh" loading={list.loading} onClick={list.reload}>刷新</Button>
           {canCreate ? <Button variant="primary" icon="plus" onClick={() => setCreateOpen(true)}>新建验收任务</Button> : null}
         </Toolbar>
       )}>
+        <ListViewTabs spec={MISSIONS_SPEC} list={listState} ariaLabel="验收任务视图">
+          <span className="ph3-result-count" role="status" data-list-count>
+            {list.loading ? '加载中…'
+              : list.error && !list.data ? '加载失败'
+                : allRows.length >= 100 ? `最近 100 条内共 ${rows.length} 条`
+                  : `共 ${rows.length} 条`}
+          </span>
+        </ListViewTabs>
+        <ListFilterBar spec={MISSIONS_SPEC} list={listState} label="验收任务筛选" />
         {list.error && !list.loading ? (
           <ErrorState error={list.error} onRetry={list.reload} />
         ) : (
@@ -432,8 +523,13 @@ function Missions() {
                 render: row => formatTime(row.updatedAtMs ? new Date(row.updatedAtMs) : row.updatedAt) }
             ]}
             rows={rows} rowKey={row => row.missionId || row.id} loading={list.loading}
-            emptyTitle="暂无验收任务"
-            emptyDescription="提交带验收标准的任务后，这里会显示结论与真实工具证据。"
+            emptyTitle={listState.isFiltered || keyword ? '没有符合条件的结果' : '暂无验收任务'}
+            emptyDescription={listState.isFiltered || keyword
+              ? '调整或清除筛选条件后再试（筛选范围为最近 100 条）。'
+              : '提交带验收标准的任务后，这里会显示结论与真实工具证据。'}
+            emptyAction={listState.isFiltered ? (
+              <Button size="sm" onClick={listState.clearAll}>清除筛选</Button>
+            ) : undefined}
             actions={row => (
               <Button variant="text" size="sm" onClick={() => openDetail(row.missionId || row.id)}>详情</Button>
             )}

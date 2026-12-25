@@ -4,6 +4,7 @@ import {
   Select, Stat, Switch, Table, Tag, Toolbar, useToast
 } from '../../components/ui.jsx';
 import { errorMessage } from '../../lib/http.js';
+import { ListFilterBar, ListViewTabs, useListState } from '../../components/ListPattern.jsx';
 import { formatTime } from '../../lib/format.js';
 import {
   EVENT_CATEGORIES, EVENT_LEVELS, TIME_PRESETS, deleteEvents,
@@ -23,20 +24,52 @@ const STREAM_META = {
   off: { label: '实时流已关闭', tone: 'neutral' }
 };
 
+/* L22 C2 事件：evt_ 前缀键；preset 默认近 24h（不进 URL、不生成 chip，
+   控件可见；清除全部回默认 24h）。since 为相对时间，分享链接还原预设。 */
+const EVENTS_SPEC = {
+  id: 'L22',
+  fields: [
+    { key: 'level', urlKey: 'evt_level', label: '级别', type: 'select', zone: 'primary',
+      width: 130,
+      options: [
+        { value: '', label: '全部级别' },
+        ...EVENT_LEVELS.map(o => ({ value: o.value, label: o.label }))
+      ],
+      formatChip: v => `级别：${eventLevelMeta(v).label}` },
+    { key: 'category', urlKey: 'evt_category', label: '类别', type: 'select', zone: 'primary',
+      width: 130,
+      options: [{ value: '', label: '全部类别' }, ...EVENT_CATEGORIES],
+      formatChip: v => `类别：${eventCategoryLabel(v)}` },
+    { key: 'preset', urlKey: 'evt_preset', label: '时间范围', type: 'select', zone: 'more',
+      width: 140, defaultValue: '24h',
+      options: TIME_PRESETS.map(p => ({ value: p.value, label: p.label })) },
+    { key: 'session', urlKey: 'evt_session', label: '会话 ID', type: 'search', zone: 'more',
+      placeholder: '会话 ID', width: 180 }
+  ],
+  views: [
+    { id: 'all', label: '全部', patch: { level: '' }, activeWhen: s => !s.level },
+    ...EVENT_LEVELS.map(o => ({
+      id: o.value, label: o.label, patch: { level: o.value },
+      activeWhen: s => s.level === o.value
+    }))
+  ],
+  page: { urlKey: 'evt_page', sizeUrlKey: 'evt_size', sizes: [10, 20, 50, 100], defaultSize: 20 }
+};
+
 export default function EventsPanel({ canDelete }) {
   const toast = useToast();
   const [rows, setRows] = useState([]);
   const [total, setTotal] = useState(0);
+  const [totalRaw, setTotalRaw] = useState(null);
   const [counts, setCounts] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
-  const [level, setLevel] = useState('');
-  const [category, setCategory] = useState('');
-  const [preset, setPreset] = useState('24h');
-  const [sessionInput, setSessionInput] = useState('');
-  const [sessionFilter, setSessionFilter] = useState('');
+  const listState = useListState(EVENTS_SPEC);
+  const { page, pageSize } = listState;
+  const level = listState.state.level;
+  const category = listState.state.category;
+  const preset = listState.state.preset;
+  const sessionFilter = listState.state.session;
   const [selected, setSelected] = useState(() => new Set());
   const [detail, setDetail] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null); // ids[]
@@ -59,6 +92,8 @@ export default function EventsPanel({ canDelete }) {
       });
       const list = Array.isArray(payload?.events) ? payload.events : [];
       setRows(list);
+      setTotalRaw(payload?.total === undefined || payload?.total === null
+        ? null : Number(payload.total));
       setTotal(Number(payload?.total ?? list.length));
       setCounts(payload?.level_counts || {});
       setError(null);
@@ -128,43 +163,25 @@ export default function EventsPanel({ canDelete }) {
       </div>
 
       <Card>
-        <div>
-          <Toolbar>
-            <Select value={level} placeholder="全部级别" style={{ width: 130 }}
-              aria-label="按事件级别筛选"
-              options={EVENT_LEVELS.map(o => ({ value: o.value, label: o.label }))}
-              onChange={e => { setLevel(e.target.value); setPage(1); }} />
-            <Select value={category} placeholder="全部类别" style={{ width: 130 }}
-              aria-label="按事件类别筛选"
-              options={EVENT_CATEGORIES}
-              onChange={e => { setCategory(e.target.value); setPage(1); }} />
-            <Select value={preset} style={{ width: 140 }} aria-label="按时间范围筛选"
-              options={TIME_PRESETS.map(p => ({ value: p.value, label: p.label }))}
-              onChange={e => { setPreset(e.target.value); setPage(1); }} />
-            <span style={{ display: 'flex', gap: 6 }}>
-              <Input value={sessionInput} placeholder="会话 ID" style={{ width: 180 }}
-                aria-label="按会话 ID 筛选"
-                onChange={e => setSessionInput(e.target.value)}
-                onKeyDown={e => {
-                  if (e.key === 'Enter') { setSessionFilter(sessionInput.trim()); setPage(1); }
-                }} />
-              <Button icon="search" onClick={() => { setSessionFilter(sessionInput.trim()); setPage(1); }}>
-                筛选
-              </Button>
-            </span>
-            <Toolbar.Spacer />
-            <Tag tone={streamMeta.tone} dot>{streamMeta.label}</Tag>
-            {liveCount > 0 ? <Tag tone="brand">实时收到 {liveCount} 条</Tag> : null}
-            <Switch checked={streamOn} onChange={setStreamOn} label="实时流" />
-            {canDelete && selected.size > 0 ? (
-              <Button variant="danger" icon="trash"
-                onClick={() => setConfirmDelete([...selected])}>
-                批量删除（{selected.size}）
-              </Button>
-            ) : null}
-            <Button icon="refresh" loading={loading} onClick={() => load(false)}>刷新</Button>
-          </Toolbar>
-        </div>
+        <ListViewTabs spec={EVENTS_SPEC} list={listState} ariaLabel="事件级别视图"
+          loading={loading} error={error && !rows.length ? error : null}
+          total={totalRaw} pageCount={rows.length} />
+        <ListFilterBar spec={EVENTS_SPEC} list={listState} label="事件筛选"
+          actions={(
+            <>
+              <Button icon="search" onClick={() => listState.submitSearch()}>筛选</Button>
+              <Tag tone={streamMeta.tone} dot>{streamMeta.label}</Tag>
+              {liveCount > 0 ? <Tag tone="brand">实时收到 {liveCount} 条</Tag> : null}
+              <Switch checked={streamOn} onChange={setStreamOn} label="实时流" />
+              {canDelete && selected.size > 0 ? (
+                <Button variant="danger" icon="trash"
+                  onClick={() => setConfirmDelete([...selected])}>
+                  批量删除（{selected.size}）
+                </Button>
+              ) : null}
+              <Button icon="refresh" loading={loading} onClick={() => load(false)}>刷新</Button>
+            </>
+          )} />
 
         {error && !loading ? <ErrorState error={error} onRetry={() => load(false)} /> : (
           <>
@@ -196,7 +213,14 @@ export default function EventsPanel({ canDelete }) {
                 }
               ]}
               rows={rows} rowKey={row => row.id}
-              emptyTitle="暂无事件" emptyDescription="当前筛选条件下没有事件记录。"
+              emptyTitle={listState.isFiltered || preset !== 'all'
+                ? '没有符合条件的结果' : '暂无事件'}
+              emptyDescription={listState.isFiltered || preset !== 'all'
+                ? '当前筛选条件下没有事件记录，可清除筛选或放宽时间范围。'
+                : '事件发生后，这里会显示记录。'}
+              emptyAction={listState.isFiltered ? (
+                <Button size="sm" onClick={listState.clearAll}>清除筛选</Button>
+              ) : undefined}
               selection={canDelete ? {
                 selected,
                 onToggle: (row, checked) => setSelected(prev => {
@@ -217,8 +241,8 @@ export default function EventsPanel({ canDelete }) {
                 </>
               )} />
             <Pagination page={page} pageSize={pageSize} total={total}
-              onPage={setPage}
-              onPageSize={size => { setPageSize(size); setPage(1); }} />
+              onPage={listState.setPage}
+              onPageSize={listState.setPageSize} />
           </>
         )}
       </Card>

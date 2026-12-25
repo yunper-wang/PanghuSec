@@ -5,6 +5,7 @@ import {
 } from '../../components/ui.jsx';
 import { errorMessage } from '../../lib/http.js';
 import { formatBytes } from '../../lib/format.js';
+import { ListViewTabs } from '../../components/ListPattern.jsx';
 import {
   buildOneliner, buildPayload, downloadPayload, listListeners, listenerTypeLabel
 } from './api.js';
@@ -268,6 +269,13 @@ export default function PayloadsPanel({ canWrite }) {
       </div>
 
       <Card title="本次构建产物" className="pgb-sec">
+        {/* L21 适配面：产物仅本次会话内存集合，无服务端列表/筛选维度；
+            只补真实计数，不造假页签/假搜索，表单参数不进 URL */}
+        <ListViewTabs ariaLabel="本次构建产物">
+          <span className="ph3-result-count" role="status" data-list-count>
+            本次构建 {artifacts.length} 件
+          </span>
+        </ListViewTabs>
         <Table
           columns={[
             {

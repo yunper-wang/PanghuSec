@@ -1,24 +1,34 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../lib/auth.jsx';
 import { errorMessage } from '../lib/http.js';
-import { THEME_OPTIONS, useTheme } from '../lib/theme.js';
-import { useI18n } from '../lib/i18n.js';
 import { Icon } from '../components/icons.jsx';
 import { Alert, Button, Field, Input } from '../components/ui.jsx';
+import './layout.css';
 
+/** 品牌标记（v3）：手写内联 SVG 盾牌胖虎——盾牌轮廓 + 圆耳 + 虎纹 + 眼带，
+ *  不再加载 logo.png（清晰度与 LCP）；favicon/登录/盾轨共用同一路径数据。
+ *  深底（.on-dark 或盾轨内）用白+橙黄，浅底用海军蓝+橙黄，由 CSS 变量驱动。 */
 export function BrandMark({ size = 20 }) {
-  return <Icon name="shield" size={size} strokeWidth={2} />;
+  return (
+    <svg className="brand-mark-svg" width={size} height={size} viewBox="0 0 48 48"
+      aria-hidden="true" focusable="false">
+      <path className="bm-shield" d="M24 3.5 40 9v13c0 10.2-6.8 18.4-16 22.5C14.8 40.4 8 32.2 8 22V9L24 3.5z"
+        fill="none" strokeWidth="2.6" strokeLinejoin="round" />
+      <circle className="bm-ear" cx="15.5" cy="14" r="3.8" />
+      <circle className="bm-ear" cx="32.5" cy="14" r="3.8" />
+      <path className="bm-stripe" d="M20.5 12.5v4M24 11.8v4.4M27.5 12.5v4"
+        fill="none" strokeWidth="2.2" strokeLinecap="round" />
+      <rect className="bm-band" x="13.5" y="21" width="21" height="5.6" rx="2.8" />
+      <path className="bm-mouth" d="M20 33.5c1.2 1.1 2.6 1.6 4 1.6s2.8-.5 4-1.6"
+        fill="none" strokeWidth="2.2" strokeLinecap="round" />
+    </svg>
+  );
 }
 
-const LOGIN_POINTS = [
-  { icon: 'target', text: '深度测评与攻击链可视化' },
-  { icon: 'shield', text: '人机协同审批，敏感操作可控' },
-  { icon: 'checklist', text: '批量任务与工作流编排' }
-];
-
 /**
- * 登录页 v3：左暖灰品牌区 + 右无框表单，靠留白与字阶。品牌标识为文字/SVG，不依赖 logo 图片。
- * 主题三态在表单区右上角可切换，默认浅色，偏好与登录后共用 cyberstrike-theme。
+ * 登录页 v3：单列聚焦——居中品牌标记 + 表单卡，无水印、无卖点卡、
+ * 未认证面不放主题切换器与默认账号提示（安全反模式，诊断 §2.5）。
+ * 主题跟随系统/已存偏好，登录后在顶栏切换。
  *
  * 自动填充兼容（2026-12-23 登录被拒修复）：Chrome 自动填充可能只改 DOM value
  * 而不触发 React onChange，受控 state 仍为空/旧值——表现为按钮禁用、填不进、
@@ -27,9 +37,7 @@ const LOGIN_POINTS = [
  * 把 DOM 自动填充值同步回 state，避免重渲染把填充值冲掉。
  */
 export default function LoginPage() {
-  const { t } = useI18n();
   const { login } = useAuth();
-  const { preference, setPreference } = useTheme();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -98,44 +106,20 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="login-page">
-      <section className="login-brand" aria-label="平台介绍">
-        <div className="brand-row">
-          <span className="brand-mark"><BrandMark size={17} /></span>
-          <span>PanghuSec<span className="brand-sub">安全作业平台</span></span>
-        </div>
-        <div className="login-hero">
-          <h1>让每一次攻防作业，<br />都有据可查</h1>
-          <p>资产、漏洞、任务与智能体协同的统一安全作业平台，从测评到修复全程留痕。</p>
-          <ul className="login-points">
-            {LOGIN_POINTS.map(point => (
-              <li key={point.text}>
-                <span className="login-point-icon"><Icon name={point.icon} size={18} /></span>
-                {point.text}
-              </li>
-            ))}
-          </ul>
-        </div>
-      </section>
-
-      <section className="login-form-side">
-        <div className="login-theme" role="group" aria-label="主题">
-          {THEME_OPTIONS.map(option => (
-            <button key={option.value} type="button"
-              aria-pressed={preference === option.value}
-              onClick={() => setPreference(option.value)}>
-              <Icon name={option.icon} size={14} />{option.label}
-            </button>
-          ))}
-        </div>
+    <div className="login-page ph3-login">
+      <main className="login-single">
         <form className="login-card" method="post" autoComplete="on"
           onSubmit={submit} aria-labelledby="login-title">
-          <h2 id="login-title">{t('login.titlePrefix', '登录')}</h2>
-          <p className="login-sub">{t('login.subtitle', '使用平台账号继续')}</p>
+          <div className="login-card-brand" aria-hidden="true">
+            <BrandMark size={56} />
+            <span className="login-brand-name">PanghuSec <span>胖虎安全</span></span>
+          </div>
+          <h2 id="login-title">登录 PanghuSec</h2>
+          <p className="login-sub">使用平台账号继续，作业全程留痕。</p>
           {error ? (
             <div id="login-error"><Alert tone="error">{error}</Alert></div>
           ) : null}
-          <Field label={t('login.usernameLabel', '用户名')} required inputId="login-username">
+          <Field label="用户名" required inputId="login-username">
             <Input ref={usernameRef} id="login-username" name="username"
               value={username} autoFocus autoComplete="username"
               placeholder="请输入用户名"
@@ -146,7 +130,7 @@ export default function LoginPage() {
               onFocus={syncFromDom} onBlur={syncFromDom}
               onAnimationStart={syncFromDom} />
           </Field>
-          <Field label={t('login.passwordLabel', '密码')} required inputId="login-password">
+          <Field label="密码" required inputId="login-password">
             <div className="login-password">
               <Input ref={passwordRef} id="login-password" name="password"
                 type={showPassword ? 'text' : 'password'} value={password}
@@ -170,10 +154,11 @@ export default function LoginPage() {
               空值由 submit 校验并给出字段错误。 */}
           <Button variant="primary" type="submit" loading={loading}
             disabled={loading}>
-            {loading ? '登录中…' : t('login.submit', '登录')}
+            {loading ? '登录中…' : '登录'}
           </Button>
+          <p className="login-footnote">仅限授权安全作业 · 操作全程留痕</p>
         </form>
-      </section>
+      </main>
     </div>
   );
 }

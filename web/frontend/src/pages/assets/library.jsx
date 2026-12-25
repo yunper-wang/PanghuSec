@@ -16,6 +16,9 @@ import {
   environmentLabel, listOf, parseAssetTarget, recordsFromText, sourceLabel,
   splitAssetTargets, splitTags, targetInputFromAsset, useResource
 } from './shared.jsx';
+import {
+  ActiveFilterChips, ListMoreFilters, ListViewTabs, useListState
+} from '../../components/ListPattern.jsx';
 
 /**
  * 资产库：筛选/分页列表、详情（facts）、新建（多目标 import）/编辑、
@@ -24,7 +27,8 @@ import {
  */
 
 const enc = encodeURIComponent;
-const SAVED_VIEWS_KEY = 'cyberstrike.asset_saved_views';
+const SAVED_VIEWS_KEY = 'panghusec-asset-saved-views';
+const LEGACY_SAVED_VIEWS_KEY = 'cyberstrike.asset_saved_views'; // 旧键只读兜底，写入清旧键
 const ADDITIONAL_FILTERS = [
   ['country', '国家/地区'], ['province', '省份/州'], ['city', '城市'],
   ['responsible_person', '负责人'], ['department', '部门'],
@@ -37,6 +41,43 @@ const EMPTY_FILTERS = {
   environment: '', criticality: '', ip: '', domain: '', port: '', scan: '',
   sort: 'last_seen_at:desc',
   ...Object.fromEntries(ADDITIONAL_FILTERS.map(([key]) => [key, '']))
+};
+
+const ASSET_LIST_SPEC = {
+  id: 'L07',
+  fields: [
+    { key: 'q', label: '关键词', type: 'search',
+      placeholder: '搜索主机、IP、域名、标题、服务或标签' },
+    { key: 'protocol', label: '协议', type: 'select', placeholder: '类型 / 协议',
+      options: PROTOCOL_OPTIONS },
+    { key: 'sort', label: '排序', type: 'select', defaultValue: 'last_seen_at:desc',
+      options: SORT_OPTIONS },
+    { key: 'source', label: '来源', type: 'text', zone: 'more' },
+    { key: 'tag', label: '标签', type: 'text', zone: 'more' },
+    { key: 'status', label: '状态', type: 'select', zone: 'more',
+      placeholder: '全部状态', options: STATUS_OPTIONS },
+    { key: 'risk_level', label: '风险', type: 'select', zone: 'more',
+      placeholder: '全部风险', options: RISK_OPTIONS },
+    { key: 'environment', label: '环境', type: 'select', zone: 'more',
+      placeholder: '全部环境', options: ENVIRONMENT_OPTIONS },
+    { key: 'criticality', label: '重要性', type: 'select', zone: 'more',
+      placeholder: '全部重要性', options: CRITICALITY_OPTIONS },
+    { key: 'ip', label: 'IP', type: 'text', zone: 'more' },
+    { key: 'domain', label: '域名', type: 'text', zone: 'more' },
+    { key: 'port', label: '端口', type: 'text', zone: 'more' },
+    { key: 'scan', label: '扫描状态', type: 'select', zone: 'more',
+      placeholder: '全部扫描状态', options: SCAN_STATE_OPTIONS },
+    ...ADDITIONAL_FILTERS.map(([key, label]) => ({
+      key, label, zone: 'more', type: key.includes('_seen_') ? 'date' : 'text'
+    }))
+  ],
+  views: [
+    { id: 'all', label: '全部资产', patch: { status: '', risk_level: '' },
+      activeWhen: s => !s.status && !s.risk_level },
+    { id: 'active', label: '活跃', patch: { status: 'active' } },
+    { id: 'unassessed', label: '未评估风险', patch: { risk_level: 'unassessed' } }
+  ],
+  page: { sizes: [10, 20, 50, 100], defaultSize: 20 }
 };
 
 function buildAssetQuery(filters, page, pageSize) {
@@ -84,6 +125,7 @@ export const projectOptions = (projects, currentId) => {
 export default function AssetLibrary({ query, patch }) {
   const toast = useToast();
   const { hasPermission } = useAuth();
+  const canRead = hasPermission('asset:read');
   const canWrite = hasPermission('asset:write');
   const canDelete = hasPermission('asset:delete');
   const projects = useProjects();
@@ -91,11 +133,9 @@ export default function AssetLibrary({ query, patch }) {
   const projectId = query.project_id || '';
   const scope = projectId ? `project:${projectId}`
     : query.scope === 'unassigned' ? 'unassigned' : 'all';
-  const [filters, setFilters] = useState(() => ({ ...EMPTY_FILTERS, q: query.q || '' }));
-  const [appliedQ, setAppliedQ] = useState(query.q || '');
-  const [showAdvanced, setShowAdvanced] = useState(false);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
+  const listState = useListState(ASSET_LIST_SPEC);
+  const filters = listState.state;
+  const { page, pageSize } = listState;
   const [selection, setSelection] = useState({ keys: [], rows: [] });
   const [detailAsset, setDetailAsset] = useState(null);
   const [editorAsset, setEditorAsset] = useState(undefined);
@@ -114,25 +154,22 @@ export default function AssetLibrary({ query, patch }) {
     project_unassigned: scope === 'unassigned' ? true : undefined,
     sync_project_scope: projectId ? 1 : undefined
   }), [projectId, scope]);
-  const effectiveFilters = useMemo(
-    () => ({ ...filters, q: appliedQ }), [filters, appliedQ]);
+  const effectiveFilters = filters;
   const listQuery = useMemo(
     () => ({ ...buildAssetQuery(effectiveFilters, page, pageSize), ...scopeQuery }),
     [effectiveFilters, page, pageSize, scopeQuery]);
   const list = useResource(
-    () => api.get('/assets', listQuery), [JSON.stringify(listQuery)]);
+    () => api.get('/assets', listQuery), [JSON.stringify(listQuery)],
+    { skip: !canRead });
   const assets = listOf(list.data, 'assets');
   const total = Number(list.data?.total ?? assets.length);
 
-  const patchFilters = patchObj => {
-    setFilters(prev => ({ ...prev, ...patchObj }));
-    setPage(1);
-  };
+  const patchFilters = patchObj => listState.applyFields(patchObj);
 
   /* 深链接 id= 打开详情 */
   const deepId = query.id || '';
   useEffect(() => {
-    if (!deepId) return undefined;
+    if (!deepId || !canRead) return undefined;
     let cancelled = false;
     api.get('/assets', { ...scopeQuery, id: deepId, page_size: 1 })
       .then(payload => {
@@ -155,7 +192,7 @@ export default function AssetLibrary({ query, patch }) {
     patch({ id: null }, { replace: true });
   };
   const changeScope = value => {
-    setPage(1);
+    listState.setPage(1);
     setSelection({ keys: [], rows: [] });
     if (value.startsWith('project:')) patch({ project_id: value.slice(8), scope: null, id: null });
     else if (value === 'unassigned') patch({ project_id: null, scope: 'unassigned', id: null });
@@ -224,46 +261,19 @@ export default function AssetLibrary({ query, patch }) {
     list.reload(true);
   };
 
-  const advancedCount = ['source', 'tag', 'status', 'risk_level', 'environment',
-    'criticality', 'ip', 'domain', 'port', 'scan',
-    ...ADDITIONAL_FILTERS.map(([k]) => k)]
-    .filter(key => filters[key]).length;
+  const advancedCount = listState.hiddenActive;
   const selectedSet = useMemo(() => new Set(selection.keys), [selection.keys]);
-  const FILTER_LABELS = {
-    q: '关键词', protocol: '协议', source: '来源', tag: '标签', status: '状态',
-    risk_level: '风险', environment: '环境', criticality: '重要性',
-    ip: 'IP', domain: '域名', port: '端口', scan: '扫描状态',
-    ...Object.fromEntries(ADDITIONAL_FILTERS)
-  };
-  const CHIP_VALUE_LABELS = {
-    protocol: v => PROTOCOL_OPTIONS.find(o => o.value === v)?.label || v,
-    source: v => sourceLabel(v) || v,
-    status: v => STATUS_OPTIONS.find(o => o.value === v)?.label || '未知状态',
-    risk_level: v => RISK_OPTIONS.find(o => o.value === v)?.label || '未知风险',
-    environment: v => environmentLabel(v) || '未知环境',
-    criticality: v => criticalityLabel(v) || '未知重要性',
-    scan: v => SCAN_STATE_OPTIONS.find(o => o.value === v)?.label || '未知扫描状态'
-  };
-  const activeChips = Object.entries(effectiveFilters)
-    .filter(([key, value]) => value && key !== 'sort')
-    .map(([key, value]) => ({
-      key,
-      label: `${FILTER_LABELS[key] || '筛选'}：${(CHIP_VALUE_LABELS[key] || (v => v))(value)}`
-    }));
-  const clearChip = key => {
-    if (key === 'q') {
-      setFilters(prev => ({ ...prev, q: '' }));
-      setAppliedQ('');
-      patch({ q: null }, { replace: true });
-      setPage(1);
-    } else patchFilters({ [key]: '' });
-  };
-
+  const activeChips = listState.chips;
   const hasActiveFilters = activeChips.length > 0;
-  const clearAllFilters = () => {
-    setFilters({ ...EMPTY_FILTERS }); setAppliedQ(''); setPage(1);
-    patch({ q: null }, { replace: true });
-  };
+  const clearAllFilters = () => listState.clearAll();
+  if (!canRead) {
+    return (
+      <Card>
+        <Empty icon="lock" title="无资产读取权限"
+          description="资产库需要 asset:read 权限；你仍可使用有权限的页签。" />
+      </Card>
+    );
+  }
   return (
     <div>
       <Card title="资产库" extra={canWrite ? (
@@ -271,6 +281,9 @@ export default function AssetLibrary({ query, patch }) {
           新建资产
         </Button>
       ) : null}>
+        <ListViewTabs spec={ASSET_LIST_SPEC} list={listState} ariaLabel="资产视图"
+          loading={list.loading} error={Boolean(list.error)}
+          total={list.data?.total ?? undefined} pageCount={assets.length} />
         <div>
           <Toolbar>
             <Select value={scope} aria-label="资产范围" onChange={e => changeScope(e.target.value)}
@@ -280,92 +293,70 @@ export default function AssetLibrary({ query, patch }) {
                 ...projectOptions(projects, projectId)
                   .map(o => ({ value: `project:${o.value}`, label: `项目：${o.label}` }))
               ]} />
-            <SearchInput value={filters.q} placeholder="搜索主机、IP、域名、标题、服务或标签"
-              onChange={v => setFilters(prev => ({ ...prev, q: v }))}
-              onSubmit={v => { setAppliedQ(v.trim()); setPage(1); patch({ q: v.trim() || null }, { replace: true }); }} />
-            <Button icon="search" onClick={() => {
-              setAppliedQ(filters.q.trim()); setPage(1);
-              patch({ q: filters.q.trim() || null }, { replace: true });
-            }}>搜索</Button>
+            <SearchInput value={listState.draftKeyword}
+              placeholder="搜索主机、IP、域名、标题、服务或标签"
+              onChange={listState.setDraftKeyword}
+              onSubmit={v => listState.submitSearch(v)} />
+            <Button icon="search" onClick={() => listState.submitSearch()}>搜索</Button>
             <Select value={filters.protocol} placeholder="类型 / 协议" aria-label="协议"
               options={PROTOCOL_OPTIONS}
               onChange={e => patchFilters({ protocol: e.target.value })} />
             <Select value={filters.sort} aria-label="排序" options={SORT_OPTIONS}
               onChange={e => patchFilters({ sort: e.target.value })} />
-            <Button onClick={() => setShowAdvanced(v => !v)} aria-expanded={showAdvanced}>
-              高级筛选{advancedCount ? `（${formatNumber(advancedCount)}）` : ''}
-            </Button>
-            <Button onClick={() => {
-              setFilters({ ...EMPTY_FILTERS }); setAppliedQ(''); setPage(1);
-              patch({ q: null }, { replace: true });
-            }}>重置</Button>
-          </Toolbar>
-          {showAdvanced ? (
-            <div className="form-grid" style={{ marginBottom: 12 }}>
-              <Field label="来源">
-                <Input value={filters.source} placeholder="来源名称"
-                  onChange={e => patchFilters({ source: e.target.value })} />
-              </Field>
-              <Field label="标签">
-                <Input value={filters.tag} placeholder="标签"
-                  onChange={e => patchFilters({ tag: e.target.value })} />
-              </Field>
-              <Field label="状态">
-                <Select value={filters.status} placeholder="全部状态" options={STATUS_OPTIONS}
-                  onChange={e => patchFilters({ status: e.target.value })} />
-              </Field>
-              <Field label="风险等级">
-                <Select value={filters.risk_level} placeholder="全部风险" options={RISK_OPTIONS}
-                  onChange={e => patchFilters({ risk_level: e.target.value })} />
-              </Field>
-              <Field label="环境">
-                <Select value={filters.environment} placeholder="全部环境" options={ENVIRONMENT_OPTIONS}
-                  onChange={e => patchFilters({ environment: e.target.value })} />
-              </Field>
-              <Field label="重要性">
-                <Select value={filters.criticality} placeholder="全部重要性" options={CRITICALITY_OPTIONS}
-                  onChange={e => patchFilters({ criticality: e.target.value })} />
-              </Field>
-              <Field label="IP">
-                <Input value={filters.ip} onChange={e => patchFilters({ ip: e.target.value })} />
-              </Field>
-              <Field label="域名">
-                <Input value={filters.domain} onChange={e => patchFilters({ domain: e.target.value })} />
-              </Field>
-              <Field label="端口">
-                <Input value={filters.port} inputMode="numeric"
-                  onChange={e => patchFilters({ port: e.target.value })} />
-              </Field>
-              <Field label="扫描状态">
-                <Select value={filters.scan} placeholder="全部扫描状态" options={SCAN_STATE_OPTIONS}
-                  onChange={e => patchFilters({ scan: e.target.value })} />
-              </Field>
-              {ADDITIONAL_FILTERS.map(([key, label]) => (
-                <Field key={key} label={label}>
-                  <Input value={filters[key]}
-                    type={key.includes('_seen_') ? 'date' : 'text'}
-                    onChange={e => patchFilters({ [key]: e.target.value })} />
+            <ListMoreFilters hiddenActive={advancedCount} label="高级筛选">
+              <div className="form-grid"
+                style={{ marginBottom: 12, flexBasis: '100%', order: 99 }}>
+                <Field label="来源">
+                  <Input value={filters.source} placeholder="来源名称"
+                    onChange={e => patchFilters({ source: e.target.value })} />
                 </Field>
-              ))}
-            </div>
-          ) : null}
-          {activeChips.length ? (
-            <div role="status" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
-              <span className="muted small">已启用筛选：</span>
-              {activeChips.map(chip => (
-                <Tag key={chip.key} tone="info">
-                  {chip.label}
-                  <button type="button" aria-label={`清除筛选 ${chip.label}`}
-                    style={{ background: 'none', border: 0, cursor: 'pointer', color: 'inherit', padding: '0 0 0 4px' }}
-                    onClick={() => clearChip(chip.key)}>×</button>
-                </Tag>
-              ))}
-              <Button variant="text" size="sm" onClick={() => {
-                setFilters({ ...EMPTY_FILTERS }); setAppliedQ(''); setPage(1);
-                patch({ q: null }, { replace: true });
-              }}>清除全部</Button>
-            </div>
-          ) : null}
+                <Field label="标签">
+                  <Input value={filters.tag} placeholder="标签"
+                    onChange={e => patchFilters({ tag: e.target.value })} />
+                </Field>
+                <Field label="状态">
+                  <Select value={filters.status} placeholder="全部状态" options={STATUS_OPTIONS}
+                    onChange={e => patchFilters({ status: e.target.value })} />
+                </Field>
+                <Field label="风险等级">
+                  <Select value={filters.risk_level} placeholder="全部风险" options={RISK_OPTIONS}
+                    onChange={e => patchFilters({ risk_level: e.target.value })} />
+                </Field>
+                <Field label="环境">
+                  <Select value={filters.environment} placeholder="全部环境" options={ENVIRONMENT_OPTIONS}
+                    onChange={e => patchFilters({ environment: e.target.value })} />
+                </Field>
+                <Field label="重要性">
+                  <Select value={filters.criticality} placeholder="全部重要性" options={CRITICALITY_OPTIONS}
+                    onChange={e => patchFilters({ criticality: e.target.value })} />
+                </Field>
+                <Field label="IP">
+                  <Input value={filters.ip} onChange={e => patchFilters({ ip: e.target.value })} />
+                </Field>
+                <Field label="域名">
+                  <Input value={filters.domain} onChange={e => patchFilters({ domain: e.target.value })} />
+                </Field>
+                <Field label="端口">
+                  <Input value={filters.port} inputMode="numeric"
+                    onChange={e => patchFilters({ port: e.target.value })} />
+                </Field>
+                <Field label="扫描状态">
+                  <Select value={filters.scan} placeholder="全部扫描状态" options={SCAN_STATE_OPTIONS}
+                    onChange={e => patchFilters({ scan: e.target.value })} />
+                </Field>
+                {ADDITIONAL_FILTERS.map(([key, label]) => (
+                  <Field key={key} label={label}>
+                    <Input value={filters[key]}
+                      type={key.includes('_seen_') ? 'date' : 'text'}
+                      onChange={e => patchFilters({ [key]: e.target.value })} />
+                  </Field>
+                ))}
+              </div>
+            </ListMoreFilters>
+            <Button onClick={clearAllFilters}>重置</Button>
+          </Toolbar>
+          <ActiveFilterChips chips={activeChips} onClear={listState.clearField}
+            onClearAll={clearAllFilters} />
           <Toolbar>
             <Button icon="folder" onClick={() => setCollectionsOpen(true)}>资产集合</Button>
             {canWrite ? (
@@ -373,9 +364,8 @@ export default function AssetLibrary({ query, patch }) {
             ) : null}
             <SavedViews filters={effectiveFilters} scope={scope}
               onApply={(nextFilters, nextScope) => {
-                setFilters({ ...EMPTY_FILTERS, ...nextFilters });
-                setAppliedQ(nextFilters.q || '');
-                setPage(1);
+                // 保存视图应用必须同步 URL 与 chips（设计 #18 §5.7）
+                listState.applyFields({ ...EMPTY_FILTERS, ...nextFilters });
                 if (nextScope !== scope) changeScope(nextScope);
               }} />
             <Toolbar.Spacer />
@@ -524,8 +514,10 @@ export default function AssetLibrary({ query, patch }) {
             }}
             pagination={{
               page, pageSize, total,
-              onPage: setPage,
-              onPageSize: size => { setPageSize(size); setPage(1); }
+              totalKnown: list.data?.total !== undefined && list.data?.total !== null,
+              pageCount: assets.length,
+              onPage: listState.setPage,
+              onPageSize: size => listState.setPageSize(size)
             }}
             actions={r => (
               <>
@@ -741,7 +733,8 @@ function SavedViews({ filters, scope, onApply }) {
   const toast = useToast();
   const [views, setViews] = useState(() => {
     try {
-      const parsed = JSON.parse(localStorage.getItem(SAVED_VIEWS_KEY) || '[]');
+      const parsed = JSON.parse(localStorage.getItem(SAVED_VIEWS_KEY)
+        || localStorage.getItem(LEGACY_SAVED_VIEWS_KEY) || '[]');
       return Array.isArray(parsed) ? parsed.filter(v => v?.name) : [];
     } catch { return []; }
   });
@@ -749,7 +742,10 @@ function SavedViews({ filters, scope, onApply }) {
   const [name, setName] = useState(null);
   const persist = next => {
     setViews(next);
-    try { localStorage.setItem(SAVED_VIEWS_KEY, JSON.stringify(next)); } catch { /* 忽略 */ }
+    try {
+      localStorage.setItem(SAVED_VIEWS_KEY, JSON.stringify(next));
+      localStorage.removeItem(LEGACY_SAVED_VIEWS_KEY);
+    } catch { /* 忽略 */ }
   };
   return (
     <>

@@ -468,6 +468,21 @@ fn protocol_for_provider(provider: &str) -> &'static str {
     }
 }
 
+/// 权限口径与前端契约一致：读=plugins:read、工作区 embed 会话=plugins:use、
+/// 其余写操作=plugins:manage。manage 不自动包含 use（深链接不得绕过 use 门）。
+fn plugin_permission_for(method: &str, path: &str) -> &'static str {
+    if method == "POST"
+        && path.starts_with("/api/plugins/installs/")
+        && path.ends_with("/embed-sessions")
+    {
+        return "plugins:use";
+    }
+    match method {
+        "GET" | "HEAD" => "plugins:read",
+        _ => "plugins:manage",
+    }
+}
+
 pub async fn require_permission(
     State(state): State<AppState>,
     request: Request,
@@ -479,10 +494,7 @@ pub async fn require_permission(
     {
         return Ok(next.run(request).await);
     }
-    let permission = match request.method().as_str() {
-        "GET" | "HEAD" => "plugins:read",
-        _ => "plugins:manage",
-    };
+    let permission = plugin_permission_for(request.method().as_str(), request.uri().path());
     let (mut parts, body) = request.into_parts();
     let authenticated = Authenticated::from_request_parts(&mut parts, &state).await?;
     if !authenticated.0.has_permission(permission) {
@@ -5771,6 +5783,22 @@ async fn patch_llm(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn embed_session_requires_plugins_use_not_manage() {
+        assert_eq!(
+            plugin_permission_for("POST", "/api/plugins/installs/inst1/embed-sessions"),
+            "plugins:use"
+        );
+        assert_eq!(
+            plugin_permission_for("POST", "/api/plugins/installs"),
+            "plugins:manage"
+        );
+        assert_eq!(
+            plugin_permission_for("GET", "/api/plugins/installs"),
+            "plugins:read"
+        );
+    }
 
     #[test]
     fn config_templates_render_json_env_and_reject_traversal() {

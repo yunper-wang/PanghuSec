@@ -52,61 +52,76 @@ function writeStore(key, value) {
   try { window.localStorage.setItem(key, JSON.stringify(value)); } catch { /* 隐私模式忽略 */ }
 }
 
-/* 内嵌样式：只用令牌变量，深色主题 html[data-theme=dark] 随令牌切换自动适配。
-   类名全部 dt- 前缀，与 base.css 现有 .table 等并存，不依赖协调者补 CSS。 */
+/* 内嵌样式（PanghuSec v4）：只用令牌变量，深色随令牌切换自动适配。
+   类名全部 dt- 前缀，与 base.css 现有 .table 等并存。 */
 const DT_CSS = `
-.dt-tools{display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap;padding:2px 12px 10px}
+/* v2 指挥台：工具条成带、批量条悬浮胶囊、行选中橙指示、分页成簇 */
+.dt-shell{position:relative}
+.dt-tools{display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap;
+  padding:10px var(--sp-5);border-bottom:1px solid var(--hairline-2)}
 .dt-tools .spacer{flex:1}
-.dt-tool-btn{display:inline-flex;align-items:center;gap:5px;height:var(--control-h-sm);padding:0 10px;
-  border:1px solid var(--hairline);border-radius:var(--radius-pill);background:transparent;
+.dt-tools-cluster{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;
+  padding:3px;border:1px solid var(--hairline-2);border-radius:var(--radius-pill);
+  background:var(--filter-band-bg)}
+.dt-tool-btn{display:inline-flex;align-items:center;gap:5px;min-height:var(--control-h-sm);padding:0 13px;
+  border:1px solid transparent;border-radius:var(--radius-pill);background:transparent;
   color:var(--text-2);font-size:var(--fs-sm);font-weight:550}
 .dt-tool-btn{transition:background var(--dur-fast),color var(--dur-fast)}
-.dt-tool-btn:hover{background:var(--surface-hover);color:var(--text)}
+.dt-tool-btn:hover{background:var(--brand-soft);color:var(--brand);border-color:var(--brand)}
 .dt-tool-btn:active{background:var(--surface-active)}
 .dt-tool-btn:focus-visible,.dt-sort-btn:focus-visible,.dt-page-btn:focus-visible,
 .dt-bulk button:focus-visible,.dt-menu-item:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .dt-menu-wrap{position:relative}
-.dt-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:40;min-width:190px;max-height:320px;overflow:auto;
-  background:var(--surface);border:1px solid var(--hairline);border-radius:var(--radius-xl);
+.dt-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:40;min-width:196px;max-height:320px;overflow:auto;
+  background:var(--surface);border:1px solid var(--deck-line);border-radius:var(--radius-xl);
   box-shadow:var(--shadow);padding:6px;animation:pop-in .15s ease}
 .dt-menu-title{font-size:var(--fs-xs);font-weight:650;color:var(--text-3);padding:6px 8px 4px}
-.dt-menu-item{display:flex;align-items:center;gap:9px;width:100%;min-height:34px;padding:7px 10px;border:0;border-radius:var(--radius);
+.dt-menu-item{display:flex;align-items:center;gap:9px;width:100%;min-height:36px;padding:7px 10px;border:0;border-radius:var(--radius-sm);
   background:none;color:var(--text);font-size:var(--fs-sm);line-height:1.35;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
   transition:background var(--dur-fast),color var(--dur-fast)}
-.dt-menu-item:hover:not(:disabled){background:var(--surface-hover)}
+.dt-menu-item:hover:not(:disabled){background:var(--brand-soft)}
 .dt-menu-item:active:not(:disabled){background:var(--surface-active)}
 .dt-menu-item:disabled{opacity:.45;cursor:not-allowed}
-.dt-menu-item input[type=checkbox]{width:15px;height:15px;accent-color:var(--brand);margin:0;flex:none}
+.dt-menu-item input[type=checkbox]{width:15px;height:15px;accent-color:var(--orange);margin:0;flex:none}
 .dt-menu-foot{display:flex;gap:6px;border-top:1px solid var(--hairline-2);margin-top:6px;padding:8px 8px 2px}
-.dt-bulk{display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap;margin:4px 12px 10px;
-  padding:9px 14px;border:0;border-radius:var(--radius-xl);
-  background:var(--brand-soft);color:var(--text);font-size:var(--fs-sm)}
-.dt-bulk-count{font-weight:650}
+.dt-bulk{display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap;margin:10px var(--sp-5);
+  padding:8px 8px 8px 16px;border:1px solid var(--deck-line);
+  border-radius:var(--radius-pill);box-shadow:var(--shadow-sm);
+  background:var(--row-selected-bg);color:var(--text);font-size:var(--fs-sm)}
+.dt-bulk .dt-tool-btn{background:var(--surface);border-color:var(--hairline)}
+.dt-bulk-count{font-weight:700;display:inline-flex;align-items:center;gap:7px}
+.dt-bulk-count::before{content:'';width:7px;height:7px;border-radius:50%;
+  background:var(--accent-grad);box-shadow:0 0 0 3px var(--accent-soft)}
 .dt-bulk .spacer{flex:1}
-.dt-wrap{overflow:auto;--dt-sticky-bg:var(--bg);scrollbar-gutter:stable;overscroll-behavior:contain}
+.dt-wrap{overflow:auto;--dt-sticky-bg:var(--surface);scrollbar-gutter:stable;overscroll-behavior:contain}
 .dt-wrap .table thead th{position:sticky;top:0;z-index:3;background:var(--dt-sticky-bg)}
 .dt-wrap .table th.col-actions{z-index:4;background:var(--dt-sticky-bg)}
 .dt-sticky-first{position:sticky;z-index:2;background:var(--dt-sticky-bg);
-  box-shadow:8px 0 12px -10px rgba(28,27,24,.18)}
+  box-shadow:8px 0 12px -10px rgba(10,31,68,.22)}
 thead .dt-sticky-first{background:var(--dt-sticky-bg);z-index:5}
-tbody tr:hover td.dt-sticky-first{background:var(--surface-2)}
-tbody tr.dt-selected td{background:var(--brand-soft)}
-.table tbody tr.dt-selected:hover td{background:var(--brand-soft)}
-tbody tr.dt-selected td.dt-sticky-first,tbody tr.dt-selected td.col-actions{background:var(--brand-soft)}
-.dt-compact .table td{padding:5px 12px}
-.dt-compact .table th{padding:6px 12px}
+tbody tr:hover td.dt-sticky-first{background:var(--row-hover)}
+tbody tr.dt-row td:first-child{box-shadow:inset 3px 0 0 transparent;transition:box-shadow var(--dur-fast)}
+tbody tr.dt-row:hover td:first-child{box-shadow:inset 3px 0 0 var(--deck-line)}
+tbody tr.dt-selected td{background:var(--row-selected-bg)}
+.table tbody tr.dt-selected:hover td{background:var(--row-selected-bg)}
+tbody tr.dt-selected td:first-child{box-shadow:inset 3px 0 0 var(--row-accent)}
+tbody tr.dt-selected td.dt-sticky-first,tbody tr.dt-selected td.col-actions{background:var(--row-selected-bg)}
+.dt-cell-primary{font-weight:600;color:var(--text)}
+.dt-compact .table td{padding:6px 12px}
+.dt-compact .table th{padding:7px 12px}
+thead th.dt-sorted{color:var(--text);box-shadow:inset 0 -2px 0 var(--orange)}
 .dt-num{text-align:right !important;font-variant-numeric:tabular-nums}
 .dt-sort-btn{display:inline-flex;align-items:center;gap:4px;border:0;background:none;padding:3px 6px;margin:-3px -6px;
   font:inherit;color:inherit;cursor:pointer;border-radius:var(--radius-sm);
   transition:background var(--dur-fast),color var(--dur-fast)}
 .dt-sort-btn:hover{color:var(--text);background:var(--surface-hover)}
 .dt-sort-btn:active{background:var(--surface-active)}
-.dt-sort-arrow{display:inline-grid;place-items:center;color:var(--brand);width:13px}
+.dt-sort-arrow{display:inline-grid;place-items:center;color:var(--orange);width:13px}
 .dt-sort-arrow.dt-sort-idle{color:var(--text-3);opacity:0;transition:opacity var(--dur-fast)}
 .dt-sort-btn:hover .dt-sort-arrow.dt-sort-idle,.dt-sort-btn:focus-visible .dt-sort-arrow.dt-sort-idle{opacity:.55}
 .dt-sort-arrow svg{transition:transform .12s}
 .dt-sort-arrow.desc svg{transform:rotate(180deg)}
-.dt-check{width:16px;height:16px;accent-color:var(--brand);margin:0;vertical-align:middle;cursor:pointer}
+.dt-check{width:17px;height:17px;accent-color:var(--orange);margin:0;vertical-align:middle;cursor:pointer}
 .dt-check:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .dt-virtual .table td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:360px}
 .dt-virtual .table td.col-actions{overflow:visible;max-width:none}
@@ -117,37 +132,51 @@ tbody tr.dt-selected td.dt-sticky-first,tbody tr.dt-selected td.col-actions{back
   background-size:200% 100%;animation:dt-shimmer 1.3s infinite}
 @keyframes dt-shimmer{to{background-position:-200% 0}}
 @media (prefers-reduced-motion:reduce){.dt-skel-bar{animation:none}}
-.dt-empty{padding:32px var(--sp-5);text-align:center;color:var(--text-2);
+.dt-empty{padding:44px var(--sp-5) 48px;text-align:center;color:var(--text-2);
   display:flex;flex-direction:column;align-items:center;gap:var(--sp-2)}
 .dt-empty h3{font-size:var(--fs-body);color:var(--text);margin:0}
 .dt-empty p{font-size:var(--fs-sm);max-width:440px;margin:0;line-height:1.65}
-.dt-empty .dt-empty-icon{color:var(--text-3);margin-bottom:var(--sp-1);width:44px;height:44px;
-  border-radius:50%;background:var(--surface-2);display:grid;place-items:center}
-.dt-pagination{display:flex;align-items:center;gap:6px;flex-wrap:wrap;
-  padding:12px 2px;border-top:1px solid var(--hairline-2);
+.dt-empty .dt-empty-orbit{position:relative;width:76px;height:76px;margin-bottom:var(--sp-2);
+  border:1px dashed var(--state-orbit);border-radius:50%;display:grid;place-items:center}
+.dt-empty .dt-empty-orbit::after{content:'';position:absolute;inset:9px;border-radius:50%;
+  border:1px solid var(--state-ring)}
+.dt-empty .dt-empty-icon{color:var(--accent);width:46px;height:46px;
+  border-radius:50%;background:var(--accent-soft);display:grid;place-items:center;position:relative;z-index:1}
+.dt-pagination{display:flex;align-items:center;gap:var(--sp-3);flex-wrap:wrap;
+  padding:12px var(--sp-5);border-top:1px solid var(--hairline-2);
   font-size:var(--fs-sm);color:var(--text-2);font-variant-numeric:tabular-nums}
 .dt-pagination .spacer{flex:1}
-.dt-page-btn{min-width:var(--control-h-sm);height:var(--control-h-sm);padding:0 8px;
-  display:inline-grid;place-items:center;border:0;border-radius:var(--radius-pill);
+.dt-page-total{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;
+  border:1px solid var(--hairline-2);border-radius:var(--radius-pill);background:var(--filter-band-bg)}
+.dt-page-total::before{content:'';width:6px;height:6px;border-radius:50%;background:var(--orange)}
+.dt-page-cluster{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;
+  padding:3px;border:1px solid var(--hairline-2);border-radius:var(--radius-pill);
+  background:var(--filter-band-bg)}
+.dt-page-btn{min-width:var(--control-h-sm);min-height:var(--control-h-sm);padding:0 9px;
+  display:inline-grid;place-items:center;border:1px solid transparent;border-radius:var(--radius-pill);
   background:transparent;color:var(--text-2);font-size:var(--fs-sm)}
 .dt-page-btn{transition:background var(--dur-fast),color var(--dur-fast)}
-.dt-page-btn:hover:not(:disabled){background:var(--surface-hover);color:var(--text)}
+.dt-page-btn:hover:not(:disabled){background:var(--brand-soft);color:var(--brand)}
 .dt-page-btn:active:not(:disabled){background:var(--surface-active)}
 .dt-page-btn:disabled{opacity:.45;cursor:not-allowed}
-.dt-page-btn[aria-current=page]{background:var(--brand);color:var(--brand-ink);font-weight:650}
+.dt-page-btn[aria-current=page]{background:var(--accent-grad);color:var(--accent-ink);font-weight:650;box-shadow:var(--shadow-accent)}
 .dt-page-ellipsis{padding:0 2px;color:var(--text-3)}
 .dt-page-size{display:inline-flex;align-items:center;gap:4px}
 .dt-page-size select{min-height:var(--control-h-sm);padding:2px 26px 2px 10px;width:auto;
   appearance:none;-webkit-appearance:none;
-  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23737068' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235d6e8f' stroke-width='2.2' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   background-repeat:no-repeat;background-position:right 8px center;
-  border:1px solid transparent;border-radius:var(--radius-pill);
-  background:var(--surface-2);color:var(--text);font:inherit;font-size:var(--fs-sm)}
+  border:1px solid var(--hairline);border-radius:var(--radius-sm);
+  background:var(--surface);color:var(--text);font:inherit;font-size:var(--fs-sm)}
 .dt-jump{display:inline-flex;align-items:center;gap:4px}
-.dt-jump input{width:52px;height:var(--control-h-sm);padding:2px 6px;text-align:center;
-  border:1px solid transparent;border-radius:var(--radius-pill);
-  background:var(--surface-2);color:var(--text);font:inherit;font-size:var(--fs-sm)}
-.dt-jump input:focus,.dt-page-size select:focus{outline:none;border-color:var(--brand);box-shadow:var(--focus-ring)}
+.dt-jump input{width:52px;min-height:var(--control-h-sm);padding:2px 6px;text-align:center;
+  border:1px solid var(--hairline);border-radius:var(--radius-sm);
+  background:var(--surface);color:var(--text);font:inherit;font-size:var(--fs-sm)}
+.dt-jump input:focus,.dt-page-size select:focus{outline:none;border-color:var(--focus);box-shadow:var(--focus-ring)}
+@media (max-width:900px){.dt-tools{padding-inline:var(--sp-4)}
+.dt-bulk{margin-inline:var(--sp-4);border-radius:var(--radius-xl)}
+.dt-pagination{padding-inline:var(--sp-4)}
+.dt-page-cluster{border-radius:var(--radius-xl)}}
 `;
 let dtStyleInjected = false;
 function ensureDtStyle() {
@@ -163,6 +192,9 @@ function ensureDtStyle() {
 /* ================= 分页器 ================= */
 export function Pagination({
   page, pageSize, total, onPage, onPageSize,
+  // totalKnown=false：接口未给总数，total 只是本页条数兜底，
+  // 文案标「本页 N 条」禁止冒充「共 N 条」（计数口径 N2/C2）。
+  totalKnown = true, pageCount,
   pageSizeOptions = [10, 20, 50, 100], showSizeChanger = true, showQuickJumper = false
 }) {
   ensureDtStyle();
@@ -187,8 +219,11 @@ export function Pagination({
   const go = p => onPage?.(Math.min(pages, Math.max(1, p)));
   return (
     <nav className="dt-pagination" aria-label="分页">
-      <span>共 {total ?? 0} 条{total ? `，显示 ${from}–${to}` : ''}</span>
+      <span className="dt-page-total">{totalKnown
+        ? `共 ${total ?? 0} 条${total ? `，显示 ${from}–${to}` : ''}`
+        : `本页 ${pageCount ?? total ?? 0} 条（总数未知）`}</span>
       <span className="spacer" />
+      <span className="dt-page-cluster">
       {showSizeChanger && onPageSize ? (
         <label className="dt-page-size">每页
           <select aria-label="每页条数" value={pageSize}
@@ -224,6 +259,7 @@ export function Pagination({
           页
         </span>
       ) : null}
+      </span>
     </nav>
   );
 }
@@ -503,11 +539,12 @@ export function DataTable({
   };
 
   return (
-    <div className={density === 'compact' ? 'dt-compact' : undefined}>
+    <div className={`dt-shell${density === 'compact' ? ' dt-compact' : ''}`}>
       {tableTools ? (
         <div className="dt-tools">
           {toolbarExtra}
           <span className="spacer" />
+          <span className="dt-tools-cluster">
           <ToolMenu label="列设置" icon="grid" menuLabel="列显隐">
             {close => (
               <>
@@ -550,6 +587,7 @@ export function DataTable({
               </>
             )}
           </ToolMenu>
+          </span>
         </div>
       ) : null}
 
@@ -578,7 +616,9 @@ export function DataTable({
           ? { maxHeight: maxHeight || viewportH } : undefined}
         aria-busy={loading || undefined}>
         <table className="table" aria-label={ariaLabel}
-          aria-rowcount={pagination?.total ?? (virtualEnabled ? sortedRows.length : undefined)}
+          aria-rowcount={pagination && pagination.totalKnown !== false
+            ? pagination.total
+            : (virtualEnabled ? sortedRows.length : undefined)}
           style={fixedLayout ? { tableLayout: 'fixed' } : undefined}>
           <thead>
             <tr>
@@ -596,7 +636,7 @@ export function DataTable({
                 const sticky = stickyFirstColumn && colIndex === 0;
                 return (
                   <th key={col.key} scope="col"
-                    className={`${sticky ? 'dt-sticky-first ' : ''}${isNumeric(col) ? 'dt-num' : ''}` || undefined}
+                    className={`${sticky ? 'dt-sticky-first ' : ''}${isSorted ? 'dt-sorted ' : ''}${isNumeric(col) ? 'dt-num' : ''}` || undefined}
                     aria-sort={canSort
                       ? (isSorted ? (activeSort.dir === 'asc' ? 'ascending' : 'descending') : 'none')
                       : undefined}
@@ -636,9 +676,14 @@ export function DataTable({
             {loading && !sortedRows.length
               ? Array.from({ length: 6 }, (_, i) => (
                 <tr key={`skel-${i}`} aria-hidden="true">
-                  <td colSpan={colSpan}>
-                    <div className="dt-skel-bar" style={{ width: `${92 - (i % 3) * 14}%` }} />
-                  </td>
+                  {selection ? <td className="check-col"><div className="dt-skel-bar" style={{ width: 16 }} /></td> : null}
+                  {visibleColumns.map((col, ci) => (
+                    <td key={col.key}>
+                      <div className="dt-skel-bar"
+                        style={{ width: `${[72, 46, 58, 38, 64, 42][(i + ci) % 6]}%` }} />
+                    </td>
+                  ))}
+                  {actions ? <td className="col-actions"><div className="dt-skel-bar" style={{ width: 52, marginLeft: 'auto' }} /></td> : null}
                 </tr>
               ))
               : renderedRows.map((row, ri) => {
@@ -648,7 +693,7 @@ export function DataTable({
                 return (
                   <tr key={rowId ?? index} ref={ri === 0 ? firstRowRef : undefined}
                     aria-rowindex={virtualEnabled ? index + 1 : undefined}
-                    className={isSelected ? 'dt-selected' : undefined}
+                    className={`dt-row${isSelected ? ' dt-selected' : ''}`}
                     tabIndex={onRowClick ? 0 : undefined}
                     onClick={onRowClick ? () => onRowClick(row) : undefined}
                     onKeyDown={onRowClick ? e => {
@@ -676,7 +721,7 @@ export function DataTable({
                       const sticky = stickyFirstColumn && colIndex === 0;
                       return (
                         <td key={col.key}
-                          className={`${col.ellipsis ? 'cell-ellipsis ' : ''}${sticky ? 'dt-sticky-first ' : ''}${isNumeric(col) ? 'dt-num' : ''}` || undefined}
+                          className={`${colIndex === 0 ? 'dt-cell-primary ' : ''}${col.ellipsis ? 'cell-ellipsis ' : ''}${sticky ? 'dt-sticky-first ' : ''}${isNumeric(col) ? 'dt-num' : ''}` || undefined}
                           style={{
                             textAlign: col.align || (isNumeric(col) ? 'right' : undefined),
                             left: sticky ? firstColLeft : undefined
@@ -703,7 +748,9 @@ export function DataTable({
         </table>
         {!loading && !sortedRows.length ? (
           <div className="dt-empty">
-            <span className="dt-empty-icon"><Icon name={emptyIcon} size={22} strokeWidth={1.6} /></span>
+            <span className="dt-empty-orbit" aria-hidden="true">
+              <span className="dt-empty-icon"><Icon name={emptyIcon} size={22} strokeWidth={1.6} /></span>
+            </span>
             <h3>{emptyTitle}</h3>
             {emptyDescription ? <p>{emptyDescription}</p> : null}
             {emptyAction}

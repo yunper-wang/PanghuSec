@@ -13,24 +13,31 @@ import {
   sourceLabel, useResource
 } from './shared.jsx';
 import AssetLibrary, { projectOptions, useProjects } from './library.jsx';
+import { ListFilterBar, ListViewTabs, useListState } from '../../components/ListPattern.jsx';
 import AsmScan from './asm.jsx';
 
 /**
  * 资产管理合并页：资产概览 / 资产库 / 信息收集 / ASM 扫描。
  * 深链接：?tab=overview|library|collection|asm（默认 library），
- * collection 需 fofa:execute、asm 需 mcp:read（无权限页签过滤）。
+ * overview/library 需 asset:read、collection 需 fofa:execute、
+ * asm 需 mcp:read（无权限页签过滤，默认落首个有权页签）。
  */
 
 export default function AssetsPage() {
   const [query, patch] = useQuery();
   const { hasPermission } = useAuth();
+  const canReadAssets = hasPermission('asset:read');
   const tabs = [
-    { key: 'overview', label: '资产概览' },
-    { key: 'library', label: '资产库' },
+    ...(canReadAssets ? [
+      { key: 'overview', label: '资产概览' },
+      { key: 'library', label: '资产库' }
+    ] : []),
     ...(hasPermission('fofa:execute') ? [{ key: 'collection', label: '信息收集' }] : []),
     ...(hasPermission('mcp:read') ? [{ key: 'asm', label: 'ASM 扫描' }] : [])
   ];
-  const tab = tabs.some(t => t.key === query.tab) ? query.tab : 'library';
+  // 无 asset:read 的 OR 权限用户不得默认落入资产库（先过守卫再请求/计数）
+  const tab = tabs.some(t => t.key === query.tab) ? query.tab
+    : (canReadAssets ? 'library' : tabs[0]?.key);
   return (
     <div className="pg-assets">
       <style>{`.pg-assets .toolbar{row-gap:8px}.pg-assets .toolbar .select,.pg-assets .toolbar>.input{border-radius:var(--radius-pill);min-height:34px;padding-left:14px}.pg-assets .toolbar .select{padding-right:28px;min-width:132px}.pg-assets .toolbar .search-input{flex:0 1 320px}.pg-assets .toolbar .search-input .input{border-radius:var(--radius-pill);min-height:34px}.pg-assets .toolbar .btn:not(.btn-primary):not(.btn-danger):not(.btn-text){border-color:transparent;background:var(--surface-2)}.pg-assets .toolbar .btn:not(.btn-primary):not(.btn-danger):not(.btn-text):hover:not(:disabled){background:var(--surface-hover)}.pg-assets .grid-stats{padding-bottom:18px;border-bottom:1px solid var(--hairline-2);margin-bottom:22px!important}.pg-assets .stat-value,.pg-assets .table td{font-variant-numeric:tabular-nums}.pg-assets .card-head{padding-bottom:10px}.pg-assets h4{font-size:14px}.pg-assets .kv{row-gap:10px}.pg-assets .tabs{margin-bottom:20px}.pg-assets details>summary{padding:4px 0}.pg-assets details>summary:hover{color:var(--brand)}.pg-assets .progress{height:5px}.pg-assets .bar-count{font-variant-numeric:tabular-nums}.pg-assets .table .input,.pg-assets .table .select{min-height:32px;border-radius:8px}.pg-assets .sheet-body .toolbar .select{min-width:0}`}</style>
@@ -353,7 +360,17 @@ function sanitizeInfoForm(saved) {
   };
 }
 
+/* L08 豁免（设计 #18 §5.6）：FOFA 查询表达式 POST 触发有外部成本，
+   留本地态不进 URL；URL 只承载结果集本页筛选 collect_q。 */
+const COLLECT_SPEC = {
+  id: 'L08',
+  fields: [{ key: 'q', urlKey: 'collect_q', label: '本页筛选', type: 'search',
+    placeholder: '在本页结果中筛选…' }],
+  views: [{ id: 'results', label: '查询结果', patch: {}, activeWhen: () => true }]
+};
+
 function InfoCollect() {
+  const listState = useListState(COLLECT_SPEC);
   const toast = useToast();
   const { hasPermission, user } = useAuth();
   const formKey = `${FORM_KEY}:${user?.id || user?.username || 'anon'}`; // BUG-33 按用户隔离
@@ -394,7 +411,10 @@ function InfoCollect() {
   };
   const effectiveSize = Math.min(Math.max(Number(form.size || 100), 1), config.maxSize);
   const results = Array.isArray(result?.results) ? result.results : [];
-  const resultsWithIdx = results.map((r, i) => ({ ...r, __idx: i }));
+  const resultsWithIdx = results.map((r, i) => ({ ...r, __idx: i }))
+    .filter(r => !listState.state.q
+      || Object.values(r).some(v => String(Array.isArray(v) ? v.join(',') : v ?? '')
+        .toLowerCase().includes(listState.state.q.toLowerCase())));
   const total = Number(result?.total || 0);
   const fields = useMemo(
     () => (Array.isArray(result?.fields) && result.fields.length
@@ -477,6 +497,10 @@ function InfoCollect() {
   return (
     <div>
       <Card title="信息收集查询" pad>
+        <ListViewTabs spec={COLLECT_SPEC} list={listState} ariaLabel="信息收集视图"
+          loading={loading} error={Boolean(error)}
+          total={result ? total : 0} />
+        <ListFilterBar spec={COLLECT_SPEC} list={listState} label="结果筛选" />
         <div className="form-grid">
           <Field label="情报平台">
             <Select value={form.provider}
@@ -583,7 +607,13 @@ function InfoCollect() {
               }
             }))}
             rows={resultsWithIdx} rowKey={r => r.__idx} loading={loading}
-            emptyTitle="没有符合条件的结果" emptyDescription="调整查询语句或字段后重试。"
+            emptyTitle="没有符合条件的结果"
+            emptyDescription={listState.isFiltered
+              ? '本页结果中没有匹配筛选的行，可清除筛选。'
+              : '调整查询语句或字段后重试。'}
+            emptyAction={listState.isFiltered ? (
+              <Button size="sm" onClick={() => listState.clearAll()}>清除筛选</Button>
+            ) : null}
             selection={{
               selected,
               onToggle: (row, checked) => {
@@ -595,7 +625,7 @@ function InfoCollect() {
                 });
               },
               onToggleAll: checked => setSelected(
-                checked ? new Set(results.map((_, i) => i)) : new Set())
+                checked ? new Set(resultsWithIdx.map(r => r.__idx)) : new Set())
             }}
             pagination={total > effectiveSize ? {
               page: currentPage, pageSize: effectiveSize, total,
