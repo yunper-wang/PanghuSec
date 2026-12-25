@@ -654,7 +654,7 @@ export function PackageImportDrawer({ onClose, onImported }) {
     setError('');
     try {
       const form = new FormData();
-      form.append('file', file, file.name || 'workflow.csapkg.zip');
+      form.append('file', file, file.name || 'workflow.panghusec-workflow.zip');
       const payload = await api.post('/workflow-package-inspections', form);
       const summary = payload?.inspection || payload;
       setInspection(summary);
@@ -724,11 +724,11 @@ export function PackageImportDrawer({ onClose, onImported }) {
       )}>
       {error ? <div style={{ marginBottom: 12 }}><Alert tone="error">{error}</Alert></div> : null}
       <p className="muted small" style={{ marginTop: 0 }}>
-        仅支持单个 .csapkg.zip，文件不得超过 10 MiB。先预检查看包内工作流与冲突，再确认导入。
+        仅支持单个 .panghusec-workflow.zip，文件不得超过 10 MiB。先预检查看包内工作流与冲突，再确认导入。
       </p>
       <Toolbar>
         <Button icon="upload" onClick={() => fileRef.current?.click()}>选择本地包</Button>
-        <input ref={fileRef} type="file" accept=".zip,.csapkg.zip" hidden
+        <input ref={fileRef} type="file" accept=".zip,.panghusec-workflow.zip" hidden
           onChange={e => pickFile(e.target.files?.[0])} />
         <span className="muted small">
           {file ? `${file.name} · ${formatBytes(file.size)}` : '未选择文件'}

@@ -3,7 +3,6 @@ import { Icon } from '../components/icons.jsx';
 
 /** 最近访问页面（命令面板置顶），只存 pageId 数组。 */
 const RECENT_KEY = 'panghusec-recent-pages';
-const LEGACY_RECENT_KEY = 'cyberstrike-recent-pages';
 const RECENT_MAX = 6;
 
 export function recordRecentPage(pageId) {
@@ -16,7 +15,7 @@ export function recordRecentPage(pageId) {
 
 export function readRecentPages() {
   try {
-    const parsed = JSON.parse(localStorage.getItem(RECENT_KEY) || localStorage.getItem(LEGACY_RECENT_KEY) || '[]');
+    const parsed = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
     return Array.isArray(parsed) ? parsed.filter(id => typeof id === 'string') : [];
   } catch {
     return [];

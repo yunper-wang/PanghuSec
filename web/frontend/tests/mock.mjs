@@ -119,7 +119,7 @@ export async function installMock(page, overrides = {}, options = {}) {
   page.__mockRequests = [];
   if (options.authenticated !== false) {
     await page.addInitScript(session => {
-      sessionStorage.setItem('cyberstrike-auth', JSON.stringify(session));
+      sessionStorage.setItem('panghusec-auth', JSON.stringify(session));
     }, MOCK_SESSION);
   }
   await page.route('**/api/**', async route => {

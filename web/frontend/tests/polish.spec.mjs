@@ -6,7 +6,7 @@ import { installAllMocks } from './mock-all.mjs';
  * 筛选 chips / 批量选择条 / 键盘导航 / 1000 行表格性能。
  *
  * 复用现有 fixture：installAllMocks（mock-all.mjs 合并四组 mock，route 拦截
- * /api/** 并以 localStorage 'cyberstrike-auth' 注入登录态），baseURL 与
+ * /api/** 并以 localStorage 'panghusec-auth' 注入登录态），baseURL 与
  * webServer（127.0.0.1:5199）来自 playwright.config.mjs，不新造后端。
  * 个别用例通过 installAllMocks 的 overrides 覆盖单个端点（如漏洞列表
  * 造 3 行 / 1000 行），其余端点仍走合并 mock。
@@ -17,10 +17,9 @@ import { installAllMocks } from './mock-all.mjs';
  * 列出已尝试的策略——不静默跳过，功能缺失必须红。
  */
 
-// v3 主题偏好写入新键 panghusec-theme；旧键 cyberstrike-theme 只读兜底
-// 一个版本周期（src/lib/theme.js THEME_STORAGE_KEY / index.html 防闪烁脚本）。
+// 主题偏好唯一键 panghusec-theme（src/lib/theme.js THEME_STORAGE_KEY /
+// index.html 防闪烁脚本；旧兼容已删除）。
 const THEME_KEY = 'panghusec-theme';
-const LEGACY_THEME_KEY = 'cyberstrike-theme';
 
 /* ---------------- 通用小工具 ---------------- */
 
@@ -426,11 +425,10 @@ const THEME_LABELS = {
 };
 
 async function themeState(page) {
-  return page.evaluate(([key, legacyKey]) => ({
+  return page.evaluate(key => ({
     dataTheme: document.documentElement.dataset.theme || '',
-    stored: localStorage.getItem(key),
-    legacyStored: localStorage.getItem(legacyKey)
-  }), [THEME_KEY, LEGACY_THEME_KEY]);
+    stored: localStorage.getItem(key)
+  }), THEME_KEY);
 }
 
 async function chooseTheme(page, pref) {
@@ -482,13 +480,12 @@ test.describe('主题切换', () => {
     const errors = watchErrors(page);
     await page.emulateMedia({ colorScheme: 'dark' });
     await installAllMocks(page);
-    // 预置旧键偏好（在 installAllMocks 的登录态注入之后追加 init script）：
-    // v3 新键为空时旧键 cyberstrike-theme 只读兜底，首屏仍应为深色；
-    // 经 UI 切换后新偏好必须写入新键 panghusec-theme（下方 expectStoredPref）。
-    await page.addInitScript(key => localStorage.setItem(key, 'dark'), LEGACY_THEME_KEY);
+    // 预置 panghusec-theme=dark（在 installAllMocks 的登录态注入之后追加
+    // init script）：首屏应为深色；经 UI 切换后新偏好写入同一键。
+    await page.addInitScript(key => localStorage.setItem(key, 'dark'), THEME_KEY);
     await gotoReady(page, 'dashboard');
     await expect.poll(async () => (await themeState(page)).dataTheme,
-      { message: '旧键预置 dark 应首屏即深色（只读兜底）', timeout: 5000 }).toBe('dark');
+      { message: '预置 dark 应首屏即深色', timeout: 5000 }).toBe('dark');
     await chooseTheme(page, 'light');
     await expect.poll(async () => (await themeState(page)).dataTheme,
       { message: '切浅色后 html[data-theme] 应为 light', timeout: 5000 }).toBe('light');

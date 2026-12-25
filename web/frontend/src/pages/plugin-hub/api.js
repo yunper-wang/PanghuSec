@@ -161,8 +161,8 @@ export function starterManifest(inspection) {
   const id = rawName.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || 'my-plugin';
   const hasContainer = (inspection?.candidates || []).includes('container');
   const base = {
-    // 协议契约、非品牌：后端插件协议标识，改名需后端 ADR；UI 不得裸露为品牌文案。
-    apiVersion: 'plugins.csai.io/v1',
+    // PanghuSec 插件协议标识（与后端 manifest schema 同步）。
+    apiVersion: 'plugins.panghusec.io/v1',
     kind: 'WebPlugin',
     metadata: {
       id, title: rawName, summary: 'Imported WebUI plugin',
