@@ -3348,7 +3348,7 @@ async fn prepare_gateway_env(
         let model_config_dir = version_dir.join(".panghu-model").display().to_string();
         environment.insert(
             "PANGHU_PLUGIN_MODEL_CONFIG_DIR".into(),
-            model_config_dir,
+            model_config_dir.clone(),
         );
     }
     Ok(environment)
