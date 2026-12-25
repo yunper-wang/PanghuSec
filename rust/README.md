@@ -28,7 +28,7 @@
 ## 启动与配置
 
 ```sh
-cargo run -p csai-server -- --config ../config.yaml --http
+cargo run -p panghusec-server -- --config ../config.yaml --http
 ```
 
 `run.sh` 会先构建 release 二进制，默认启用 HTTPS；`./run.sh --http` 使用明文 HTTP。`--host`、`--port` 可覆盖监听地址与端口。首次创建空数据库时，可通过 `PANGHU_ADMIN_PASSWORD` 指定初始管理员密码；未设置时会生成一次性密码并输出到 stderr。忘记密码时可执行：
@@ -71,7 +71,7 @@ Runtime 直接持有内置工具与 YAML 工具配方。默认内置工具为 `r
 - 插件密钥、secret file、配置模板、Compose 文件、上传附件、C2 结果与 payload 使用原子写入；私有文件保持 `0600`。
 - 对话附件上传在数据库事务中写入附件记录与归属关系，失败会删除已落盘文件。
 - 认证令牌仅以 SHA-256 摘要存入 SQLite；登出、改密、禁用用户与角色变更会立即撤销。不存在用户的登录路径执行真实 cost-12 dummy bcrypt，撤销摘要表按 token 过期时间清理。
-- 系统更新保留 `.previous` 回滚副本；备份使用 `CSAIBKP1`（Argon2id + 分块 AES-256-GCM）并校验逐文件 SHA-256。
+- 系统更新保留 `.previous` 回滚副本；备份使用 `PANGHUB1`（Argon2id + 分块 AES-256-GCM）并校验逐文件 SHA-256。
 
 ## 运维模块
 
@@ -92,8 +92,8 @@ cargo test --workspace --all-targets
 两项默认 `ignored` 的重型 C2 测试：
 
 ```sh
-cargo test -p csai-server --lib c2::tests::native_beacon_template_compiles_for_the_host --locked -- --ignored --nocapture
-cargo test -p csai-server --test server_api native_rust_beacon_runs_real_encrypted_http_task --locked -- --ignored --nocapture
+cargo test -p panghusec-server --lib c2::tests::native_beacon_template_compiles_for_the_host --locked -- --ignored --nocapture
+cargo test -p panghusec-server --test server_api native_rust_beacon_runs_real_encrypted_http_task --locked -- --ignored --nocapture
 ```
 
 前端验证：
