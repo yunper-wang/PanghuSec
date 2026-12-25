@@ -135,7 +135,7 @@
     "hidePassword": "Скрыть пароль",
     "title": "Вход в PanghuSec",
     "titlePrefix": "Вход в",
-    "subtitle": "Войдите с учётной записью платформы. Администратор по умолчанию — admin.",
+    "subtitle": "Войдите с учётной записью платформы, чтобы продолжить.",
     "usernameLabel": "Имя пользователя",
     "usernamePlaceholder": "admin",
     "passwordLabel": "Пароль",

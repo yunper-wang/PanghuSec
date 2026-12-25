@@ -135,7 +135,7 @@
     "hidePassword": "隐藏密码",
     "title": "登录 PanghuSec",
     "titlePrefix": "登录",
-    "subtitle": "使用平台账号登录，默认管理员为 admin。",
+    "subtitle": "使用平台账号登录，继续安全作业。",
     "usernameLabel": "用户名",
     "usernamePlaceholder": "admin",
     "passwordLabel": "密码",
