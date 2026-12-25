@@ -72,7 +72,7 @@ pub async fn record_request(
 }
 
 pub async fn prometheus(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    // BE-023: 默认鉴权——PANGHU_METRICS_TOKEN（旧名 CSAI_METRICS_TOKEN 兼容，恒定时间比较）或
+    // BE-023: 默认鉴权——PANGHU_METRICS_TOKEN（恒定时间比较）或
     // 带 monitor:read 的登录会话二选一，未设 token 不再裸奔。
     let supplied = headers
         .get(AUTHORIZATION)
@@ -80,8 +80,7 @@ pub async fn prometheus(State(state): State<AppState>, headers: HeaderMap) -> Re
         .and_then(|value| value.strip_prefix("Bearer "))
         .unwrap_or_default()
         .to_owned();
-    let expected = crate::env_compat::var_opt("PANGHU_METRICS_TOKEN", "CSAI_METRICS_TOKEN")
-        .unwrap_or_default();
+    let expected = configured_metrics_token();
     let expected = expected.trim();
     let token_ok = !expected.is_empty()
         && supplied.len() == expected.len()
@@ -209,4 +208,52 @@ pub async fn prometheus(State(state): State<AppState>, headers: HeaderMap) -> Re
         body,
     )
         .into_response()
+}
+
+/// Metrics 鉴权 token 只认 `PANGHU_METRICS_TOKEN`。
+/// 改名前旧前缀变量不识别、不回退（breaking change，见 CHANGELOG）；
+/// 未设置或非 UTF-8 时与未配置一致返回空串，由调用方走会话鉴权分支。
+fn configured_metrics_token() -> String {
+    configured_metrics_token_with(|name| std::env::var(name))
+}
+
+fn configured_metrics_token_with(
+    get: impl Fn(&str) -> Result<String, std::env::VarError>,
+) -> String {
+    get("PANGHU_METRICS_TOKEN").unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::cell::RefCell;
+
+    #[test]
+    fn metrics_token_new_name_effective_legacy_name_ignored() {
+        // 新名生效，且只查询新名。
+        let queried = RefCell::new(Vec::new());
+        let token = configured_metrics_token_with(|name| {
+            queried.borrow_mut().push(name.to_owned());
+            match name {
+                "PANGHU_METRICS_TOKEN" => Ok("new-token".to_owned()),
+                // 负向夹具：旧名即使有值也不得被查询或采用。
+                "CSAI_METRICS_TOKEN" => Ok("legacy-token".to_owned()),
+                _ => Err(std::env::VarError::NotPresent),
+            }
+        });
+        assert_eq!(token, "new-token");
+        assert_eq!(queried.borrow().as_slice(), ["PANGHU_METRICS_TOKEN"]);
+
+        // 只设旧名等同未设置：返回空串，不回退。
+        let queried = RefCell::new(Vec::new());
+        let token = configured_metrics_token_with(|name| {
+            queried.borrow_mut().push(name.to_owned());
+            match name {
+                "CSAI_METRICS_TOKEN" => Ok("legacy-token".to_owned()),
+                _ => Err(std::env::VarError::NotPresent),
+            }
+        });
+        assert_eq!(token, "");
+        assert_eq!(queried.borrow().as_slice(), ["PANGHU_METRICS_TOKEN"]);
+    }
 }

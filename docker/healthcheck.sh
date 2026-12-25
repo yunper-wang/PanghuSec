@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-CONFIG_FILE="${PANGHU_ROOT:-${CYBERSTRIKE_ROOT:-/app}}/config.yaml"
-PORT="${PANGHU_PORT:-${CYBERSTRIKE_PORT:-}}"
+CONFIG_FILE="${PANGHU_ROOT:-/app}/config.yaml"
+PORT="${PANGHU_PORT:-}"
 
 if [ -z "$PORT" ] && [ -f "$CONFIG_FILE" ]; then
     PORT="$(awk '

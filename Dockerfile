@@ -65,9 +65,6 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PANGHU_CONTAINER=docker \
     PANGHU_BUILD_REVISION=${VCS_REF} \
     PANGHU_ROOT=/app \
-    CYBERSTRIKE_CONTAINER=docker \
-    CYBERSTRIKE_BUILD_REVISION=${VCS_REF} \
-    CYBERSTRIKE_ROOT=/app \
     VIRTUAL_ENV=/opt/panghu/venv \
     PATH="/opt/panghu/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
@@ -149,9 +146,6 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PANGHU_CONTAINER=docker \
     PANGHU_BUILD_REVISION=${VCS_REF} \
     PANGHU_ROOT=/app \
-    CYBERSTRIKE_CONTAINER=docker \
-    CYBERSTRIKE_BUILD_REVISION=${VCS_REF} \
-    CYBERSTRIKE_ROOT=/app \
     VIRTUAL_ENV=/opt/panghu/venv \
     PATH="/opt/panghu/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 

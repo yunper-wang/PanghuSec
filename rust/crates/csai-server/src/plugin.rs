@@ -3348,9 +3348,8 @@ async fn prepare_gateway_env(
         let model_config_dir = version_dir.join(".csai-model").display().to_string();
         environment.insert(
             "PANGHU_PLUGIN_MODEL_CONFIG_DIR".into(),
-            model_config_dir.clone(),
+            model_config_dir,
         );
-        environment.insert("CSAI_PLUGIN_MODEL_CONFIG_DIR".into(), model_config_dir);
     }
     Ok(environment)
 }
@@ -3499,22 +3498,14 @@ async fn start_native_plugin(
         .and_then(Value::as_str)
         .unwrap_or("/");
     let mut environment = HashMap::new();
-    // PanghuSec v1.0.0: inject PANGHU_* names; keep legacy CSAI_* aliases
-    // so already-installed native plugins keep working.
+    // PanghuSec v1.0.0: inject PANGHU_* names only.
     environment.insert("PANGHU_PLUGIN_INSTALL_ID".into(), install_id.to_owned());
-    environment.insert("CSAI_PLUGIN_INSTALL_ID".into(), install_id.to_owned());
     environment.insert(
         "PANGHU_DATA_DIR".into(),
         data_dir.to_string_lossy().to_string(),
     );
-    environment.insert(
-        "CSAI_DATA_DIR".into(),
-        data_dir.to_string_lossy().to_string(),
-    );
     environment.insert("PANGHU_LISTEN_HOST".into(), listen_host.into());
-    environment.insert("CSAI_LISTEN_HOST".into(), listen_host.into());
     environment.insert("PANGHU_LISTEN_PORT".into(), port.to_string());
-    environment.insert("CSAI_LISTEN_PORT".into(), port.to_string());
     if let Some(static_env) = manifest
         .pointer("/launch/staticEnv")
         .and_then(Value::as_object)
@@ -3564,7 +3555,6 @@ async fn start_native_plugin(
     let ready_token =
         base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(Uuid::new_v4().as_bytes());
     environment.insert("PANGHU_PLUGIN_READY_TOKEN".into(), ready_token.clone());
-    environment.insert("CSAI_PLUGIN_READY_TOKEN".into(), ready_token.clone());
     let work_dir = manifest
         .pointer("/launch/workDir")
         .and_then(Value::as_str)

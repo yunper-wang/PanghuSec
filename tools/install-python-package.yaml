@@ -12,7 +12,7 @@ args:
     BASE_DIR="${HOME}/.panghu/venvs"
 
     detect_project_root() {
-      ROOT_DIR="${PANGHU_ROOT:-${CYBERSTRIKE_ROOT:-}}"
+      ROOT_DIR="${PANGHU_ROOT:-}"
       if [ -n "$ROOT_DIR" ] && [ -d "$ROOT_DIR" ]; then
         printf '%s\n' "$ROOT_DIR"
         return

@@ -1,48 +1,51 @@
-# PanghuSec - pull (legacy CSAI_*/CYBERSTRIKE_* variables in .env still work; PANGHU_* wins) the published image (docker compose pull && docker compose up -d)
+# PanghuSec - pull the published image (docker compose pull && docker compose up -d)
 # or build locally from source (docker compose up -d --build).
+# BREAKING CHANGE: only PANGHU_* environment variables are honored. Variables
+# using the pre-rename legacy prefixes are ignored (defaults apply silently),
+# so rename every legacy variable in .env to its PANGHU_* counterpart first.
 services:
   panghusec:
-    image: ${PANGHU_IMAGE:-${CSAI_IMAGE:-ghcr.io/yunper-wang/panghusec:slim}}
+    image: ${PANGHU_IMAGE:-ghcr.io/yunper-wang/panghusec:slim}
     build:
       context: .
       dockerfile: Dockerfile
-      target: ${PANGHU_DOCKER_TARGET:-${CSAI_DOCKER_TARGET:-slim}}
+      target: ${PANGHU_DOCKER_TARGET:-slim}
       args:
         PIP_INDEX_URL: ${PIP_INDEX_URL:-https://pypi.org/simple}
         NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmjs.org}
         BUILD_FRONTEND: ${BUILD_FRONTEND:-false}
         KALI_EXTRA_PACKAGES: ${KALI_EXTRA_PACKAGES:-}
         VCS_REF: ${VCS_REF:-}
-    container_name: ${PANGHU_CONTAINER_NAME:-${CSAI_CONTAINER_NAME:-panghusec}}
+    container_name: ${PANGHU_CONTAINER_NAME:-panghusec}
     restart: unless-stopped
     ports:
-      - "${PANGHU_BIND_HOST:-${CSAI_BIND_HOST:-0.0.0.0}}:${PANGHU_PORT:-${CSAI_PORT:-8080}}:8080"
+      - "${PANGHU_BIND_HOST:-0.0.0.0}:${PANGHU_PORT:-8080}:8080"
       # Uncomment when built-in HTTP MCP server (mcp.enabled: true) is exposed externally:
-      # - "${PANGHU_BIND_HOST:-${CSAI_BIND_HOST:-127.0.0.1}}:${PANGHU_MCP_PORT:-${CSAI_MCP_PORT:-8081}}:8081"
+      # - "${PANGHU_BIND_HOST:-127.0.0.1}:${PANGHU_MCP_PORT:-8081}:8081"
     environment:
       TZ: ${TZ:-Asia/Shanghai}
       # Set PANGHU_HTTP=true to force plain HTTP (e.g. behind Nginx/Caddy/Traefik TLS reverse proxy).
       # Leave empty to follow config.yaml (HTTPS with persistent self-signed cert by default).
-      PANGHU_HTTP: ${PANGHU_HTTP:-${CYBERSTRIKE_HTTP:-}}
-      PANGHU_HTTPS: ${PANGHU_HTTPS:-${CYBERSTRIKE_HTTPS:-}}
+      PANGHU_HTTP: ${PANGHU_HTTP:-}
+      PANGHU_HTTPS: ${PANGHU_HTTPS:-}
       # Optional cyberspace search API keys (override empty fields in config.yaml):
       FOFA_API_KEY: ${FOFA_API_KEY:-}
       ZOOMEYE_API_KEY: ${ZOOMEYE_API_KEY:-}
       QUAKE_API_KEY: ${QUAKE_API_KEY:-}
       SHODAN_API_KEY: ${SHODAN_API_KEY:-}
     volumes:
-      - ${PANGHU_DATA_DIR:-${CSAI_DATA_DIR:-./docker-data}}/config:/app/config
-      - ${PANGHU_DATA_DIR:-${CSAI_DATA_DIR:-./docker-data}}/data:/app/data
-      - ${PANGHU_DATA_DIR:-${CSAI_DATA_DIR:-./docker-data}}/chat_uploads:/app/chat_uploads
-      - ${PANGHU_DATA_DIR:-${CSAI_DATA_DIR:-./docker-data}}/log:/app/log
-      - ${PANGHU_DATA_DIR:-${CSAI_DATA_DIR:-./docker-data}}/tmp:/app/tmp
-      - ${PANGHU_DATA_DIR:-${CSAI_DATA_DIR:-./docker-data}}/knowledge_base:/app/knowledge_base
+      - ${PANGHU_DATA_DIR:-./docker-data}/config:/app/config
+      - ${PANGHU_DATA_DIR:-./docker-data}/data:/app/data
+      - ${PANGHU_DATA_DIR:-./docker-data}/chat_uploads:/app/chat_uploads
+      - ${PANGHU_DATA_DIR:-./docker-data}/log:/app/log
+      - ${PANGHU_DATA_DIR:-./docker-data}/tmp:/app/tmp
+      - ${PANGHU_DATA_DIR:-./docker-data}/knowledge_base:/app/knowledge_base
       # Uncomment below if you customize roles, skills, tool recipes, or sub-agents via Web UI
       # and want those edits persisted across image upgrades (seeded automatically on first start):
-      # - ${PANGHU_DATA_DIR:-${CSAI_DATA_DIR:-./docker-data}}/roles:/app/roles
-      # - ${PANGHU_DATA_DIR:-${CSAI_DATA_DIR:-./docker-data}}/skills:/app/skills
-      # - ${PANGHU_DATA_DIR:-${CSAI_DATA_DIR:-./docker-data}}/tools:/app/tools
-      # - ${PANGHU_DATA_DIR:-${CSAI_DATA_DIR:-./docker-data}}/agents:/app/agents
+      # - ${PANGHU_DATA_DIR:-./docker-data}/roles:/app/roles
+      # - ${PANGHU_DATA_DIR:-./docker-data}/skills:/app/skills
+      # - ${PANGHU_DATA_DIR:-./docker-data}/tools:/app/tools
+      # - ${PANGHU_DATA_DIR:-./docker-data}/agents:/app/agents
     extra_hosts:
       - "host.docker.internal:host-gateway"
     cap_add:

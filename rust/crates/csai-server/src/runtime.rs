@@ -567,7 +567,7 @@ const HISTORY_WINDOW_MESSAGES: usize = 240;
 const HISTORY_WINDOW_BYTES: usize = 1024 * 1024;
 
 fn max_retained_run_bytes() -> usize {
-    crate::env_compat::var_opt("PANGHU_MAX_RETAINED_RUN_BYTES", "CSAI_MAX_RETAINED_RUN_BYTES")
+    std::env::var("PANGHU_MAX_RETAINED_RUN_BYTES").ok()
         .and_then(|value| value.trim().parse::<usize>().ok())
         .filter(|value| *value > 0)
         .unwrap_or(DEFAULT_MAX_RETAINED_RUN_BYTES)

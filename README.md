@@ -14,7 +14,9 @@ PanghuSec is a self-hosted, high-performance security Agent platform: a Rust-nat
 - **One-command Docker deployment**: `docker compose up -d` with `slim` (default) and `kali-kali` (full tooling) images for amd64/arm64: `ghcr.io/yunper-wang/panghusec:slim` / `:kali-kali`.
 - **Battle-tested**: ten rounds of full-stack live testing (Rust workspace tests, frontend unit tests, API contract audit, production acceptance) gate every release.
 
-PanghuSec is a Rust rewrite and derivative of [CyberStrikeAI](https://github.com/AIPentest/CyberStrikeAI) (Apache 2.0); see [NOTICE](NOTICE). Upgrading from CyberStrikeAI: legacy `CSAI_*` / `CYBERSTRIKE_*` environment variables and `.csai-backup` backups remain supported (new `PANGHU_*` names win when both are set).
+PanghuSec is a Rust rewrite and derivative of [CyberStrikeAI](https://github.com/AIPentest/CyberStrikeAI) (Apache 2.0); see [NOTICE](NOTICE).
+
+> **Breaking change (environment variables):** only `PANGHU_*` environment variables are honored. Variables using the pre-rename legacy prefixes are no longer read at all — rename every legacy variable in your `.env`, systemd unit, or shell profile to its `PANGHU_*` counterpart (e.g. image, port, bind host, data directory, HTTP/HTTPS mode, admin password, secret key) before upgrading. Otherwise the old value is silently ignored and the default applies, which can change the listening port, data directory, or protocol mode without any error. Old `.csai-backup` backups can still be restored. In particular, set `PANGHU_ADMIN_PASSWORD` before upgrading: if only the legacy admin-password variable is set, a random admin password is generated and printed to stdout (container logs) on first start — if that happens, rotate it immediately and purge the logs.
 
 ## Screenshots
 

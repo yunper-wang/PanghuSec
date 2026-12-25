@@ -1337,7 +1337,7 @@ pub fn start_background_tasks(state: &AppState) {
 }
 
 /// BE-045: 子进程只继承白名单环境，服务端密钥类变量不下传；
-/// 运营可通过 PANGHU_CHILD_ENV_PASSTHROUGH=NAME1,NAME2 显式放行（旧名 CSAI_CHILD_ENV_PASSTHROUGH 兼容）。
+/// 运营可通过 PANGHU_CHILD_ENV_PASSTHROUGH=NAME1,NAME2 显式放行。
 fn apply_child_env(command: &mut tokio::process::Command) {
     const ALLOW: &[&str] = &[
         "PATH", "HOME", "USER", "LOGNAME", "LANG", "LC_ALL", "LC_CTYPE", "TZ",
@@ -1350,7 +1350,7 @@ fn apply_child_env(command: &mut tokio::process::Command) {
             command.env(name, value);
         }
     }
-    if let Ok(extra) = crate::env_compat::var("PANGHU_CHILD_ENV_PASSTHROUGH", "CSAI_CHILD_ENV_PASSTHROUGH") {
+    if let Ok(extra) = std::env::var("PANGHU_CHILD_ENV_PASSTHROUGH") {
         for name in extra.split(',').map(str::trim).filter(|n| !n.is_empty()) {
             if let Ok(value) = std::env::var(name) {
                 command.env(name, value);

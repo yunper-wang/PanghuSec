@@ -126,7 +126,7 @@ fn binary_fingerprint(path: &Path) -> Option<(u64, i64)> {
 }
 
 fn build_revision(root: &Path) -> String {
-    if let Ok(value) = crate::env_compat::var("PANGHU_BUILD_REVISION", "CYBERSTRIKE_BUILD_REVISION")
+    if let Ok(value) = std::env::var("PANGHU_BUILD_REVISION")
         && !value.trim().is_empty()
     {
         return value.trim().to_owned();

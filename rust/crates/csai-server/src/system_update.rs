@@ -17,7 +17,7 @@ pub struct InstallReceipt {
 }
 
 pub fn update_binary_target() -> Result<PathBuf, String> {
-    if let Ok(configured) = crate::env_compat::var("PANGHU_UPDATE_BINARY", "CSAI_UPDATE_BINARY") {
+    if let Ok(configured) = std::env::var("PANGHU_UPDATE_BINARY") {
         let configured = configured.trim();
         if !configured.is_empty() {
             return Ok(PathBuf::from(configured));

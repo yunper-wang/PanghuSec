@@ -22,7 +22,7 @@ const DEFAULTS = {
   host: '127.0.0.1',
   port: '8080',
   https: true,
-  lastInstruction: CSAI_DEFAULT_INSTRUCTION,
+  lastInstruction: PANGHU_DEFAULT_INSTRUCTION,
   filterApiOnly: true,
   captureEnabled: true,
   renderMarkdown: true,

@@ -94,9 +94,9 @@ await sleep(3000);
 const probe = await ev(NEW_UI_PROBE);
 if (!isNewUi(probe)) { console.error(incompatibleMessage(probe, BASE)); process.exit(3); }
 
-const USER = argv.user || (process.env.PANGHU_AUDIT_USER || process.env.CSAI_AUDIT_USER) || '';
-const PASS = argv.pass || (process.env.PANGHU_AUDIT_PASS || process.env.CSAI_AUDIT_PASS) || '';
-const COOKIE = argv.cookie || (process.env.PANGHU_AUDIT_COOKIE || process.env.CSAI_AUDIT_COOKIE) || '';
+const USER = argv.user || process.env.PANGHU_AUDIT_USER || '';
+const PASS = argv.pass || process.env.PANGHU_AUDIT_PASS || '';
+const COOKIE = argv.cookie || process.env.PANGHU_AUDIT_COOKIE || '';
 if (STATE !== 'login' && !COOKIE && !(USER && PASS)) {
   console.error(`--state=${STATE} needs credentials (--user/--pass, PANGHU_AUDIT_USER/PANGHU_AUDIT_PASS, or --cookie); the React UI has no unauthenticated shell to screenshot.`);
   process.exit(2);

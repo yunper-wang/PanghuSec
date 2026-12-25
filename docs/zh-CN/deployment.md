@@ -54,6 +54,8 @@ cp .env.example .env
 docker compose up -d
 ```
 
+> **破坏性变更：** 只认 `PANGHU_*` 环境变量（`.env`、systemd unit、shell 配置同理）。改名前旧前缀的变量会被无报错地忽略并回退默认值，升级前须把每个旧变量改名为对应的 `PANGHU_*`，否则镜像、端口、绑定地址、数据目录或 HTTP/HTTPS 模式可能静默变回默认。
+
 本地构建：
 
 ```bash

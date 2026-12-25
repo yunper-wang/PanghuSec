@@ -25,7 +25,7 @@ const srcRoot = fileURLToPath(new URL('../src/', import.meta.url));
 // 不再 ENOENT 崩栈或静默假绿。
 function resolveRustSrc() {
   const candidates = [];
-  const rustSrc = process.env.PANGHU_RUST_SRC || process.env.CSAI_RUST_SRC;
+  const rustSrc = process.env.PANGHU_RUST_SRC;
   if (rustSrc) {
     candidates.push(rustSrc);
     candidates.push(join(rustSrc, 'crates/csai-server/src'));

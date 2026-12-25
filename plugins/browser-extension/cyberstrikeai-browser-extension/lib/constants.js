@@ -1,5 +1,5 @@
 /** Shared limits and defaults for the browser extension. */
-const CSAI_LIMITS = {
+const PANGHU_LIMITS = {
   MAX_CAPTURED: 200,
   MAX_RUNS: 50,
   MAX_REQUEST_BODY: 65536,
@@ -13,5 +13,5 @@ const CSAI_LIMITS = {
   MAX_FINAL_ARCHIVE_CHARS: 100000,
 };
 
-const CSAI_DEFAULT_INSTRUCTION =
+const PANGHU_DEFAULT_INSTRUCTION =
   'Perform web penetration testing on this traffic and output results. Test only this endpoint; do not expand to other APIs.';

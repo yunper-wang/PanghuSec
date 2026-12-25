@@ -5,7 +5,7 @@ import { extname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 // 开发期静态文件根：rewrite/web/static（logo、i18n 等由后端在生产环境同路径提供）
-const apiOrigin = process.env.PANGHU_API_ORIGIN || process.env.CSAI_API_ORIGIN;
+const apiOrigin = process.env.PANGHU_API_ORIGIN;
 const staticRoot = fileURLToPath(new URL('../static/', import.meta.url));
 const MIME = {
   '.png': 'image/png', '.ico': 'image/x-icon', '.svg': 'image/svg+xml',

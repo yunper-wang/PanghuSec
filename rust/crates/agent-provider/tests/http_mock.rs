@@ -311,7 +311,7 @@ async fn custom_headers_expand_env_placeholders_before_sending() {
     model.headers.insert("x-env".into(), "${PATH}".into());
     model.headers.insert(
         "x-default".into(),
-        "${CSAI_HEADER_UNSET_9F3K:-fallback-value}".into(),
+        "${PANGHU_HEADER_UNSET_9F3K:-fallback-value}".into(),
     );
     // No session context at the provider layer: expands to empty and
     // the header is skipped rather than sent as a literal placeholder.
@@ -353,7 +353,7 @@ async fn custom_header_with_missing_env_fails_before_sending() {
     model.base_url = Some("http://127.0.0.1:9/v1".into());
     model
         .headers
-        .insert("x-key".into(), "${CSAI_HEADER_UNSET_9F3K}".into());
+        .insert("x-key".into(), "${PANGHU_HEADER_UNSET_9F3K}".into());
     let request = ModelRequest {
         model,
         system_prompt: String::new(),
@@ -369,7 +369,7 @@ async fn custom_header_with_missing_env_fails_before_sending() {
         Err(error) => error,
     };
     assert!(
-        error.to_string().contains("CSAI_HEADER_UNSET_9F3K"),
+        error.to_string().contains("PANGHU_HEADER_UNSET_9F3K"),
         "error: {error}"
     );
     assert!(!error.is_retryable(), "config error must not be retried: {error}");

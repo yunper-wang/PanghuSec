@@ -152,9 +152,9 @@ def multipart_body(fields: dict[str, str], file_name: str, file_bytes: bytes) ->
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--base-url", default=os.environ.get("PANGHU_BASE_URL") or os.environ.get("CSAI_BASE_URL", "http://127.0.0.1:8080"))
-    parser.add_argument("--username", default=os.environ.get("PANGHU_ACCEPTANCE_USERNAME") or os.environ.get("CSAI_ACCEPTANCE_USERNAME", "admin"))
-    parser.add_argument("--password", default=os.environ.get("PANGHU_ACCEPTANCE_PASSWORD") or os.environ.get("CSAI_ACCEPTANCE_PASSWORD", ""))
+    parser.add_argument("--base-url", default=os.environ.get("PANGHU_BASE_URL") or "http://127.0.0.1:8080")
+    parser.add_argument("--username", default=os.environ.get("PANGHU_ACCEPTANCE_USERNAME") or "admin")
+    parser.add_argument("--password", default=os.environ.get("PANGHU_ACCEPTANCE_PASSWORD", ""))
     parser.add_argument("--insecure", action="store_true", help="跳过本地自签 TLS 校验")
     parser.add_argument("--timeout", type=float, default=20.0)
     parser.add_argument("--requests", type=int, default=100, help="负载测试请求数")
@@ -162,7 +162,7 @@ def main() -> int:
     parser.add_argument("--max-p95-ms", type=float, default=2000.0)
     parser.add_argument("--provider-smoke", action="store_true", help="通过当前服务默认模型执行一次真实 Runtime 对话")
     parser.add_argument("--skip-backup", action="store_true")
-    parser.add_argument("--backup-passphrase", default=os.environ.get("PANGHU_BACKUP_PASSPHRASE") or os.environ.get("CSAI_BACKUP_PASSPHRASE", ""))
+    parser.add_argument("--backup-passphrase", default=os.environ.get("PANGHU_BACKUP_PASSPHRASE", ""))
     parser.add_argument("--output", default="", help="把验收结果写入 JSON 文件")
     args = parser.parse_args()
 
@@ -174,7 +174,7 @@ def main() -> int:
         args.base_url,
         args.timeout,
         args.insecure,
-        metrics_token=os.environ.get("PANGHU_METRICS_TOKEN") or os.environ.get("CSAI_METRICS_TOKEN", ""),
+        metrics_token=os.environ.get("PANGHU_METRICS_TOKEN", ""),
     )
 
     def health() -> dict:

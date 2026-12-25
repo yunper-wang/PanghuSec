@@ -177,7 +177,7 @@ export const CONTRAST_PAIRS = [
 
 export function parseArgs(argv) {
   const opts = {
-    baseUrl: process.env.PANGHU_BASE_URL || process.env.CSAI_BASE_URL || DEFAULT_BASE_URL,
+    baseUrl: process.env.PANGHU_BASE_URL || DEFAULT_BASE_URL,
     out: null,
     dist: fileURLToPath(new URL('../../static/app/', import.meta.url)),
     timeoutMs: 30000,

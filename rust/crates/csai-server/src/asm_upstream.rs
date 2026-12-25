@@ -20,7 +20,6 @@ pub const PROVIDER_ARL: &str = "arl";
 pub const PROVIDER_XINGRIN: &str = "xingrin";
 pub const PROVIDER_SCOPESENTRY: &str = "scopesentry";
 const ASM_CREDENTIAL_KEY_ENV: &str = "PANGHU_ASM_CREDENTIAL_KEY";
-const ASM_CREDENTIAL_KEY_ENV_LEGACY: &str = "CYBERSTRIKE_ASM_CREDENTIAL_KEY";
 const MAX_RESPONSE_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(Debug)]
@@ -108,7 +107,7 @@ fn decode_key(raw: &str) -> Result<[u8; 32], ApiError> {
 }
 
 fn load_key(database_path: &str) -> Result<[u8; 32], ApiError> {
-    if let Ok(raw) = crate::env_compat::var(ASM_CREDENTIAL_KEY_ENV, ASM_CREDENTIAL_KEY_ENV_LEGACY)
+    if let Ok(raw) = std::env::var(ASM_CREDENTIAL_KEY_ENV)
         && !raw.trim().is_empty()
     {
         return decode_key(&raw);

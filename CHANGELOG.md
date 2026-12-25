@@ -4,8 +4,8 @@
 
 - **项目独立孵化**：CyberStrikeAI 的 Rust 重写版正式孵化为独立项目 **PanghuSec（胖虎安全）**，版本号重置为 v1.0.0；新增 `NOTICE` 致谢上游 CyberStrikeAI（Sycun / AIPentest）并保留原始版权与 Apache 2.0 许可。以下历史篇目为改名前记录，保留原名不改。
 - **二进制改名**：`csai-server` → `panghusec-server`（`run.sh`、`upgrade.sh`、Docker 入口同步；Docker 内保留 `cyberstrike-ai` 兼容软链）。内部 crate 名保留 `csai-server`（非对外接口，避免无谓 churn）。
-- **环境变量改名**：`CSAI_*` / `CYBERSTRIKE_*` → `PANGHU_*`（如 `PANGHU_ADMIN_PASSWORD`、`PANGHU_HTTP`、`PANGHU_IMAGE`）；旧名兼容读取至少一个大版本，新旧同设时新名优先。插件进程同时注入新旧两套变量名，就绪头同时接受 `X-Panghu-Plugin-Ready` 与旧 `X-CSAI-Plugin-Ready`。
-- **Docker 镜像改名**：`ghcr.io/yunper-wang/panghusec:slim` / `:kali-kali`，compose 服务名与容器名改为 `panghusec`；旧 `.env` 变量经 compose 嵌套回退继续生效。
+- **环境变量改名（破坏性变更）**：`CSAI_*` / `CYBERSTRIKE_*` → `PANGHU_*`（如 `PANGHU_ADMIN_PASSWORD`、`PANGHU_HTTP`、`PANGHU_IMAGE`）；全新产品发布不保留旧名兼容，只认 `PANGHU_*`，旧前缀变量一律忽略并回退默认值。升级前须把 `.env`、systemd unit、shell 配置中的旧变量逐一改名为对应的 `PANGHU_*`，否则端口、数据目录、镜像与 HTTP/HTTPS 模式等可能静默失效。插件就绪头同时接受 `X-Panghu-Plugin-Ready` 与旧 `X-CSAI-Plugin-Ready`（非环境变量，不在本次移除范围）。
+- **Docker 镜像改名**：`ghcr.io/yunper-wang/panghusec:slim` / `:kali-kali`，compose 服务名与容器名改为 `panghusec`；compose 与 `.env.example` 只认 `PANGHU_*`，不再做旧变量嵌套回退。
 - **备份后缀改名**：新导出为 `.panghu-backup`，恢复/检验兼容旧 `.csai-backup`（加密格式不变）。
 - **品牌与文档**：UI 标题、OpenAPI 标题、README 中英文、SECURITY.md 与全量文档更新为 PanghuSec；清理 sycun 上游镜像/仓库残留引用（历史致谢与上游链接保留）。内部协议标识（指标名 `csai_*`、数据包络 `CSAI_DATA`、localStorage 键、agent/skill id、插件目录名）为存量兼容保留。
 

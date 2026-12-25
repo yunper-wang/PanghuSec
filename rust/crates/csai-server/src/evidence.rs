@@ -378,7 +378,7 @@ pub async fn operations_health(
         .parent()
         .map(|parent| parent.join("secret.key"))
         .is_some_and(|path| path.exists());
-    let external_key = crate::env_compat::var_opt("PANGHU_SECRET_KEY", "CSAI_SECRET_KEY")
+    let external_key = std::env::var("PANGHU_SECRET_KEY").ok()
         .is_some_and(|value| !value.trim().is_empty());
     let http_evidence_mode = if config.record_http {
         "enforced (manual HTTP requests)"

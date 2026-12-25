@@ -733,7 +733,7 @@ mod header_expansion_tests {
             ""
         );
         assert_eq!(
-            expand_custom_header_value("${CSAI_HEADER_EXPANSION_UNSET_9F3K:-fallback-value}", None)
+            expand_custom_header_value("${PANGHU_HEADER_EXPANSION_UNSET_9F3K:-fallback-value}", None)
                 .expect("default"),
             "fallback-value"
         );
@@ -748,10 +748,10 @@ mod header_expansion_tests {
 
     #[test]
     fn missing_env_without_default_is_an_explicit_error() {
-        let error = expand_custom_header_value("${CSAI_HEADER_EXPANSION_UNSET_9F3K}", None)
+        let error = expand_custom_header_value("${PANGHU_HEADER_EXPANSION_UNSET_9F3K}", None)
             .expect_err("missing env must error");
         assert!(
-            error.contains("CSAI_HEADER_EXPANSION_UNSET_9F3K"),
+            error.contains("PANGHU_HEADER_EXPANSION_UNSET_9F3K"),
             "{error}"
         );
     }
@@ -759,7 +759,7 @@ mod header_expansion_tests {
     #[test]
     fn rejects_injection_and_malformed_placeholders() {
         // CR/LF smuggled through a default value.
-        assert!(expand_custom_header_value("${CSAI_UNSET_9F3K:-ok\r\nInjected: 1}", None).is_err());
+        assert!(expand_custom_header_value("${PANGHU_UNSET_9F3K:-ok\r\nInjected: 1}", None).is_err());
         assert!(expand_custom_header_value("${1BAD}", None).is_err());
         assert!(expand_custom_header_value("${UNTERMINATED", None).is_err());
         assert!(expand_custom_header_value("${}", None).is_err());

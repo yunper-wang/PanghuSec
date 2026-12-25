@@ -1283,7 +1283,7 @@ args:
         )
         # parse_known_args: tolerate legacy executor that appended bare "http2=true" tokens
         args, unknown_args = parser.parse_known_args()
-        managed = os.environ.get("PANGHU_HTTP_PROXY_CONFIG") or os.environ.get("CSAI_HTTP_PROXY_CONFIG", "")
+        managed = os.environ.get("PANGHU_HTTP_PROXY_CONFIG", "")
         if managed:
             try:
                 policy = json.loads(managed)

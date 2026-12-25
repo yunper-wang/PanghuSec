@@ -32,12 +32,12 @@ const argv = Object.fromEntries(process.argv.slice(2).map(a => {
 const W = Number(argv.width || 390), H = Number(argv.height || 844);
 const PORT = argv.port || '9712';
 const BASE = (argv.base || 'https://127.0.0.1:8088').replace(/\/$/, '');
-const USER = argv.user || (process.env.PANGHU_AUDIT_USER || process.env.CSAI_AUDIT_USER) || '';
-const PASS = argv.pass || (process.env.PANGHU_AUDIT_PASS || process.env.CSAI_AUDIT_PASS) || '';
+const USER = argv.user || process.env.PANGHU_AUDIT_USER || '';
+const PASS = argv.pass || process.env.PANGHU_AUDIT_PASS || '';
 /* 不想交出口令时的替代路径：在浏览器里登录 127.0.0.1:8088，从 DevTools 复制
    auth_token 的值，用 --cookie=... 或 PANGHU_AUDIT_COOKIE=... 传进来。会话本身 12 小时
    过期，比长期有效的主机口令暴露面小。两者都没有则拒绝运行。 */
-const COOKIE = argv.cookie || (process.env.PANGHU_AUDIT_COOKIE || process.env.CSAI_AUDIT_COOKIE) || '';
+const COOKIE = argv.cookie || process.env.PANGHU_AUDIT_COOKIE || '';
 const ALLOW_WRITES = argv['allow-writes'] === '1';
 const MIN_TAP = Number(argv['min-tap'] || 44);
 const CHROME = argv.chrome !== '0';

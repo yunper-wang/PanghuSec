@@ -14,7 +14,9 @@ PanghuSec（胖虎安全）是一个自托管的 Rust 高性能安全 Agent 平�
 - **Docker 一键部署**：`docker compose up -d`，提供 `slim`（默认）与 `kali-kali`（全量工具）双镜像（amd64/arm64）：`ghcr.io/yunper-wang/panghusec:slim` / `:kali-kali`。
 - **十轮实测**：每版发布前经十轮全栈实测（Rust workspace 测试、前端单测、API 契约审计、生产验收）把关。
 
-PanghuSec 是基于 [CyberStrikeAI](https://github.com/AIPentest/CyberStrikeAI)（Apache 2.0）的 Rust 重写与二次开发，致谢与版权见 [NOTICE](NOTICE)。从 CyberStrikeAI 升级：旧环境变量 `CSAI_*` / `CYBERSTRIKE_*` 与旧备份后缀 `.csai-backup` 继续兼容（新旧同设时 `PANGHU_*` 优先）。
+PanghuSec 是基于 [CyberStrikeAI](https://github.com/AIPentest/CyberStrikeAI)（Apache 2.0）的 Rust 重写与二次开发，致谢与版权见 [NOTICE](NOTICE)。
+
+> **破坏性变更（环境变量）：** 现在只认 `PANGHU_*` 环境变量，改名前旧前缀的变量一律不再读取。升级前请把 `.env`、systemd unit、shell 配置里的每个旧变量改名为对应的 `PANGHU_*`（如镜像、端口、绑定地址、数据目录、HTTP/HTTPS 模式、管理员密码、密钥）；否则旧值会被静默忽略并回退默认值，可能在无任何报错的情况下改变监听端口、数据目录或协议模式。旧备份后缀 `.csai-backup` 仍可恢复。尤其注意升级前设置 `PANGHU_ADMIN_PASSWORD`：若只设了旧的管理员密码变量，首次启动将随机生成管理员密码并打印到 stdout（容器日志）；若已触发，请立即轮换该密码并清理日志。
 
 ## 界面预览
 

@@ -21,7 +21,6 @@ pub mod cron;
 pub mod db;
 pub mod deep_assessment;
 pub mod deep_assessment_runtime;
-pub mod env_compat;
 pub mod evidence;
 pub mod engagement_lab;
 pub mod evidence_graph;

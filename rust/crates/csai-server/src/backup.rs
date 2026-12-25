@@ -404,10 +404,10 @@ fn build_plan(state: &AppState) -> Result<BackupPlan, ApiError> {
     let mut secret_key_paths = BTreeSet::new();
     secret_key_paths.insert(base_join(&data_root, "secret.key"));
     secret_key_paths.insert(base_join(&workspace_root, "secrets.key"));
-    let external_secret_key = crate::env_compat::var_opt("PANGHU_SECRET_KEY", "CSAI_SECRET_KEY")
+    let external_secret_key = std::env::var("PANGHU_SECRET_KEY").ok()
         .is_some_and(|value| !value.trim().is_empty());
     let fingerprint_source = if external_secret_key {
-        crate::env_compat::var_opt("PANGHU_SECRET_KEY", "CSAI_SECRET_KEY")
+        std::env::var("PANGHU_SECRET_KEY").ok()
     } else {
         fs::read_to_string(base_join(&data_root, "secret.key"))
             .ok()

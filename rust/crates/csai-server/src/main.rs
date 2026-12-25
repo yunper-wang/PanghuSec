@@ -52,7 +52,7 @@ async fn run() -> Result<(), String> {
         let passphrase = arguments
             .restore_passphrase
             .clone()
-            .or_else(|| csai_server::env_compat::var_opt("PANGHU_BACKUP_PASSPHRASE", "CSAI_BACKUP_PASSPHRASE"))
+            .or_else(|| std::env::var("PANGHU_BACKUP_PASSPHRASE").ok())
             .filter(|value| !value.trim().is_empty())
             .ok_or_else(|| {
                 "--restore-backup requires --restore-passphrase or PANGHU_BACKUP_PASSPHRASE"
@@ -74,8 +74,8 @@ async fn run() -> Result<(), String> {
     let restart_executable = std::env::current_exe()
         .map_err(|error| format!("failed to resolve current executable: {error}"))?;
     if !arguments.http && !arguments.https {
-        let environment_https = environment_flag("PANGHU_HTTPS", "CYBERSTRIKE_HTTPS")?;
-        let environment_http = environment_flag("PANGHU_HTTP", "CYBERSTRIKE_HTTP")?;
+        let environment_https = environment_flag("PANGHU_HTTPS")?;
+        let environment_http = environment_flag("PANGHU_HTTP")?;
         if environment_https && environment_http {
             return Err("PANGHU_HTTP and PANGHU_HTTPS cannot both be enabled".into());
         }
@@ -93,7 +93,7 @@ async fn run() -> Result<(), String> {
     let state = AppState::new(config.clone())
         .await
         .map_err(|error| error.to_string())?;
-    let requested_password = csai_server::env_compat::var("PANGHU_ADMIN_PASSWORD", "CSAI_ADMIN_PASSWORD").ok();
+    let requested_password = std::env::var("PANGHU_ADMIN_PASSWORD").ok();
     if arguments.reset_admin_password {
         let generated = state
             .auth
@@ -329,7 +329,7 @@ fn parse_arguments() -> Result<Arguments, String> {
                 println!(
                     "Usage: panghusec-server [--config config.yaml] [--host HOST] [--port PORT] [--http|--https] [--reset-admin-password]\n\
                      Offline restore: panghusec-server --restore-backup FILE --restore-to EMPTY_DIR [--restore-passphrase PASS]\n\
-                     Environment: PANGHU_ADMIN_PASSWORD, PANGHU_HTTP, PANGHU_HTTPS, PANGHU_BACKUP_PASSPHRASE (legacy CSAI_*/CYBERSTRIKE_* names still accepted)"
+                     Environment: PANGHU_ADMIN_PASSWORD, PANGHU_HTTP, PANGHU_HTTPS, PANGHU_BACKUP_PASSPHRASE"
                 );
                 std::process::exit(0);
             }
@@ -339,8 +339,8 @@ fn parse_arguments() -> Result<Arguments, String> {
     Ok(parsed)
 }
 
-fn environment_flag(name: &str, legacy_name: &str) -> Result<bool, String> {
-    match csai_server::env_compat::var(name, legacy_name) {
+fn environment_flag(name: &str) -> Result<bool, String> {
+    match std::env::var(name) {
         Ok(value) => match value.trim().to_ascii_lowercase().as_str() {
             "" | "0" | "false" | "no" | "off" => Ok(false),
             "1" | "true" | "yes" | "on" => Ok(true),

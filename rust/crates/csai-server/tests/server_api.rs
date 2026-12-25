@@ -3540,7 +3540,7 @@ async fn chat_failover_switches_to_backup_channel_with_expanded_headers() {
                 "headers": {
                     "x-session": "%session_id%",
                     "x-env": "${PATH}",
-                    "x-default": "${CSAI_FAILOVER_UNSET_9F3K:-fallback-value}"
+                    "x-default": "${PANGHU_FAILOVER_UNSET_9F3K:-fallback-value}"
                 },
                 "reasoning": {"mode": "off"}
             }),

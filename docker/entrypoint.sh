@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-APP_ROOT="${PANGHU_ROOT:-${CYBERSTRIKE_ROOT:-/app}}"
+APP_ROOT="${PANGHU_ROOT:-/app}"
 SEED_ROOT="/opt/panghu/seed"
 
 # Allow arbitrary utility commands such as: docker compose run --rm panghusec bash

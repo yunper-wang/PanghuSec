@@ -71,8 +71,8 @@ function summarizeHarEntry(harEntry, responseBody, resourceType) {
 
   const rawReqBody = (req.postData && req.postData.text) || '';
   const rawRespBody = responseBody || '';
-  const requestTruncated = rawReqBody.length > CSAI_LIMITS.MAX_REQUEST_BODY;
-  const responseTruncated = rawRespBody.length > CSAI_LIMITS.MAX_RESPONSE_BODY;
+  const requestTruncated = rawReqBody.length > PANGHU_LIMITS.MAX_REQUEST_BODY;
+  const responseTruncated = rawRespBody.length > PANGHU_LIMITS.MAX_RESPONSE_BODY;
 
   return {
     id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
@@ -81,11 +81,11 @@ function summarizeHarEntry(harEntry, responseBody, resourceType) {
     url,
     resourceType: resourceType || 'other',
     requestHeaders: headerLines(req.headers),
-    requestBody: truncate(rawReqBody, CSAI_LIMITS.MAX_REQUEST_BODY),
+    requestBody: truncate(rawReqBody, PANGHU_LIMITS.MAX_REQUEST_BODY),
     requestTruncated,
     responseStatus: res.status,
     responseHeaders: headerLines(res.headers),
-    responseBody: truncate(rawRespBody, CSAI_LIMITS.MAX_RESPONSE_BODY),
+    responseBody: truncate(rawRespBody, PANGHU_LIMITS.MAX_RESPONSE_BODY),
     responseTruncated,
     capturedAt: Date.now(),
   };

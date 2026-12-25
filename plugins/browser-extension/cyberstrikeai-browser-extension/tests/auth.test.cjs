@@ -47,7 +47,7 @@ test('existing settings default to admin; custom username persists without passw
   const local = {}, session = {};
   const store = data => ({ get: (_, cb) => cb({ ...data }), set: (obj, cb) => { Object.assign(data, obj); cb(); } });
   const ctx = vm.createContext({
-    CSAI_DEFAULT_INSTRUCTION: '', SESSION_TOKEN_EXPIRY_KEY: 'expiry',
+    PANGHU_DEFAULT_INSTRUCTION: '', SESSION_TOKEN_EXPIRY_KEY: 'expiry',
     chrome: { runtime: { id: 'test' }, storage: { local: store(local), session: store(session) } },
   });
   vm.runInContext(fs.readFileSync(path.join(root, 'lib/storage.js'), 'utf8'), ctx);

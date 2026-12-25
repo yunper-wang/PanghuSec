@@ -1,4 +1,4 @@
-/* global chrome, CSAI_LIMITS, shouldCaptureEntry */
+/* global chrome, PANGHU_LIMITS, shouldCaptureEntry */
 
 importScripts('../lib/constants.js', '../lib/capture.js');
 
@@ -15,8 +15,8 @@ function getCaptures(tabId) {
 }
 
 function trimCaptures(list) {
-  if (list.length > CSAI_LIMITS.MAX_CAPTURED) {
-    list.length = CSAI_LIMITS.MAX_CAPTURED;
+  if (list.length > PANGHU_LIMITS.MAX_CAPTURED) {
+    list.length = PANGHU_LIMITS.MAX_CAPTURED;
   }
 }
 
@@ -33,14 +33,14 @@ function broadcastTab(tabId, message) {
 }
 
 function cleanupOldTabs(activeTabId) {
-  if (capturesByTab.size <= CSAI_LIMITS.MAX_TAB_CAPTURES) return;
+  if (capturesByTab.size <= PANGHU_LIMITS.MAX_TAB_CAPTURES) return;
   for (const tabId of capturesByTab.keys()) {
     if (tabId !== activeTabId) {
       capturesByTab.delete(tabId);
       portsByTab.delete(tabId);
       filterApiByTab.delete(tabId);
     }
-    if (capturesByTab.size <= CSAI_LIMITS.MAX_TAB_CAPTURES) break;
+    if (capturesByTab.size <= PANGHU_LIMITS.MAX_TAB_CAPTURES) break;
   }
 }
 

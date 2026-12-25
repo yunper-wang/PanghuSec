@@ -1,7 +1,7 @@
 /* global chrome, loadConfig, saveConfig, baseUrlFrom, ensureHostPermission,
    loginAndValidate, validateTokenSession, fetchCatalogCached, invalidateCatalogCache, streamTest,
    cancelByConversationId, importEvidence, extractConversationId, AGENT_MODES, toPrompt,
-   defaultInstruction, markdownToHtml, CSAI_LIMITS, isExtensionContextError */
+   defaultInstruction, markdownToHtml, PANGHU_LIMITS, isExtensionContextError */
 
 let config = {};
 let entries = [];
@@ -313,7 +313,7 @@ function createRun(entry, meta) {
     conversationId: '',
   };
   runs.unshift(run);
-  if (runs.length > CSAI_LIMITS.MAX_RUNS) runs.length = CSAI_LIMITS.MAX_RUNS;
+  if (runs.length > PANGHU_LIMITS.MAX_RUNS) runs.length = PANGHU_LIMITS.MAX_RUNS;
   selectedRunId = run.id;
   return run;
 }
@@ -405,7 +405,7 @@ function prependRequestEntry(entry) {
   if (!entryMatchesSearch(entry, q)) return;
   const ul = $('request-list');
   ul.insertBefore(buildRequestLi(entry), ul.firstChild);
-  while (ul.children.length > CSAI_LIMITS.MAX_CAPTURED) {
+  while (ul.children.length > PANGHU_LIMITS.MAX_CAPTURED) {
     ul.removeChild(ul.lastChild);
   }
   updateSendButtons();
@@ -513,7 +513,7 @@ function updateRunSelection(prevId, nextId) {
 }
 
 function trimInactiveRunFinals(activeId) {
-  const max = CSAI_LIMITS.MAX_FINAL_ARCHIVE_CHARS;
+  const max = PANGHU_LIMITS.MAX_FINAL_ARCHIVE_CHARS;
   for (const r of runs) {
     if (r.id === activeId || r.status === 'running') continue;
     if (r.final && r.final.length > max) {
@@ -570,7 +570,7 @@ function refreshFinalView(finalText, options) {
   const wantMd =
     $('render-md').checked &&
     text.trim() &&
-    text.length <= CSAI_LIMITS.MAX_MARKDOWN_CHARS;
+    text.length <= PANGHU_LIMITS.MAX_MARKDOWN_CHARS;
 
   if (streaming) {
     md.classList.add('hidden');
@@ -604,9 +604,9 @@ function refreshFinalView(finalText, options) {
 
   md.classList.add('hidden');
   raw.classList.remove('hidden');
-  if (text.length > CSAI_LIMITS.MAX_MARKDOWN_CHARS && $('render-md').checked) {
+  if (text.length > PANGHU_LIMITS.MAX_MARKDOWN_CHARS && $('render-md').checked) {
     raw.textContent =
-      text + '\n\n… [Markdown disabled: content exceeds ' + CSAI_LIMITS.MAX_MARKDOWN_CHARS + ' chars]';
+      text + '\n\n… [Markdown disabled: content exceeds ' + PANGHU_LIMITS.MAX_MARKDOWN_CHARS + ' chars]';
   }
 }
 
@@ -680,7 +680,7 @@ function appendToRun(runId, field, text) {
   const r = runs.find((x) => x.id === runId);
   if (!r || !text) return;
   if (field === 'progress') {
-    r.progress = truncateOutput(r.progress + text, CSAI_LIMITS.MAX_PROGRESS_CHARS);
+    r.progress = truncateOutput(r.progress + text, PANGHU_LIMITS.MAX_PROGRESS_CHARS);
   } else {
     r[field] = (r[field] || '') + text;
   }
@@ -1219,7 +1219,7 @@ function connectBackground() {
       renderRequestList();
     } else if (msg.type === 'entry') {
       entries.unshift(msg.entry);
-      if (entries.length > CSAI_LIMITS.MAX_CAPTURED) entries.length = CSAI_LIMITS.MAX_CAPTURED;
+      if (entries.length > PANGHU_LIMITS.MAX_CAPTURED) entries.length = PANGHU_LIMITS.MAX_CAPTURED;
       prependRequestEntry(msg.entry);
     }
   });
