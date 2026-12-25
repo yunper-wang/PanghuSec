@@ -46,15 +46,13 @@ bash run.sh --http
 
 | 档位 | 镜像或 target | 内容 |
 | --- | --- | --- |
-| `slim`（默认） | `ghcr.io/yunper-wang/panghusec:slim` / `slim` | Debian Bookworm Slim、Rust 服务、Python venv、基础网络工具 |
-| `kali` | `ghcr.io/yunper-wang/panghusec:kali-kali` / `kali` | Kali Rolling 与常见安全工具 |
+| `slim`（默认） | 已发布镜像 `ghcr.io/yunper-wang/panghusec:slim`，或本地目标 `slim` | Debian Bookworm Slim、Rust 服务、Python venv、基础网络工具 |
+| `kali` | 仅本地目标 `kali`（预构建镜像尚未发布） | Kali Rolling 与常见安全工具 |
 
 ```bash
 cp .env.example .env
 docker compose up -d
 ```
-
-> **破坏性变更：** 只认 `PANGHU_*` 环境变量（`.env`、systemd unit、shell 配置同理）。改名前旧前缀的变量会被无报错地忽略并回退默认值，升级前须把每个旧变量改名为对应的 `PANGHU_*`，否则镜像、端口、绑定地址、数据目录或 HTTP/HTTPS 模式可能静默变回默认。
 
 本地构建：
 
@@ -102,13 +100,13 @@ NPM_REGISTRY=https://registry.npmmirror.com
 开发运行：
 
 ```bash
-cargo run --locked --manifest-path rust/Cargo.toml -p csai-server -- --config config.yaml --http
+cargo run --locked --manifest-path rust/Cargo.toml -p panghusec-server -- --config config.yaml --http
 ```
 
 构建 release：
 
 ```bash
-cargo build --release --locked --manifest-path rust/Cargo.toml -p csai-server
+cargo build --release --locked --manifest-path rust/Cargo.toml -p panghusec-server
 ./rust/target/release/panghusec-server --config config.yaml
 ```
 

@@ -5,7 +5,7 @@
 
 ## 运行时行为
 
-- 语言偏好保存在 `localStorage['csai_lang']`，未设置时按 `navigator.language` 推断，默认 `zh-CN`。
+- 语言偏好保存在 `localStorage['panghusec-language']`，未设置时按 `navigator.language` 推断，默认 `zh-CN`。
 - 启动时并行加载当前语言、`zh-CN` 兜底与 `en-US`（第三兜底）三份词条；缺失的键按「当前语言 → zh-CN → en-US → 调用方兜底中文」回退。
 - 切换语言会更新 `<html lang>`，阿拉伯语自动把 `<html dir>` 设为 `rtl`，并通过 Semi `ConfigProvider` 切换组件语言包。
 - 语言切换不会刷新页面；`useT()` 返回的 `t` 会随 Provider 重新渲染。
