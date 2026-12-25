@@ -18,7 +18,7 @@ skills/
     SKILL.md
   ssrf-testing/
     SKILL.md
-  cyberstrike-agent-demo/
+  panghusec-agent-demo/
     SKILL.md
     REFERENCE.md
     assets/
@@ -174,6 +174,6 @@ Skill 的核心价值不是“让 Agent 知道一个概念”，而是让 Agent 
 
 ## 源码锚点
 
-- Skill 包校验、存储与打包：`rust/crates/csai-server/src/skills.rs`
-- Runtime 接入：`rust/crates/csai-server/src/runtime_tools.rs`
-- Handler 与路由：`rust/crates/csai-server/src/server.rs`
+- Skill 包校验、存储与打包：`rust/crates/panghusec-server/src/skills.rs`
+- Runtime 接入：`rust/crates/panghusec-server/src/runtime_tools.rs`
+- Handler 与路由：`rust/crates/panghusec-server/src/server.rs`

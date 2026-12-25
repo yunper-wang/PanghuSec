@@ -54,6 +54,8 @@ cp .env.example .env
 docker compose up -d
 ```
 
+> **Breaking change:** only `PANGHU_*` environment variables are honored (in `.env`, systemd units, and shell profiles alike). Variables using the pre-rename legacy prefixes are ignored with no error and defaults apply, so rename every legacy variable to its `PANGHU_*` counterpart before upgrading — otherwise the image, port, bind host, data directory, or HTTP/HTTPS mode may silently revert to defaults.
+
 Local build:
 
 ```bash

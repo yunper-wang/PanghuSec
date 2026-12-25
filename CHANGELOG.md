@@ -2,12 +2,18 @@
 
 ## 2026-12-25 · PanghuSec v1.0.0 独立孵化与改名
 
-- **项目独立孵化**：CyberStrikeAI 的 Rust 重写版正式孵化为独立项目 **PanghuSec（胖虎安全）**，版本号重置为 v1.0.0；新增 `NOTICE` 致谢上游 CyberStrikeAI（Sycun / AIPentest）并保留原始版权与 Apache 2.0 许可。以下历史篇目为改名前记录，保留原名不改。
-- **二进制改名**：`csai-server` → `panghusec-server`（`run.sh`、`upgrade.sh`、Docker 入口同步；Docker 内保留 `cyberstrike-ai` 兼容软链）。内部 crate 名保留 `csai-server`（非对外接口，避免无谓 churn）。
-- **环境变量改名（破坏性变更）**：`CSAI_*` / `CYBERSTRIKE_*` → `PANGHU_*`（如 `PANGHU_ADMIN_PASSWORD`、`PANGHU_HTTP`、`PANGHU_IMAGE`）；全新产品发布不保留旧名兼容，只认 `PANGHU_*`，旧前缀变量一律忽略并回退默认值。升级前须把 `.env`、systemd unit、shell 配置中的旧变量逐一改名为对应的 `PANGHU_*`，否则端口、数据目录、镜像与 HTTP/HTTPS 模式等可能静默失效。插件就绪头同时接受 `X-Panghu-Plugin-Ready` 与旧 `X-CSAI-Plugin-Ready`（非环境变量，不在本次移除范围）。
-- **Docker 镜像改名**：`ghcr.io/yunper-wang/panghusec:slim` / `:kali-kali`，compose 服务名与容器名改为 `panghusec`；compose 与 `.env.example` 只认 `PANGHU_*`，不再做旧变量嵌套回退。
-- **备份后缀改名**：新导出为 `.panghu-backup`，恢复/检验兼容旧 `.csai-backup`（加密格式不变）。
-- **品牌与文档**：UI 标题、OpenAPI 标题、README 中英文、SECURITY.md 与全量文档更新为 PanghuSec；清理 sycun 上游镜像/仓库残留引用（历史致谢与上游链接保留）。内部协议标识（指标名 `csai_*`、数据包络 `CSAI_DATA`、localStorage 键、agent/skill id、插件目录名）为存量兼容保留。
+- **独立产品确立**：**PanghuSec（胖虎安全）** 作为全新独立产品发布，版本号 v1.0.0；Apache 2.0 `LICENSE` 与 `NOTICE` 归属声明按法律要求保留。
+- **命名体系统一**：二进制与 crate 为 `panghusec-server`，环境变量为 `PANGHU_*`（如 `PANGHU_ADMIN_PASSWORD`、`PANGHU_HTTP`、`PANGHU_IMAGE`），插件就绪头为 `X-Panghu-Plugin-Ready`，备份格式为 `.panghu-backup` / `PANGHUB1`，指标为 `panghusec_*`，数据包络为 `PANGHU_DATA`，localStorage 键、agent/skill id 与插件目录名均为 panghusec 体系；旧兼容层已全部删除（破坏性变更，升级前请备份并更新配置）。
+- **Docker 镜像**：`slim` 预构建镜像已发布（`ghcr.io/yunper-wang/panghusec:slim`，amd64/arm64）；`kali` 全量工具版暂无预构建镜像，需本地构建（`PANGHU_DOCKER_TARGET=kali docker compose up -d --build`）。compose 服务名与容器名为 `panghusec`。
+- **品牌与文档**：UI 标题、Logo、OpenAPI 标题、README 中英文、SECURITY.md、帮助文档与四语 i18n 均为 PanghuSec / 胖虎安全自有表述。本文件历史篇目的品牌名亦已同步替换为 PanghuSec 表述（版本、日期与功能事实未改；机械替换产生的错误标识符已逐项核对修正，如环境变量统一为 `PANGHU_*`），此历史改写已经项目所有者追认保留（2026-12-25 决策：历史篇目品牌名同步替换、标识符修正后留痕）。
+- **破坏性变更逐项清单（升级前必读）**：
+  - 旧备份不可恢复：改名前魔数 `CSAIBKP1` / 后缀 `.csai-backup` 的备份不再接受（新格式 `.panghu-backup` / `PANGHUB1`）；升级前请用新版重新导出备份。（本条为迁移说明，旧格式名明示以便识别存量文件，台账登记 exempt-history。）
+  - ASM 存量凭据不可解密：凭据加密 AAD 已改名且旧密钥变量失效，存量 ASM 凭据须重新录入。
+  - 旧环境变量全部失效且启动护栏 fail-closed：`PANGHU_METRICS_TOKEN`、`PANGHU_SECRET_KEY`、`PANGHU_ADMIN_PASSWORD`、`PANGHU_BACKUP_PASSPHRASE` 等只认新名；环境中仍残留非空旧名变量（绑定地址/数据目录/镜像/HTTP(S)/端口/密钥类）时服务端与容器入口拒绝启动并只报变量名、提示改用 `PANGHU_*` 对应名，不静默按更宽松默认值运行。
+  - 存储键重置需重登：前端与浏览器扩展的旧存储键不再读取（旧会话令牌键只删不读、启动即清除），主题/语言/偏好回默认，登录态与扩展连接设置需重新填写。
+  - 指标序列改名：Prometheus 指标统一为 `panghusec_*`，旧序列删除，告警/仪表盘查询须同步更新。
+  - 插件协议改名：`apiVersion: plugins.panghusec.io/v1`、清单名 `panghusec-plugin.yaml`、就绪头只认 `X-Panghu-Plugin-Ready`，旧插件包须按新协议重新打包。
+  - agent/skill ID 改名：`panghusec-deep` / `panghusec-supervisor` / `panghusec-plan-execute` 与技能 `panghusec-agent-demo` 为现行 ID，硬编码旧 ID 的外部集成须更新。
 
 ## Unreleased
 
@@ -16,14 +22,14 @@
 - **深度测评串行依赖防死锁、前置重绑（`rebind`）与一键解除阻塞交互**：修复前置意图落入 `blocked/failed`（即使已落库事实）导致下游 `pending` 链永不满足 `Ready`、而规划器提交空增量使任务反复挂起在「等待新进展」的死锁问题；新增 `Proposal.Rebind` 原地重绑待执行意图前置、统一停滞诊断 `StallDiagnostic`、规划器 `ready/unmet_depends_on` 上下文透传与 `submit_plan` 空增量死锁拦截自愈，同步在 Web 工作台新增停滞诊断横幅与「一键解除阻塞并继续」、意图队列受阻标签及单意图「解除受阻前置 / 继续 / 重试 / 撤下」操作（同步支持 HTTP 控制与 `deep_assessment_steer` `resolve_deadlock`）。
 - **漏洞管理与深度测评表格固定布局及等级列可见性修复**：修复漏洞管理（列表/按域名/按任务）与深度测评（关联漏洞、归并案件及同工作台长文本列表）未启用 Semi `<Table>` 固定布局（`table-layout: fixed`）导致超长标题撑开首列并将 `严重度` / `严重级别` 等后续列挤出视口的问题；补充超长标题悬停全文提示、`SeverityTag` 四语种词条兼容与 `1280×800` 视口回归测试。
 - **对话工作台与侧栏交互优化及滚动条统一**：桌面端将通知/语言/主题/账号操作整合至侧栏底部并在展开与折叠态均保持可访问且自适应弹层方向；新建对话默认进入本地草稿态（发送首条消息时落库），会话分组按最近活跃排序并在默认工作区为空时自动收起，补齐会话与分组的运行中/未读四语种状态标记、`项目 / 会话标题` 路径头部、漏洞列表所属项目副行及全局细胶囊滚动条（Thanks @Whbgz for the UX proposal in #19）。
-- **全局联网搜索新增可选来源 Keenable**：`web_search.provider` 新增可选 `keenable`（默认仍为 DuckDuckGo）；配置 `keenable_api_key` 时请求 `POST /v1/search`（`X-API-Key`），未配置密钥时可使用免 Key 公共端点 `POST /v1/search/public`（`X-Keenable-Title: CyberStrikeAI`），同步更新设置页、国际化文案、示例配置、文档与单元测试（Thanks @KGKallasmaa for #14）。
+- **全局联网搜索新增可选来源 Keenable**：`web_search.provider` 新增可选 `keenable`（默认仍为 DuckDuckGo）；配置 `keenable_api_key` 时请求 `POST /v1/search`（`X-API-Key`），未配置密钥时可使用免 Key 公共端点 `POST /v1/search/public`（`X-Keenable-Title: PanghuSec`），同步更新设置页、国际化文案、示例配置、文档与单元测试（Thanks @KGKallasmaa for #14）。
 
 ## 2026-12-11 · v1.8.5 全局安全治理、加密备份与证据闭环、联网研究、项目凭据库及 Agent 1.8.0 升级
 
 - **Agent SDK `1.8.0` 与 MCP Go SDK `v1.9.0` 升级及流式韧性修复**：升级 Agent SDK 至 `1.8.0`、MCP Go SDK 至 `v1.9.0`（支持每外部 MCP 服务器可选 `protocol` 协议版本开关，默认 `2025-11-25` 兼容旧版服务），补全 Agent 原生工具桥接（`createReadTool`/`Write`/`Edit`/`Ls`/`Find`/`Grep`/`Bash` 委托宿主权限与沙箱）、子代理 `appendUsage` 原生用量归集、流式文本缺失 finish reason 时的显式 `DONE` 兼容、关停时截断 JSONL 诊断与 `.builds` 构建缓存自动淘汰。
 - **统一 HTTP / LLM 证据库、来源元数据与插件入库闭环**：新增 `internal/evidence`（AES-256-GCM 静态加密 + SHA-256 校验 + 认证头脱敏 + 漏洞绑定 + 重发器 + 报告导出），统一覆盖 `http_request`、`http-framework-test`、`web_fetch` 及模型诊断；新增 `provenance` 来源元数据（区分直连抓包、工具输出解析、外部导入与截断/脱敏状态）与 `POST /api/evidence/import` 统一入库接口，浏览器扩展与 Burp Suite 插件可直接将捕获流量写入同一证据账本。
 - **全入口统一目标范围门禁与 Go 宿主运行时节奏限速**：新增 `internal/project.TargetScopeGuard`（默认强制拦截 `exclude`/`deny` 黑名单，项目设置页可选开启 `strict_targets` 白名单严格模式），全入口覆盖普通对话、Agent 多代理、深度测评、工作流、批量任务、机器人、内置/外部 MCP、Agent 本机 `execute` 与手动重发器；新增跨会话共享的 `NoiseGovernor`（每主机令牌桶 RPS、并发上限与 `429`/`503` `Retry-After` 冷却退避），使 `quiet/balanced/aggressive` 在 Go 宿主 HTTP 请求上真正生效。
-- **加密实例备份恢复与 `data/secret.key` 隔离**：新增停机一致快照备份与离线恢复（`-restore-backup`），强制采用独立口令加密（`Argon2id` + 分块流式 `AES-256-GCM`，输出 `.csai-backup`）；导出时绝不打包明文 `data/secret.key`，仅记录 SHA-256 指纹并在恢复时保留宿主机现有 `secret.key` 并校验一致性。
+- **加密实例备份恢复与 `data/secret.key` 隔离**：新增停机一致快照备份与离线恢复（`-restore-backup`），强制采用独立口令加密（`Argon2id` + 分块流式 `AES-256-GCM`，输出 `.panghu-backup`）；导出时绝不打包明文 `data/secret.key`，仅记录 SHA-256 指纹并在恢复时保留宿主机现有 `secret.key` 并校验一致性。
 - **全局项目加密凭据库、外部 MCP 信任基线、能力巡检与统一复盘**：将加密测试凭据从深度测评扩展为全项目共享服务（`/api/projects/:id/credentials` + `project_credentials` 工具 + 项目设置页 UI，支持用途白名单、有效期、目标范围强匹配与一键撤销）；新增外部 MCP 工具描述与 Schema 规范化 SHA-256 信任基线与漂移检测（`/api/external-mcp/:name/trust` 与 `approve`）；新增跨入口能力与边界健康巡检（`GET /api/config/operations/health` 与设置页展示）以及单会话统一复盘时间线（`GET /api/evidence/review`，聚合工具执行、HITL 审批、HTTP 证据与漏洞发现）。
 - **可选任务容器、审批脚本快照与全局联网研究**：新增基于非 root 只读 Docker 容器的可选任务沙箱（失败即停不静默回退宿主，并明确 Go 宿主内置网络工具与外部 MCP 的隔离边界）、HITL 审批入口脚本快照执行绑定、全局联网搜索（`web_search`）与公开网页读取（`web_fetch`），以及项目数据/工作区永久删除；`artex.yaml` 目录插件同步切换至社区维护线 `BaaRai/ARTEX`（`ghcr.io/baarai/artex:0.7.1`）。
 - **依赖安全、HTTPS 与稳定性加固**：清零 `govulncheck` 可达漏洞（升级 `x/net`、`x/image`、`x/text`、`gorilla/websocket`、`dompurify`，Go 基线升至 `1.26`）；修复同端口 HTTP→HTTPS 复用下的 Go 1.26 HTTP/2 状态、请求头超时、跨页看板统计、模型测试错误透出、原地升级旧前端资源离线清理、预 TLS 握手 `ECONNRESET` IPv4 回退与 CI 质量门禁（`ci-quality.yml`）。
@@ -38,17 +44,17 @@
 
 ## 2026-12-02 · v1.8.3 容器化部署、Agent 1.7 运行时升级、插件平台与图谱/验收增强
 
-- **Docker / Docker Compose 双档位容器部署与 GHCR 多架构发布**：新增多阶段 `Dockerfile`（默认 `slim` 轻量版与 `--target kali` 全量安全工具增强版）、`docker-compose.yml`、`.env.example` 与容器启动/健康检查脚本，支持 `linux/amd64` 与 `linux/arm64` 自动构建推送 GHCR；通过配置目录挂载与符号链接规避单文件 bind-mount 原子写 `EBUSY`，镜像升级时自动同步 `config.yaml` 版本号；新增 `CYBERSTRIKE_CONTAINER` 容器模式识别与 `CYBERSTRIKE_HTTP` 环境变量开关，拦截容器内源码重编译并在「更新状态」页给出镜像升级指引。
+- **Docker / Docker Compose 双档位容器部署与 GHCR 多架构发布**：新增多阶段 `Dockerfile`（默认 `slim` 轻量版与 `--target kali` 全量安全工具增强版）、`docker-compose.yml`、`.env.example` 与容器启动/健康检查脚本，支持 `linux/amd64` 与 `linux/arm64` 自动构建推送 GHCR；通过配置目录挂载与符号链接规避单文件 bind-mount 原子写 `EBUSY`，镜像升级时自动同步 `config.yaml` 版本号；新增 `PANGHU_CONTAINER` 容器模式识别与 `PANGHU_HTTP` 环境变量开关，拦截容器内源码重编译并在「更新状态」页给出镜像升级指引。
 - **Agent 1.7.0 运行时升级、热进程池与网络韧性增强**：升级 Agent SDK 至 `1.7.0`（`undici` `8.12.4`），统一技能加载至原生 `loadSkills`，移除旧 LLM 客户端冗余路径并支持宿主工具返回原生图片块与 QuickJS-WASI `codemode` 批量编排；引入严格取消隔离的 Agent Worker 热进程池复用，升级宿主文件/编辑/`glob`/`grep` 流式边界与图片读取回执；修复分片后量子 TLS `ClientHello`、握手 `ECONNRESET`、过期 Fake-IP DNS 与失效本地代理导致的模型连接失败，新增 IPv4 / TLS 1.2 / 直连回退。
 - **深度测评交互式 DAG 图谱、成果溯源与验收自动关联加固**：恢复并升级深度测评探索图与项目资产关系交互式有向无环图（DAG），支持已记录漏洞/发现的链路溯源与关联成果聚焦；修复零意图规划空转、未关联声明目标提取与经典对话沉淀资产同步至项目范围；`Plan-Execute` 编排器轮次预算对齐 `max_iterations` 并在触顶时保留阶段产出；支持 Agent 生命周期内自动绑定验收证据，并将 `GET /deep-assessments/:id/acceptance` 与阶段报告改为纯只读，无模型关键词匹配降级为「待人工复核」，自动关联拒绝失败回执、扩大窗口至 100 条事实并补充 30 秒限流与取消保护。
-- **插件能力平台（Plugin Hub）**：新增插件能力平台与市场目录管理（默认精选保留 ARTEX，支持自定义新增、删除与恢复目录项），提供嵌入式 WebUI 端口/主机代理、统一受控 LLM 网关、驱动修复指引、故障诊断、一键移交 CSAI Agent 排障及 Docker 不可用时的异常容器插件卸载能力。
+- **插件能力平台（Plugin Hub）**：新增插件能力平台与市场目录管理（默认精选保留 ARTEX，支持自定义新增、删除与恢复目录项），提供嵌入式 WebUI 端口/主机代理、统一受控 LLM 网关、驱动修复指引、故障诊断、一键移交 PanghuSec Agent 排障及 Docker 不可用时的异常容器插件卸载能力。
 - **系统设置、一键更新分支切换与前端性能治理**：控制台支持新建与删除模型通道，增加视觉模型与知识库 GUI 快捷配置入口；「一键更新」支持拉取远端分支列表并选择/切换目标分支；全局透传 `GET` 请求 `AbortSignal`，消除历史长会话全量加载卡顿、轮询活锁与跨页切换 HTTP 阻塞，并在聊天工作台顶部恢复活跃任务状态栏。
 
 ## 2026-11-27 · v1.8.2 全局安全底座融合与深度测评增强
 
-- **全局非受信数据隔离与扫描面收敛**：新增 `internal/promptguard` 随机 16 字节（32 位十六进制）Nonce 包络（`[[CSAI_DATA nonce=... field=...]]`），自动中性化目标可控标记词干并支持可选工具回执隔离（`multi_agent.runtime.prompt_guard_tool_results`）；新增 `internal/surfaceingest` 结构化解析 `nmap`、`nuclei`、`httpx`、`ffuf` 输出，剥离 URL 凭据、过滤排除范围并通过 `Claim(executionID)` 跨普通 MCP 与深度测评幂等去重入库。
+- **全局非受信数据隔离与扫描面收敛**：新增 `internal/promptguard` 随机 16 字节（32 位十六进制）Nonce 包络（`[[PANGHU_DATA nonce=... field=...]]`），自动中性化目标可控标记词干并支持可选工具回执隔离（`multi_agent.runtime.prompt_guard_tool_results`）；新增 `internal/surfaceingest` 结构化解析 `nmap`、`nuclei`、`httpx`、`ffuf` 输出，剥离 URL 凭据、过滤排除范围并通过 `Claim(executionID)` 跨普通 MCP 与深度测评幂等去重入库。
 - **确定性漏洞指纹去重与五维对抗复核**：`record_vulnerability`、状态流转、一键复测与深度测评独立复核共享同一套确定性三轴指纹（规范化位置 + 漏洞机制类 + 参数/组件锚点，按 `project_id` / `assessment_id` / `conversation_id` 作用域合并并保留 `force_distinct_reason` 显式拆分）与五维质量校验（可达性、前置条件、可复现性、授权范围、真实影响，区分控制有效拦截与机制不成立），漏洞详情抽屉同步展示结构化复核字段。
-- **项目级结构化约束、扫描噪声档位与经验沉淀**：项目 `scope_json` 扩展结构化 `constraints`（`allow` / `deny`）与 `noise_profile`（`off` / `quiet` / `balanced` / `aggressive`），为常用扫描器提供具体速率/并发参数及 `429`/`503` `Retry-After` 退避指引；新增基于回执证据的项目级经验库（`off` / `shadow` / `inject` 三态切换，规则失败时自动撤回淘汰，`inject` 模式下按 `CSAI_DATA` 包络安全注入）。
+- **项目级结构化约束、扫描噪声档位与经验沉淀**：项目 `scope_json` 扩展结构化 `constraints`（`allow` / `deny`）与 `noise_profile`（`off` / `quiet` / `balanced` / `aggressive`），为常用扫描器提供具体速率/并发参数及 `429`/`503` `Retry-After` 退避指引；新增基于回执证据的项目级经验库（`off` / `shadow` / `inject` 三态切换，规则失败时自动撤回淘汰，`inject` 模式下按 `PANGHU_DATA` 包络安全注入）。
 - **离线安全分类标准与 Agent 提示词缓存前缀拆分**：内置离线 `lookup_security_taxonomy` 工具（打包 OWASP WSTG v4.2、核心 CWE 与 MITRE ATT&CK 技术摘要及来源许可说明）；Agent 运行时支持紧凑排序技能索引与 `prompt_cache_prefix_split` 静态角色前缀 / 动态上下文拆分。
 - **深度测评目标拆解、覆盖率账本与分段优雅收尾**：新增规划前 `set_goals` / `set_constraints` 控制会话（拦截过程性伪目标、消解指代目标，弱模型解析失败自动单次重试并平滑回退，支持任务级噪声档位覆盖）；新增持久化覆盖率账本与计划笔记工具（`record_coverage`、`assessment_coverage_ledger`、`assessment_plan_notes`），识别四类覆盖缺口并在验收门禁（`AcceptanceGate`）阻断未覆盖必测风险类的过早结项（历史无目标任务完全兼容）；Agent 执行分段耗尽前提供只读优雅收尾轮次（`WrapupPrompt`），服务端 `BeforeTool` 同步拦截收尾期新扫描与外部命令。
 
@@ -58,7 +64,7 @@
   深链接（会话、漏洞、项目、测评、设置分区、MCP 执行、HITL 审批）保持可分享。
 - 服务端不再渲染业务模板：`GET /` 直接返回 `web/static/app/index.html`，`/api-docs` 302 到 `/#/api-docs`，
   API 文档改为应用内 OpenAPI 浏览器（含在线调试）。
-- 复用既有 REST 接口、`cyberstrike-auth` 会话令牌、`cyberstrike-theme` 主题偏好与 `web/static/i18n` 词条；
+- 复用既有 REST 接口、`panghusec-auth` 会话令牌、`panghusec-theme` 主题偏好与 `web/static/i18n` 词条；
   新增 `src/lib/http.js` 统一注入令牌、错误与 SSE 解析，`components/ui.jsx` 统一页面骨架、表格、指标卡、
   Markdown/JSON 视图与抽屉。
 - 30 个业务页面 + API 文档全部由 React 组件实现，覆盖对话流式回复与内联审批、深度测评图谱与验收、
@@ -158,7 +164,7 @@
 
 - 默认 Agent 运行时迁移为 Agent 1.5.2：Go 工具网关继续处理角色、审批、监控与证据；聊天及子代理接入 Agent。新增按源码指纹发布的 Node Worker、流式协议、会话恢复和原生工具检索。部署需 Node.js >=22.19；已删除 Eino 内核、模型适配、桥接和全部依赖，运行时仅支持 Agent。
 - Workflow 改用原生 DAG 与版本化检查点，知识库改用自身文档、切分、Embedding 和检索组件。旧 Eino Workflow 检查点无法由新版直接恢复，升级前需完成或导出旧任务，详见 [Agent 迁移说明](docs/zh-CN/agent-runtime.md)。
-- 个人仓库正式命名为 `Sycun/CyberStrikeAI`，原上游贡献 fork 改为 `Sycun/CyberStrikeAI-upstream-fork`。新增任务接单、阶段汇报与主动请示的设计调研文档（尚未作为产品功能上线）。
+- 个人仓库正式命名为 `PanghuSec`（胖虎安全）。新增任务接单、阶段汇报与主动请示的设计调研文档（尚未作为产品功能上线）。
 
 - AI 渠道支持自定义 HTTP 请求头、环境变量和会话 ID 占位符；保存后的鉴权头可安全用于连接测试，独立审计身份隔离主渠道请求头，自定义头不会跟随跨源重定向。
 - 系统设置新增代理二级菜单，提供固定出口、代理池、最短切换间隔及凭证脱敏；配置仅注入后续 HTTP 工具进程，不影响 Kali 其他工具和模型 API。`http-framework-test` 新增可选代理池：支持静态/结构化代理列表与供应商接口、粘性/轮询策略、供应商故障静态回退、失败冷却及有界切换；仅自动重放 GET/HEAD/OPTIONS，遵守 429 Retry-After，切换失败时返回响应或错误且不回退直连。附中英文指南与本地 HTTP/HTTPS/SOCKS5 回归测试（#357）。

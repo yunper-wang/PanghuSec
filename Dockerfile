@@ -51,7 +51,7 @@ FROM ${RUST_IMAGE} AS rust-builder
 WORKDIR /src
 COPY rust/Cargo.toml rust/Cargo.lock ./rust/
 COPY rust/crates ./rust/crates
-RUN cargo build --release --locked --manifest-path rust/Cargo.toml -p csai-server
+RUN cargo build --release --locked --manifest-path rust/Cargo.toml -p panghusec-server
 
 # ------------------------------------------------------------------------------
 # Stage 4: Lightweight standard runtime target ("slim")
@@ -118,8 +118,6 @@ COPY docker/healthcheck.sh /usr/local/bin/docker-healthcheck.sh
 
 RUN chmod +x /usr/local/bin/panghusec-server /usr/local/bin/docker-entrypoint.sh /usr/local/bin/docker-healthcheck.sh && \
     ln -sfn /usr/local/bin/panghusec-server /app/panghusec-server && \
-    ln -sfn /usr/local/bin/panghusec-server /usr/local/bin/cyberstrike-ai && \
-    ln -sfn /usr/local/bin/panghusec-server /app/cyberstrike-ai && \
     mkdir -p /app/config /app/data /app/chat_uploads /app/log /app/tmp \
              /app/roles /app/skills /app/tools /app/agents /app/knowledge_base && \
     cp -a /opt/panghu/seed/. /app/
@@ -238,8 +236,6 @@ COPY docker/healthcheck.sh /usr/local/bin/docker-healthcheck.sh
 
 RUN chmod +x /usr/local/bin/panghusec-server /usr/local/bin/docker-entrypoint.sh /usr/local/bin/docker-healthcheck.sh && \
     ln -sfn /usr/local/bin/panghusec-server /app/panghusec-server && \
-    ln -sfn /usr/local/bin/panghusec-server /usr/local/bin/cyberstrike-ai && \
-    ln -sfn /usr/local/bin/panghusec-server /app/cyberstrike-ai && \
     mkdir -p /app/config /app/data /app/chat_uploads /app/log /app/tmp \
              /app/roles /app/skills /app/tools /app/agents /app/knowledge_base && \
     cp -a /opt/panghu/seed/. /app/

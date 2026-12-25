@@ -18,7 +18,7 @@ docker compose config --quiet
 For one crate:
 
 ```bash
-cargo test --locked -p csai-server
+cargo test --locked -p panghusec-server
 cargo test --locked -p agent-runtime
 cargo test --locked -p agent-tool-recipes
 ```
@@ -33,7 +33,7 @@ cargo test --locked -p agent-tool-recipes
 - `agent-host`: stdio and HTTP lifecycle.
 - `panghusec-server`: real SQLite, routes, authentication, RBAC, product APIs, and restart recovery.
 
-Service-level integration coverage lives in `rust/crates/csai-server/tests/server_api.rs`.
+Service-level integration coverage lives in `rust/crates/panghusec-server/tests/server_api.rs`.
 
 ## High-risk regression
 

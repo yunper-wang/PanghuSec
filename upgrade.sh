@@ -127,9 +127,9 @@ stop_service() {
   fi
   local pids=""
   if have_cmd pgrep; then
-    pids="$(pgrep -f "${ROOT_DIR}.*(panghusec-server|cyberstrike-ai|csai-server|${BINARY_NAME})" || true)"
+    pids="$(pgrep -f "${ROOT_DIR}.*(panghusec-server|${BINARY_NAME})" || true)"
     if [[ -z "$pids" && "$FORCE_STOP" -eq 1 ]]; then
-      pids="$(pgrep -f "(panghusec-server|cyberstrike-ai|csai-server|${BINARY_NAME})" || true)"
+      pids="$(pgrep -f "(panghusec-server|${BINARY_NAME})" || true)"
     fi
   fi
   if [[ -z "$pids" ]]; then
@@ -193,7 +193,7 @@ build_rust() {
     exit 1
   fi
   info "Building Rust release binary..."
-  cargo build --release --locked --manifest-path "$ROOT_DIR/rust/Cargo.toml" -p csai-server
+  cargo build --release --locked --manifest-path "$ROOT_DIR/rust/Cargo.toml" -p panghusec-server
 }
 
 git_branch() {
