@@ -135,7 +135,7 @@
     "hidePassword": "Hide password",
     "title": "Sign in to PanghuSec",
     "titlePrefix": "Sign in to",
-    "subtitle": "Sign in with a platform account. The default administrator is admin.",
+    "subtitle": "Sign in with your platform account to continue.",
     "usernameLabel": "Username",
     "usernamePlaceholder": "admin",
     "passwordLabel": "Password",
