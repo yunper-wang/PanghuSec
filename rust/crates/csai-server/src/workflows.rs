@@ -1978,8 +1978,8 @@ fn selected_outgoing_edges(
             .and_then(Value::as_bool)
             .unwrap_or(false);
         for (index, (target, edge)) in outgoing.iter().enumerate() {
-            let allowed = condition_branch_hint(edge).map_or_else(
-                || match index {
+            let allowed = condition_branch_hint(edge).map_or(
+                match index {
                     0 => matched,
                     1 => !matched,
                     _ => false,

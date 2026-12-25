@@ -45,7 +45,10 @@ async function gotoReady(page, hash) {
 test('仪表盘：知识库未启用不计入失败分区，显示未启用', async ({ page }) => {
   await installDisabledMocks(page);
   await gotoReady(page, 'dashboard');
-  await expect(page.getByText('能力与运行态')).toBeVisible();
+  // v3 仪表盘已无「能力与运行态」分区：能力入口收进「快捷作业入口」面板，
+  // 知识条目是其中一项（未启用时显示「未启用」、点击去设置启用）。
+  await expect(page.getByRole('heading', { name: '快捷作业入口', exact: true }))
+    .toBeVisible();
   await expect(page.getByText(/个数据分区加载失败/)).toHaveCount(0);
   await expect(page.getByText('全部数据分区加载失败')).toHaveCount(0);
   const row = page.getByRole('button', { name: /知识条目/ });

@@ -28,7 +28,12 @@ test('登录流程：填表单进入仪表盘，空表单按钮可点并报字�
   await loginButton.click();
   await expect(page.locator('.sidebar')).toBeVisible();
   await expect(page.locator('.nav-item.active')).toContainText('仪表盘');
-  await expect(page.locator('.page-head h1')).toHaveText('仪表盘');
+  await expect(page.locator('.nav-item.active')).toHaveAttribute('aria-current', 'page');
+  // v3「守望台」仪表盘已无 .page-head 页头：主标题为「今日值守」，
+  // 所在区块 aria-label 为「态势总览」（src/pages/dashboard/index.jsx）。
+  await expect(page.getByRole('heading', { name: '今日值守', exact: true }))
+    .toBeVisible();
+  await expect(page.getByRole('region', { name: '态势总览' })).toBeVisible();
   expect(page.__unmocked).toEqual([]);
 });
 

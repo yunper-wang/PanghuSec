@@ -17,7 +17,10 @@ import { installAllMocks } from './mock-all.mjs';
  * 列出已尝试的策略——不静默跳过，功能缺失必须红。
  */
 
-const THEME_KEY = 'cyberstrike-theme';
+// v3 主题偏好写入新键 panghusec-theme；旧键 cyberstrike-theme 只读兜底
+// 一个版本周期（src/lib/theme.js THEME_STORAGE_KEY / index.html 防闪烁脚本）。
+const THEME_KEY = 'panghusec-theme';
+const LEGACY_THEME_KEY = 'cyberstrike-theme';
 
 /* ---------------- 通用小工具 ---------------- */
 
@@ -88,12 +91,17 @@ async function chooseOption(page, { what, labels, triggers = [], selectSelector,
     }
     for (const role of ['radio', 'menuitemradio', 'menuitem', 'option', 'button']) {
       for (const label of labels) {
-        const hit = await firstVisible([
-          [`role=${role} name=${label}`, page.getByRole(role, { name: label })]
-        ]);
-        if (hit) {
-          await hit.locator.click();
-          return hit.strategy;
+        const candidates = page.getByRole(role, { name: label });
+        const count = await candidates.count().catch(() => 0);
+        for (let i = 0; i < Math.min(count, 6); i += 1) {
+          const item = candidates.nth(i);
+          if (!(await item.isVisible().catch(() => false))) continue;
+          // 菜单触发按钮的 aria-label 会带当前值（如「主题：跟随系统，
+          // 点击切换」），v3 默认跟随系统时它会冒充选项被误点——点了只
+          // 打开菜单、不写偏好。触发按钮不是选项，跳过走下方 trigger 流程。
+          if (await item.getAttribute('aria-haspopup').catch(() => null)) continue;
+          await item.click();
+          return `role=${role} name=${label}`;
         }
       }
     }
@@ -418,10 +426,11 @@ const THEME_LABELS = {
 };
 
 async function themeState(page) {
-  return page.evaluate(key => ({
+  return page.evaluate(([key, legacyKey]) => ({
     dataTheme: document.documentElement.dataset.theme || '',
-    stored: localStorage.getItem(key)
-  }), THEME_KEY);
+    stored: localStorage.getItem(key),
+    legacyStored: localStorage.getItem(legacyKey)
+  }), [THEME_KEY, LEGACY_THEME_KEY]);
 }
 
 async function chooseTheme(page, pref) {
@@ -473,11 +482,13 @@ test.describe('主题切换', () => {
     const errors = watchErrors(page);
     await page.emulateMedia({ colorScheme: 'dark' });
     await installAllMocks(page);
-    // 预置偏好（在 installAllMocks 的登录态注入之后追加 init script）
-    await page.addInitScript(key => localStorage.setItem(key, 'dark'), THEME_KEY);
+    // 预置旧键偏好（在 installAllMocks 的登录态注入之后追加 init script）：
+    // v3 新键为空时旧键 cyberstrike-theme 只读兜底，首屏仍应为深色；
+    // 经 UI 切换后新偏好必须写入新键 panghusec-theme（下方 expectStoredPref）。
+    await page.addInitScript(key => localStorage.setItem(key, 'dark'), LEGACY_THEME_KEY);
     await gotoReady(page, 'dashboard');
     await expect.poll(async () => (await themeState(page)).dataTheme,
-      { message: '预置 dark 应首屏即深色', timeout: 5000 }).toBe('dark');
+      { message: '旧键预置 dark 应首屏即深色（只读兜底）', timeout: 5000 }).toBe('dark');
     await chooseTheme(page, 'light');
     await expect.poll(async () => (await themeState(page)).dataTheme,
       { message: '切浅色后 html[data-theme] 应为 light', timeout: 5000 }).toBe('light');
@@ -509,7 +520,9 @@ test.describe('主题切换', () => {
     const { dataTheme } = await themeState(page);
     expect(['light', 'dark'],
       `非法偏好应回退为 light/dark，实际 data-theme=${dataTheme}`).toContain(dataTheme);
-    await expect(page.locator('.page-head h1')).toBeVisible();
+    // v3 仪表盘主标题为「今日值守」（已无 .page-head 页头）
+    await expect(page.getByRole('heading', { name: '今日值守', exact: true }))
+      .toBeVisible();
     expectClean(page, errors, 'theme-invalid-fallback');
   });
 });
@@ -658,17 +671,20 @@ test.describe('表格密度与列显隐', () => {
   });
 });
 
-/** 筛选 chips 快照：class 含 chip/filter-tag/active-filter 且带移除按钮的可见元素。 */
+/**
+ * 筛选 chips 快照：v3 列表模式的已选 chip 是 [data-list-chip]
+ * （ListPattern ActiveFilterChips，容器 .ph3-chips aria-label=已选筛选）。
+ * 不能用 [class*="chip"] 泛选：会把 .ph3-chips 容器与「清除全部」
+ * 按钮 .ph3-chip-clear 一并算成 chip，计数失真。
+ */
 async function chipTexts(page) {
   return page.evaluate(() => {
     const visible = el => {
       const r = el.getBoundingClientRect();
       return r.width > 0 && r.height > 0;
     };
-    return [...document.querySelectorAll(
-      '[class*="chip"], [class*="filter-tag"], [class*="active-filter"], [data-filter-chip]')]
-      .filter(el => visible(el) && el.querySelector('button')
-        && (el.textContent || '').trim().length <= 40)
+    return [...document.querySelectorAll('[data-list-chip]')]
+      .filter(el => visible(el) && el.querySelector('button'))
       .map(el => (el.textContent || '').trim().replace(/\s+/g, ' '));
   });
 }
@@ -682,8 +698,7 @@ async function chipRemoveButton(page, pattern) {
   if (byRole) return byRole.locator;
   const tagged = await page.evaluate(source => {
     const re = new RegExp(source);
-    const chips = [...document.querySelectorAll(
-      '[class*="chip"], [class*="filter-tag"], [class*="active-filter"], [data-filter-chip]')]
+    const chips = [...document.querySelectorAll('[data-list-chip]')]
       .filter(el => re.test(el.textContent || '') && el.querySelector('button'));
     // 取最内层（文本最短）chip，避免命中外层容器里的第一个按钮
     chips.sort((a, b) => a.textContent.length - b.textContent.length);
@@ -696,8 +711,8 @@ async function chipRemoveButton(page, pattern) {
   }, pattern);
   if (!tagged) {
     throw new Error(`筛选 chip「${pattern}」的移除按钮未找到。已尝试策略：`
-      + 'role=button 名称含移除/清除+关键词；chip 容器内 button。'
-      + '假设 chip 为 class 含 chip/filter-tag 的元素且内含移除按钮。');
+      + 'role=button 名称含移除/清除+关键词；[data-list-chip] 内 button。'
+      + 'v3 chip 应为 [data-list-chip] 且内含 aria-label=清除筛选：… 的按钮。');
   }
   return page.locator('[data-polish-target="chip-remove"]');
 }
@@ -729,18 +744,22 @@ test.describe('筛选 chips', () => {
     await installAllMocks(page);
     await gotoReady(page, 'vulnerabilities?severity=high&status=open');
     await expect.poll(async () => (await chipTexts(page)).length,
-      { message: '前置：应先有 chips', timeout: 5000 }).toBeGreaterThanOrEqual(1);
+      { message: '前置：severity+status 应各有一个 chip', timeout: 5000 }).toBe(2);
 
-    const hit = await firstVisible([
-      ['清除全部筛选', page.getByRole('button',
-        { name: /清除全部|清空筛选|清除筛选|重置筛选|全部清除/ })]
-    ]);
-    if (!hit) throw strategyError('清除全部筛选按钮', [['文案含清除全部/清空筛选/重置筛选']]);
-    await hit.locator.click();
+    // v3 ActiveFilterChips 的清除全部按钮文案恰为「清除全部」；必须精确
+    // 匹配——泛匹配 /清除筛选/ 会先命中单个 chip 的移除按钮
+    // （aria-label=清除筛选：严重度：高危），只清一个、其余残留。
+    const clearAll = page.getByRole('button', { name: '清除全部', exact: true });
+    await expect(clearAll).toBeVisible();
+    await clearAll.click();
     await expect.poll(async () => (await chipTexts(page)).length,
       { message: '清除全部后 chips 应为空', timeout: 5000 }).toBe(0);
+    await expect(page.locator('[aria-label="已选筛选"]')).toHaveCount(0);
     expect(page.url()).not.toContain('severity=high');
     expect(page.url()).not.toContain('status=open');
+    // 清除全部后视图页签回到「全部」
+    await expect(page.getByRole('tab', { name: '全部', exact: true }))
+      .toHaveAttribute('aria-selected', 'true');
     expectClean(page, errors, 'chip-clear-all');
   });
 });
