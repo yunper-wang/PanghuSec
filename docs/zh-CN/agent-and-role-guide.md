@@ -190,7 +190,7 @@ max_iterations: 300
 
 ## 源码锚点
 
-- Markdown Agent 解析：`rust/crates/csai-server/src/markdown_agents.rs`
-- Agent 准备与 HTTP API：`rust/crates/csai-server/src/server.rs`
+- Markdown Agent 解析：`rust/crates/panghusec-server/src/markdown_agents.rs`
+- Agent 准备与 HTTP API：`rust/crates/panghusec-server/src/server.rs`
 - 编排实现：`rust/crates/agent-runtime/src/runtime.rs`、`subagent.rs`
 - 工具搜索与虚拟工具：`rust/crates/agent-runtime/src/virtual_tools.rs`

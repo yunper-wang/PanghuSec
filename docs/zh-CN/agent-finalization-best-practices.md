@@ -14,4 +14,4 @@ Rust Runtime 与 `panghusec-server` 统一处理单代理、子代理、机器�
 
 过程事件、思考、工具输出与最终交付分开记录。退出工具的 final_result 仍经过宿主验收，不能绕过这些规则。
 
-实现：`rust/crates/agent-runtime/src/runtime.rs`、`rust/crates/agent-core/src/event.rs`、`rust/crates/csai-server/src/runtime.rs`。
+实现：`rust/crates/agent-runtime/src/runtime.rs`、`rust/crates/agent-core/src/event.rs`、`rust/crates/panghusec-server/src/runtime.rs`。

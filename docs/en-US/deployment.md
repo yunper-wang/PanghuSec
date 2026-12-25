@@ -46,15 +46,13 @@ Two flavors share the same Rust server:
 
 | Flavor | Image or target | Contents |
 | --- | --- | --- |
-| `slim` (default) | `ghcr.io/yunper-wang/panghusec:slim` / `slim` | Debian Bookworm Slim, Rust server, Python venv, basic network tools |
-| `kali` | `ghcr.io/yunper-wang/panghusec:kali-kali` / `kali` | Kali Rolling and common security tools |
+| `slim` (default) | published image `ghcr.io/yunper-wang/panghusec:slim`, or local target `slim` | Debian Bookworm Slim, Rust server, Python venv, basic network tools |
+| `kali` | local target `kali` only (no prebuilt image published yet) | Kali Rolling and common security tools |
 
 ```bash
 cp .env.example .env
 docker compose up -d
 ```
-
-> **Breaking change:** only `PANGHU_*` environment variables are honored (in `.env`, systemd units, and shell profiles alike). Variables using the pre-rename legacy prefixes are ignored with no error and defaults apply, so rename every legacy variable to its `PANGHU_*` counterpart before upgrading — otherwise the image, port, bind host, data directory, or HTTP/HTTPS mode may silently revert to defaults.
 
 Local build:
 
@@ -100,13 +98,13 @@ NPM_REGISTRY=https://registry.npmmirror.com
 ## Source and binary
 
 ```bash
-cargo run --locked --manifest-path rust/Cargo.toml -p csai-server -- --config config.yaml --http
+cargo run --locked --manifest-path rust/Cargo.toml -p panghusec-server -- --config config.yaml --http
 ```
 
 Release build:
 
 ```bash
-cargo build --release --locked --manifest-path rust/Cargo.toml -p csai-server
+cargo build --release --locked --manifest-path rust/Cargo.toml -p panghusec-server
 ./rust/target/release/panghusec-server --config config.yaml
 ```
 
