@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api, downloadFile, errorMessage } from '../../lib/http.js';
 import { useAuth } from '../../lib/auth.jsx';
 import { formatNumber, formatTime } from '../../lib/format.js';
@@ -7,6 +7,9 @@ import {
   SearchInput, Select, Stat, Table, Tag, Toolbar, useToast
 } from '../../components/ui.jsx';
 import { PermissionGate, SectionState, useLoader } from './helpers.jsx';
+import {
+  ActiveFilterChips, ListMoreFilters, ListViewTabs, useListState
+} from '../../components/ListPattern.jsx';
 
 /** 审计日志分区：筛选 / 汇总 / 列表 / 详情 / 导出。 */
 
@@ -57,16 +60,64 @@ function actionLabel(action) {
   return ACTION_LABELS[action] || action || '—';
 }
 
+/* L41 审计日志：URL 只存已应用筛选（au_ 前缀），草稿留本地，点「查询」才写入 */
+const AUDIT_SPEC = {
+  id: 'L41',
+  fields: [
+    { key: 'q', urlKey: 'au_q', label: '关键词', type: 'search', zone: 'primary' },
+    { key: 'result', urlKey: 'au_result', label: '结果', type: 'select', zone: 'primary',
+      options: [
+        { value: '', label: '全部结果' },
+        { value: 'success', label: '成功' },
+        { value: 'failure', label: '失败' }
+      ] },
+    { key: 'category', urlKey: 'au_category', label: '类别', type: 'select', zone: 'more',
+      options: [
+        { value: '', label: '全部类别' },
+        ...Object.keys(CATEGORY_ACTIONS).map(key => ({
+          value: key, label: CATEGORY_LABELS[key] || key
+        }))
+      ] },
+    { key: 'action', urlKey: 'au_action', label: '动作', type: 'select', zone: 'more',
+      options: [
+        { value: '', label: '全部动作' },
+        ...[...new Set(Object.values(CATEGORY_ACTIONS).flat())]
+          .map(action => ({ value: action, label: actionLabel(action) }))
+      ] },
+    { key: 'since', urlKey: 'au_since', label: '开始时间', type: 'text', zone: 'more' },
+    { key: 'until', urlKey: 'au_until', label: '结束时间', type: 'text', zone: 'more' }
+  ],
+  views: [
+    { id: 'all', label: '全部', patch: { result: '' }, activeWhen: s => !s.result },
+    { id: 'success', label: '成功', patch: { result: 'success' },
+      activeWhen: s => s.result === 'success' },
+    { id: 'failure', label: '失败', patch: { result: 'failure' },
+      activeWhen: s => s.result === 'failure' }
+  ],
+  page: { urlKey: 'au_page', sizeUrlKey: 'au_size', sizes: [10, 20, 50, 100], defaultSize: 20 }
+};
+
 export function AuditSection() {
   const toast = useToast();
   const { hasPermission } = useAuth();
   const canRead = hasPermission('audit:read');
-  const [filters, setFilters] = useState({
-    category: '', action: '', result: '', q: '', since: '', until: ''
-  });
-  const [applied, setApplied] = useState(filters);
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
+  const listState = useListState(AUDIT_SPEC);
+  const appliedRaw = listState.state;
+  // 动作与类别不匹配的深链接不发错误请求：动作回落全部
+  const applied = {
+    category: appliedRaw.category,
+    action: (CATEGORY_ACTIONS[appliedRaw.category] || []).includes(appliedRaw.action)
+      ? appliedRaw.action : '',
+    result: appliedRaw.result,
+    q: appliedRaw.q,
+    since: appliedRaw.since,
+    until: appliedRaw.until
+  };
+  const [filters, setFilters] = useState(applied);
+  const { page, pageSize } = listState;
+  // 已应用变化（查询/视图/chip 清除/分享链接）时草稿跟随
+  const appliedKey = JSON.stringify(applied);
+  useEffect(() => { setFilters(JSON.parse(appliedKey)); }, [appliedKey]);
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [exporting, setExporting] = useState('');
@@ -77,8 +128,11 @@ export function AuditSection() {
     action: applied.action || undefined,
     result: applied.result || undefined,
     q: applied.q.trim() || undefined,
-    since: applied.since ? new Date(applied.since).toISOString() : undefined,
-    until: applied.until ? new Date(applied.until).toISOString() : undefined
+    // 非法时间深链接回落空，不崩页、不发错误请求
+    since: applied.since && !Number.isNaN(Date.parse(applied.since))
+      ? new Date(applied.since).toISOString() : undefined,
+    until: applied.until && !Number.isNaN(Date.parse(applied.until))
+      ? new Date(applied.until).toISOString() : undefined
   };
   const meta = useLoader(() => api.get('/audit/meta'), [canRead], { skip: !canRead });
   const summary = useLoader(() => api.get('/audit/summary', query),
@@ -92,18 +146,25 @@ export function AuditSection() {
   const rows = Array.isArray(logs.data?.logs) ? logs.data.logs
     : Array.isArray(logs.data?.items) ? logs.data.items
       : Array.isArray(logs.data) ? logs.data : [];
-  const total = logs.data?.total ?? rows.length;
+  const totalRaw = logs.data?.total === undefined || logs.data?.total === null
+    ? null : Number(logs.data.total);
+  const total = totalRaw ?? rows.length;
   const sum = summary.data || {};
 
   const rangeBad = Boolean(filters.since && filters.until && filters.since > filters.until);
   const applyFilters = () => {
     if (rangeBad) { setError(new Error('开始时间不能晚于结束时间。')); return; }
     setError(null);
-    setApplied(filters); setPage(1);
+    listState.applyFields({ ...filters, q: filters.q.trim() });
   };
   const resetFilters = () => {
-    const empty = { category: '', action: '', result: '', q: '', since: '', until: '' };
-    setFilters(empty); setApplied(empty); setPage(1);
+    setFilters({ category: '', action: '', result: '', q: '', since: '', until: '' });
+    listState.clearAll();
+  };
+  const clearChip = key => {
+    // 清类别连带清动作，避免不匹配组合
+    if (key === 'category') listState.applyFields({ category: '', action: '' });
+    else listState.clearField(key);
   };
 
   const openDetail = async row => {
@@ -148,7 +209,24 @@ export function AuditSection() {
       </SectionState>
 
       <Card title="审计日志" pad>
+        <ListViewTabs spec={AUDIT_SPEC} list={listState} ariaLabel="审计结果视图"
+          loading={logs.loading} error={logs.error && !logs.data ? logs.error : null}
+          total={totalRaw} pageCount={rows.length} />
         <div className="form-grid">
+          <Field label="关键词">
+            <SearchInput value={filters.q} placeholder="消息 / 操作者 / 资源"
+              ariaLabel="审计日志关键词"
+              onChange={v => setFilters(f => ({ ...f, q: v }))}
+              onSubmit={() => applyFilters()} />
+          </Field>
+          <Field label="结果">
+            <Select value={filters.result} placeholder="全部结果"
+              options={[{ value: 'success', label: '成功' }, { value: 'failure', label: '失败' }]}
+              onChange={e => setFilters(f => ({ ...f, result: e.target.value }))} />
+          </Field>
+        </div>
+        <ListMoreFilters hiddenActive={listState.hiddenActive}>
+          <div className="form-grid">
           <Field label="类别">
             <Select value={filters.category} placeholder="全部类别"
               options={Object.keys(CATEGORY_ACTIONS).map(key => ({
@@ -164,17 +242,6 @@ export function AuditSection() {
               }))}
               onChange={e => setFilters(f => ({ ...f, action: e.target.value }))} />
           </Field>
-          <Field label="结果">
-            <Select value={filters.result} placeholder="全部结果"
-              options={[{ value: 'success', label: '成功' }, { value: 'failure', label: '失败' }]}
-              onChange={e => setFilters(f => ({ ...f, result: e.target.value }))} />
-          </Field>
-          <Field label="关键词">
-            <SearchInput value={filters.q} placeholder="消息 / 操作者 / 资源"
-              ariaLabel="审计日志关键词"
-              onChange={v => setFilters(f => ({ ...f, q: v }))}
-              onSubmit={() => applyFilters()} />
-          </Field>
           <Field label="开始时间" error={rangeBad ? '开始时间不能晚于结束时间。' : undefined}>
             <Input type="datetime-local" value={filters.since} invalid={rangeBad}
               onChange={e => setFilters(f => ({ ...f, since: e.target.value }))} />
@@ -183,7 +250,8 @@ export function AuditSection() {
             <Input type="datetime-local" value={filters.until} invalid={rangeBad}
               onChange={e => setFilters(f => ({ ...f, until: e.target.value }))} />
           </Field>
-        </div>
+          </div>
+        </ListMoreFilters>
         <Toolbar>
           <Button variant="primary" size="sm" onClick={applyFilters}>查询</Button>
           <Button size="sm" onClick={resetFilters}>重置</Button>
@@ -196,6 +264,8 @@ export function AuditSection() {
             导出 CSV
           </Button>
         </Toolbar>
+        <ActiveFilterChips chips={listState.chips} onClear={clearChip}
+          onClearAll={resetFilters} />
 
         <SectionState resource={logs}>
           <Table
@@ -216,10 +286,14 @@ export function AuditSection() {
             ]}
             rows={rows} rowKey={row => row.id} actionsWidth={84}
             actions={row => <Button size="sm" onClick={() => openDetail(row)}>详情</Button>}
-            emptyTitle="无审计日志"
-            emptyDescription="调整筛选条件后再查询。" />
+            emptyTitle={listState.isFiltered ? '没有符合条件的结果' : '无审计日志'}
+            emptyDescription={listState.isFiltered
+              ? '调整或清除筛选条件后再查询。' : '审计事件发生后，这里会显示日志。'}
+            emptyAction={listState.isFiltered ? (
+              <Button size="sm" onClick={resetFilters}>清除筛选</Button>
+            ) : undefined} />
           <Pagination page={page} pageSize={pageSize} total={total}
-            onPage={setPage} onPageSize={size => { setPageSize(size); setPage(1); }} />
+            onPage={listState.setPage} onPageSize={listState.setPageSize} />
         </SectionState>
       </Card>
 

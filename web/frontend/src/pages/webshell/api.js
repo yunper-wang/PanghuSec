@@ -85,7 +85,7 @@ export function fileOp(connection, { action, path, targetPath, content, chunkInd
 
 /** 探活：echo 随机令牌并在输出中核对，避免固定回显误判。 */
 export async function probeConnection(connection) {
-  const token = `__CSAI_PROBE_${Math.random().toString(36).slice(2, 10)}_${Date.now().toString(36)}__`;
+  const token = `__PANGHUSEC_PROBE_${Math.random().toString(36).slice(2, 10)}_${Date.now().toString(36)}__`;
   const result = await execCommand(connection, `echo ${token}`);
   const ok = Boolean(result?.ok) && String(result?.output || '').includes(token);
   return { ok, output: result?.output || '', error: result?.error || '' };

@@ -26,7 +26,7 @@ function submitTicketForm(action, ticket, target) {
 
 export default function PluginWorkspace({ install, onBack, onOpenDetail }) {
   const rawId = useId();
-  const frameName = `csai-plugin-frame-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const frameName = `panghu-plugin-frame-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [expanded, setExpanded] = useState(false);

@@ -5,10 +5,10 @@ import { navigate, useQuery } from '../../lib/router.js';
 import { formatNumber, formatRelative, formatTime } from '../../lib/format.js';
 import {
   Alert, Button, Card, Confirm, Drawer, ErrorState, Field, Input, PageHeader,
-  SearchInput, Select, SkeletonRows, Stat, Table, Tabs, Tag, Textarea,
-  Toolbar, useToast
+  SkeletonRows, Stat, Table, Tabs, Tag, Textarea, useToast
 } from '../../components/ui.jsx';
 import { listOf, useResource } from './shared.jsx';
+import { ListFilterBar, ListViewTabs, useListState } from '../../components/ListPattern.jsx';
 import { ConversationsPanel, FactsPanel, SettingsPanel } from './panels.jsx';
 import FactGraph from './graph.jsx';
 import BusinessLogicPanel from './business-logic.jsx';
@@ -150,13 +150,32 @@ function useProjectDeletion(onDeleted) {
   return { askDelete: setTarget, node };
 }
 
+const PROJECT_LIST_SPEC = {
+  id: 'L06',
+  fields: [
+    { key: 'q', label: '搜索', type: 'search', placeholder: '搜索项目名称、描述…' },
+    { key: 'status', label: '状态', type: 'select', defaultValue: 'active',
+      options: [
+        { value: 'active', label: '进行中' },
+        { value: 'archived', label: '已归档' },
+        { value: 'all', label: '全部状态' }
+      ] }
+  ],
+  views: [
+    { id: 'active', label: '进行中', patch: { status: 'active' } },
+    { id: 'archived', label: '已归档', patch: { status: 'archived' } },
+    { id: 'all', label: '全部', patch: { status: 'all' } }
+  ]
+};
+
 function ProjectList({ patch }) {
   const toast = useToast();
   const { hasPermission } = useAuth();
   const canWrite = hasPermission('project:write');
   const canDelete = hasPermission('project:delete');
-  const [keyword, setKeyword] = useState('');
-  const [statusFilter, setStatusFilter] = useState('active');
+  const listState = useListState(PROJECT_LIST_SPEC);
+  const keyword = listState.state.q;
+  const statusFilter = listState.state.status;
   const [formTarget, setFormTarget] = useState(undefined);
   const [confirm, setConfirm] = useState(null);
   const [confirmLoading, setConfirmLoading] = useState(false);
@@ -221,28 +240,14 @@ function ProjectList({ patch }) {
       </div>
 
       <Card>
+        <ListViewTabs spec={PROJECT_LIST_SPEC} list={listState} ariaLabel="项目视图"
+          loading={list.loading} error={Boolean(list.error)} total={filtered.length} />
         <div>
-          <Toolbar>
-            <SearchInput value={keyword} placeholder="搜索项目名称、描述…"
-              onChange={setKeyword} />
-            <Select value={statusFilter} aria-label="项目状态"
-              options={[
-                { value: 'active', label: '进行中' },
-                { value: 'archived', label: '已归档' },
-                { value: 'all', label: '全部状态' }
-              ]}
-              onChange={e => setStatusFilter(e.target.value)} />
-            {(keyword || statusFilter !== 'active') ? (
-              <Button size="sm" variant="text"
-                onClick={() => { setKeyword(''); setStatusFilter('active'); }}>
-                清除筛选
-              </Button>
-            ) : null}
-            <Toolbar.Spacer />
-            <span className="muted small">共 {formatNumber(filtered.length)} 个项目</span>
-            <Button icon="refresh" loading={list.loading || summary.loading}
-              onClick={() => { list.reload(); summary.reload(); }}>刷新</Button>
-          </Toolbar>
+          <ListFilterBar spec={PROJECT_LIST_SPEC} list={listState} label="项目筛选"
+            actions={(
+              <Button icon="refresh" loading={list.loading || summary.loading}
+                onClick={() => { list.reload(); summary.reload(); }}>刷新</Button>
+            )} />
         </div>
         {list.error && !list.loading ? (
           <ErrorState error={list.error} onRetry={() => list.reload()} />
@@ -288,7 +293,7 @@ function ProjectList({ patch }) {
               : canWrite ? '新建项目后可绑定对话并沉淀事实黑板。' : undefined}
             emptyAction={(keyword || statusFilter !== 'active') ? (
               <Button size="sm"
-                onClick={() => { setKeyword(''); setStatusFilter('active'); }}>
+                onClick={() => listState.clearAll()}>
                 清除筛选
               </Button>
             ) : canWrite ? (

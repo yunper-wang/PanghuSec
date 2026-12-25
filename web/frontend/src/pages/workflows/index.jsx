@@ -5,12 +5,13 @@ import { useQuery } from '../../lib/router.js';
 import { formatNumber, formatTime } from '../../lib/format.js';
 import {
   Alert, Button, Card, Confirm, Drawer, Empty, ErrorState, JsonView,
-  PageHeader, SearchInput, Select, SkeletonRows, Stat, Table, Tabs, Tag,
+  PageHeader, SkeletonRows, Stat, Table, Tabs, Tag,
   Toolbar, useToast
 } from '../../components/ui.jsx';
 import { graphSummary, listOf, nodeTypeLabel, useResource } from './shared.jsx';
 import WorkflowForm, { AiDraftDrawer, PackageImportDrawer } from './form.jsx';
 import WorkflowRuns from './runs.jsx';
+import { ListFilterBar, ListViewTabs, useListState } from '../../components/ListPattern.jsx';
 
 /**
  * 工作流管理：列表/详情/新建编辑（结构化 + JSON）/AI 草稿/包导入导出/删除；
@@ -40,13 +41,34 @@ export default function WorkflowsPage() {
   );
 }
 
+const WORKFLOW_LIST_SPEC = {
+  id: 'L15',
+  fields: [
+    { key: 'q', label: '搜索', type: 'search', placeholder: '搜索名称 / ID / 描述…' },
+    { key: 'status', label: '状态', type: 'select', defaultValue: 'all',
+      options: [
+        { value: 'all', label: '全部状态' },
+        { value: 'enabled', label: '已启用' },
+        { value: 'disabled', label: '已禁用' },
+        { value: 'invalid', label: '校验异常' }
+      ] }
+  ],
+  views: [
+    { id: 'all', label: '全部', patch: { status: 'all' } },
+    { id: 'enabled', label: '已启用', patch: { status: 'enabled' } },
+    { id: 'disabled', label: '已禁用', patch: { status: 'disabled' } },
+    { id: 'invalid', label: '校验异常', patch: { status: 'invalid' } }
+  ]
+};
+
 function WorkflowList({ query, patch }) {
   const toast = useToast();
   const { hasPermission } = useAuth();
   const canWrite = hasPermission('workflow:write');
   const canDelete = hasPermission('workflow:delete');
-  const [keyword, setKeyword] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const listState = useListState(WORKFLOW_LIST_SPEC);
+  const keyword = listState.state.q;
+  const statusFilter = listState.state.status;
   const [formState, setFormState] = useState(null);
   const [aiOpen, setAiOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -67,7 +89,7 @@ function WorkflowList({ query, patch }) {
     });
   }, [workflows, keyword, statusFilter]);
   const hasFilter = Boolean(keyword.trim()) || statusFilter !== 'all';
-  const clearFilters = () => { setKeyword(''); setStatusFilter('all'); };
+  const clearFilters = () => listState.clearAll();
   const enabledCount = workflows.filter(w => w.enabled !== false).length;
   const invalidCount = workflows.filter(w => w.validation_error).length;
 
@@ -92,7 +114,7 @@ function WorkflowList({ query, patch }) {
         ].map(([key, label, icon, value, tone]) => (
           <button key={key} type="button" aria-pressed={statusFilter === key}
             title={`按「${label}」筛选`}
-            onClick={() => setStatusFilter(key)}
+            onClick={() => listState.applyField('status', key)}
             style={{
               background: 'none', border: 0, padding: 0, font: 'inherit',
               textAlign: 'left', cursor: 'pointer',
@@ -112,25 +134,14 @@ function WorkflowList({ query, patch }) {
             onClick={() => setFormState({})}>新建工作流</Button>
         </Toolbar>
       ) : null}>
+        <ListViewTabs spec={WORKFLOW_LIST_SPEC} list={listState} ariaLabel="工作流视图"
+          loading={listRes.loading} error={Boolean(listRes.error)} total={rows.length} />
         <div>
-          <Toolbar>
-            <SearchInput value={keyword} placeholder="搜索名称 / ID / 描述…"
-              onChange={setKeyword} />
-            <Select value={statusFilter} aria-label="工作流状态"
-              options={[
-                { value: 'all', label: '全部状态' },
-                { value: 'enabled', label: '已启用' },
-                { value: 'disabled', label: '已禁用' },
-                { value: 'invalid', label: '校验异常' }
-              ]}
-              onChange={e => setStatusFilter(e.target.value)} />
-            {hasFilter ? (
-              <Button size="sm" variant="text" onClick={clearFilters}>清除筛选</Button>
-            ) : null}
-            <Toolbar.Spacer />
-            <Button icon="refresh" loading={listRes.loading}
-              onClick={() => listRes.reload()}>刷新</Button>
-          </Toolbar>
+          <ListFilterBar spec={WORKFLOW_LIST_SPEC} list={listState} label="工作流筛选"
+            actions={(
+              <Button icon="refresh" loading={listRes.loading}
+                onClick={() => listRes.reload()}>刷新</Button>
+            )} />
         </div>
         {listRes.error && !listRes.loading ? (
           <ErrorState error={listRes.error} onRetry={() => listRes.reload()} />

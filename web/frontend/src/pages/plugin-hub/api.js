@@ -29,7 +29,7 @@ export const PLUGIN_ERROR_TEXT = {
   plugin_invalid_manifest: '插件 Manifest 格式或字段校验未通过',
   plugin_github_rate_limited: 'GitHub API 触发限流，建议配置 plugins.egress.github_token_env 后重试',
   plugin_source_unavailable: '无法连接上游仓库，请检查网络或插件代理配置',
-  plugin_manifest_required: '该仓库未自带 csai-plugin.yaml，请先补全 Manifest 草案',
+  plugin_manifest_required: '该仓库未自带插件清单文件，请先补全 Manifest 草案',
   plugin_manifest_source_mismatch: 'Manifest 中的仓库地址或版本与探测结果不一致',
   plugin_artifact_not_approved: '当前宿主策略未批准该制品摘要，请联系管理员或核对批准策略',
   plugin_operation_conflict: '该插件已有正在执行的变更任务，请等待当前操作完成',
@@ -37,7 +37,7 @@ export const PLUGIN_ERROR_TEXT = {
   plugin_runtime_unavailable: '插件运行调度器尚未就绪，请稍后重试',
   plugin_artifact_unavailable: '未找到适配当前系统架构的可安装制品或镜像',
   plugin_llm_binding_invalid: '所选模型通道无效或与该插件声明的协议不兼容',
-  plugin_llm_gateway_unavailable: 'CSAI 插件模型网关未就绪',
+  plugin_llm_gateway_unavailable: '平台插件模型网关未就绪',
   plugin_web_unavailable: '插件 WebUI 代理未就绪或应用尚未健康启动',
   plugin_embed_origin_or_permission_rejected: '无权访问该插件工作区或请求来源校验未通过',
   plugin_record_not_found: '未找到对应的插件记录或计划已过期',
@@ -161,6 +161,7 @@ export function starterManifest(inspection) {
   const id = rawName.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '') || 'my-plugin';
   const hasContainer = (inspection?.candidates || []).includes('container');
   const base = {
+    // 协议契约、非品牌：后端插件协议标识，改名需后端 ADR；UI 不得裸露为品牌文案。
     apiVersion: 'plugins.csai.io/v1',
     kind: 'WebPlugin',
     metadata: {

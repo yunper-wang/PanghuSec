@@ -6,6 +6,7 @@ import {
   PageHeader, SearchInput, Select, SkeletonRows, Switch, Table, Tag, Textarea,
   Toolbar, useToast
 } from '../../components/ui.jsx';
+import { ListFilterBar, ListViewTabs, useListState } from '../../components/ListPattern.jsx';
 import '../pages-b.css';
 
 /**
@@ -148,6 +149,25 @@ function useLoader(loader, deps) {
   return { ...state, reload: load };
 }
 
+/* L37 角色管理：v3 列表模式规格（筛选全量进 URL，默认值省略） */
+const ROLES_SPEC = {
+  id: 'L37',
+  fields: [
+    { key: 'q', label: '搜索', type: 'search', zone: 'primary', placeholder: '搜索角色…' },
+    { key: 'enabled', label: '状态', type: 'select', zone: 'primary', defaultValue: 'all',
+      options: [
+        { value: 'all', label: '全部状态' },
+        { value: 'enabled', label: '已启用' },
+        { value: 'disabled', label: '已停用' }
+      ] }
+  ],
+  views: [
+    { id: 'all', label: '全部', patch: { enabled: 'all' }, activeWhen: s => s.enabled === 'all' },
+    { id: 'enabled', label: '已启用', patch: { enabled: 'enabled' }, activeWhen: s => s.enabled === 'enabled' },
+    { id: 'disabled', label: '已停用', patch: { enabled: 'disabled' }, activeWhen: s => s.enabled === 'disabled' }
+  ]
+};
+
 const toolKeyOf = tool => (tool?.is_external && tool?.external_mcp
   ? `${tool.external_mcp}::${tool.name}` : tool?.name || '');
 
@@ -156,7 +176,15 @@ export default function RolesManagementPage() {
   const { hasPermission } = useAuth();
   const canWrite = hasPermission('roles:write');
   const canDelete = hasPermission('roles:delete');
-  const [keyword, setKeyword] = useState('');
+  const listState = useListState(ROLES_SPEC);
+  const { state: filters, draftKeyword: keyword } = listState;
+  // 既有即时过滤语义保留：输入即过滤，防抖后写入 URL（replace，不污染历史）
+  useEffect(() => {
+    if (keyword.trim() === filters.q) return undefined;
+    const timer = setTimeout(() => listState.submitSearch(keyword), 400);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keyword, filters.q]);
   const [editor, setEditor] = useState(null); // {role|null}
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -173,10 +201,15 @@ export default function RolesManagementPage() {
   }, [list.data]);
   const rows = useMemo(() => {
     const needle = keyword.trim().toLowerCase();
-    if (!needle) return allRows;
-    return allRows.filter(role => [role.name, role.description, role.workflow_id]
-      .some(v => String(v || '').toLowerCase().includes(needle)));
-  }, [allRows, keyword]);
+    return allRows.filter(role => {
+      // enabled 缺失视为启用，与「已停用」徽标口径一致（仅 === false 为停用）
+      if (filters.enabled === 'enabled' && role.enabled === false) return false;
+      if (filters.enabled === 'disabled' && role.enabled !== false) return false;
+      if (!needle) return true;
+      return [role.name, role.description, role.workflow_id]
+        .some(v => String(v || '').toLowerCase().includes(needle));
+    });
+  }, [allRows, keyword, filters.enabled]);
 
   return (
     <div className="pgb pgb-roles">
@@ -191,11 +224,10 @@ export default function RolesManagementPage() {
           </>
         )} />
       <Card title={`角色（${rows.length}）`}>
-        <div>
-          <Toolbar>
-            <SearchInput value={keyword} placeholder="搜索角色…" onChange={setKeyword} />
-          </Toolbar>
-        </div>
+        <ListViewTabs spec={ROLES_SPEC} list={listState} ariaLabel="角色视图"
+          loading={list.loading} error={list.error && !list.data ? list.error : null}
+          total={rows.length} />
+        <ListFilterBar spec={ROLES_SPEC} list={listState} label="角色筛选" />
         {list.error && !list.loading ? (
           <ErrorState error={list.error} onRetry={list.reload} />
         ) : (
@@ -239,8 +271,13 @@ export default function RolesManagementPage() {
                 render: row => (Array.isArray(row.permissions) ? `${row.permissions.length} 个` : '—') }
             ]}
             rows={rows} rowKey={row => row.name} loading={list.loading}
-            emptyTitle={keyword ? '没有匹配的角色' : '暂无角色'}
-            emptyDescription={canWrite ? '新建角色后，可为其勾选工具与工作流。' : '当前账号只能查看。'}
+            emptyTitle={listState.isFiltered || keyword ? '没有符合条件的结果' : '暂无角色'}
+            emptyDescription={listState.isFiltered || keyword
+              ? '调整或清除筛选条件后再试。'
+              : (canWrite ? '新建角色后，可为其勾选工具与工作流。' : '当前账号只能查看。')}
+            emptyAction={listState.isFiltered ? (
+              <Button size="sm" onClick={listState.clearAll}>清除筛选</Button>
+            ) : undefined}
             actions={row => (
               <>
                 {canWrite ? (

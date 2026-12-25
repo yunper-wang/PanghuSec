@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, errorMessage } from '../../lib/http.js';
 import { useAuth } from '../../lib/auth.jsx';
 import { useQuery } from '../../lib/router.js';
@@ -8,6 +8,7 @@ import {
   PageHeader, SearchInput, SkeletonRows, Stat, Table, Tabs, Tag, Textarea,
   Toolbar, useToast
 } from '../../components/ui.jsx';
+import { ListFilterBar, ListViewTabs, useListState } from '../../components/ListPattern.jsx';
 import '../pages-b.css';
 
 /**
@@ -20,6 +21,38 @@ const TABS = [
   { key: 'monitor', label: '技能状态' },
   { key: 'management', label: '技能管理' }
 ];
+
+/* L33/L34 v3 列表模式规格：同路由两面 urlKey 带前缀 */
+const MONITOR_SPEC = {
+  id: 'L33',
+  fields: [
+    { key: 'q', urlKey: 'stat_q', label: '搜索', type: 'search', zone: 'primary',
+      placeholder: '搜索技能…' },
+    { key: 'filter', urlKey: 'stat_filter', label: '调用情况', type: 'select', zone: 'primary',
+      defaultValue: 'all',
+      options: [
+        { value: 'all', label: '全部' },
+        { value: 'failed', label: '有失败记录' },
+        { value: 'unused', label: '未调用' }
+      ] }
+  ],
+  views: [
+    { id: 'all', label: '全部', patch: { filter: 'all' }, activeWhen: s => s.filter === 'all' },
+    { id: 'failed', label: '有失败记录', patch: { filter: 'failed' },
+      activeWhen: s => s.filter === 'failed' },
+    { id: 'unused', label: '未调用', patch: { filter: 'unused' },
+      activeWhen: s => s.filter === 'unused' }
+  ]
+};
+const MANAGEMENT_SPEC = {
+  id: 'L34',
+  fields: [
+    { key: 'q', urlKey: 'skill_q', label: '搜索', type: 'search', zone: 'primary',
+      placeholder: '搜索技能…' }
+  ],
+  views: [],
+  page: { urlKey: 'skill_page', sizeUrlKey: 'skill_page_size', sizes: [10, 20, 50, 100], defaultSize: 20 }
+};
 
 function useLoader(loader, deps) {
   const [state, setState] = useState({ data: null, loading: true, error: null });
@@ -57,8 +90,26 @@ function Monitor() {
   const canDelete = hasPermission('skills:delete');
   const [confirm, setConfirm] = useState(null); // {name|null}
   const [busy, setBusy] = useState(false);
+  const listState = useListState(MONITOR_SPEC);
+  const { state: filters, draftKeyword: keyword } = listState;
+  useEffect(() => {
+    if (keyword.trim() === filters.q) return undefined;
+    const timer = setTimeout(() => listState.submitSearch(keyword), 400);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keyword, filters.q]);
   const stats = useLoader(() => api.get('/skills/stats'), []);
-  const rows = Array.isArray(stats.data?.stats) ? stats.data.stats : [];
+  const allRows = Array.isArray(stats.data?.stats) ? stats.data.stats : [];
+  const rows = useMemo(() => {
+    const needle = keyword.trim().toLowerCase();
+    return allRows.filter(row => {
+      const failed = row.failed_calls ?? Math.max(0, (row.total_calls || 0) - (row.success_calls || 0));
+      if (filters.filter === 'failed' && !(failed > 0)) return false;
+      if (filters.filter === 'unused' && Number(row.total_calls || 0) !== 0) return false;
+      if (!needle) return true;
+      return String(row.skill_name || row.name || '').toLowerCase().includes(needle);
+    });
+  }, [allRows, keyword, filters.filter]);
   const totalCalls = Number(stats.data?.total_calls || 0);
   const totalSuccess = Number(stats.data?.total_success || 0);
   const rate = totalCalls > 0 ? totalSuccess / totalCalls : null;
@@ -99,6 +150,10 @@ function Monitor() {
             ) : null}
           </Toolbar>
         )}>
+        <ListViewTabs spec={MONITOR_SPEC} list={listState} ariaLabel="技能状态视图"
+          loading={stats.loading} error={stats.error && !stats.data ? stats.error : null}
+          total={rows.length} />
+        <ListFilterBar spec={MONITOR_SPEC} list={listState} label="技能状态筛选" />
         {stats.data?.skills_dir ? (
           <p className="muted small" style={{ marginBottom: 10 }}>
             技能目录：<span className="mono">{stats.data.skills_dir}</span>
@@ -122,8 +177,13 @@ function Monitor() {
             ]}
             rows={rows} rowKey={row => row.skill_name || row.name}
             loading={stats.loading}
-            emptyTitle="暂无调用统计"
-            emptyDescription="技能被调用后，这里会按技能汇总成功与失败次数。"
+            emptyTitle={listState.isFiltered || keyword ? '没有符合条件的结果' : '暂无调用统计'}
+            emptyDescription={listState.isFiltered || keyword
+              ? '调整或清除筛选条件后再试。'
+              : '技能被调用后，这里会按技能汇总成功与失败次数。'}
+            emptyAction={listState.isFiltered ? (
+              <Button size="sm" onClick={listState.clearAll}>清除筛选</Button>
+            ) : undefined}
             actions={canDelete ? row => (
               Number(row.total_calls) > 0 ? (
                 <Button variant="text" size="sm" className="danger"
@@ -149,10 +209,9 @@ function Management() {
   const { hasPermission } = useAuth();
   const canWrite = hasPermission('skills:write');
   const canDelete = hasPermission('skills:delete');
-  const [keyword, setKeyword] = useState('');
-  const [applied, setApplied] = useState('');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
+  const listState = useListState(MANAGEMENT_SPEC);
+  const applied = listState.state.q;
+  const { page, pageSize } = listState;
   const [detail, setDetail] = useState(null);
   const [editor, setEditor] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
@@ -163,7 +222,10 @@ function Management() {
     [applied, page, pageSize]
   );
   const rows = Array.isArray(list.data?.skills) ? list.data.skills : [];
-  const total = Number(list.data?.total ?? rows.length) || 0;
+  // 计数口径：无 total 时只标「本页 N 条」，禁止拿本页条数冒充总数
+  const totalRaw = list.data?.total === undefined || list.data?.total === null
+    ? null : Number(list.data.total);
+  const total = totalRaw ?? rows.length;
 
   const [editorTouched, setEditorTouched] = useState(false);
   const save = async () => {
@@ -190,7 +252,7 @@ function Management() {
 
   return (
     <div>
-      <Card title={`技能目录（${total}）`} extra={(
+      <Card title={`技能目录${totalRaw === null ? '' : `（${totalRaw}）`}`} extra={(
         <Toolbar>
           <Button icon="refresh" loading={list.loading} onClick={list.reload}>刷新</Button>
           {canWrite ? (
@@ -201,13 +263,13 @@ function Management() {
           ) : null}
         </Toolbar>
       )}>
-        <div>
-          <Toolbar>
-            <SearchInput value={keyword} placeholder="搜索技能…" onChange={setKeyword}
-              onSubmit={v => { setPage(1); setApplied(v.trim()); }} />
-            <Button icon="search" onClick={() => { setPage(1); setApplied(keyword.trim()); }}>搜索</Button>
-          </Toolbar>
-        </div>
+        <ListViewTabs spec={MANAGEMENT_SPEC} list={listState} ariaLabel="技能管理"
+          loading={list.loading} error={list.error && !list.data ? list.error : null}
+          total={totalRaw} pageCount={rows.length} />
+        <ListFilterBar spec={MANAGEMENT_SPEC} list={listState} label="技能筛选"
+          actions={(
+            <Button icon="search" onClick={() => listState.submitSearch()}>搜索</Button>
+          )} />
         {list.error && !list.loading ? (
           <ErrorState error={list.error} onRetry={list.reload} />
         ) : (
@@ -227,8 +289,13 @@ function Management() {
               { key: 'mod_time', label: '更新时间', width: 170, render: row => formatTime(row.mod_time) }
             ]}
             rows={rows} rowKey={row => row.id || row.name} loading={list.loading}
-            emptyTitle="暂无技能"
-            emptyDescription={canWrite ? '新建技能后，可在详情中编辑其文件。' : '当前账号只能查看，暂无可显示的技能。'}
+            emptyTitle={listState.isFiltered ? '没有符合条件的结果' : '暂无技能'}
+            emptyDescription={listState.isFiltered
+              ? '调整或清除筛选条件后再试。'
+              : (canWrite ? '新建技能后，可在详情中编辑其文件。' : '当前账号只能查看，暂无可显示的技能。')}
+            emptyAction={listState.isFiltered ? (
+              <Button size="sm" onClick={listState.clearAll}>清除筛选</Button>
+            ) : undefined}
             actions={row => (
               <>
                 <Button variant="text" size="sm" onClick={() => setDetail(row)}>
@@ -239,8 +306,9 @@ function Management() {
                 ) : null}
               </>
             )}
-            pagination={{ page, pageSize, total, onPage: setPage,
-              onPageSize: size => { setPageSize(size); setPage(1); } }}
+            pagination={{ page, pageSize, total, totalKnown: totalRaw !== null,
+              pageCount: rows.length, onPage: listState.setPage,
+              onPageSize: listState.setPageSize }}
           />
         )}
       </Card>

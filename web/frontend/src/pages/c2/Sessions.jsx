@@ -5,6 +5,8 @@ import {
   Tag, Textarea, Toolbar, useToast
 } from '../../components/ui.jsx';
 import { api, errorMessage } from '../../lib/http.js';
+import { useQuery } from '../../lib/router.js';
+import { ListFilterBar, ListViewTabs, useListState } from '../../components/ListPattern.jsx';
 import { formatBytes, formatDuration, formatRelative, formatTime } from '../../lib/format.js';
 import Terminal from './Terminal.jsx';
 import {
@@ -68,15 +70,48 @@ function parseRemoteListing(text) {
 
 export default function SessionsPanel({ selectedId, onSelect, canWrite, canDelete }) {
   const toast = useToast();
+  const [query] = useQuery();
   const [sessions, setSessions] = useState([]);
   const [listeners, setListeners] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [status, setStatus] = useState('');
-  const [listenerId, setListenerId] = useState('');
-  const [keyword, setKeyword] = useState('');
-  const [appliedKeyword, setAppliedKeyword] = useState('');
-  const [suspicious, setSuspicious] = useState(false);
+  /* L19 C2 会话：ses_ 前缀键防与 ResourcePage 通用键串扰；上限 200 条 */
+  const sessionsSpec = useMemo(() => ({
+    id: 'L19',
+    fields: [
+      { key: 'q', urlKey: 'ses_q', label: '搜索', type: 'search', zone: 'primary',
+        placeholder: '搜索主机 / 用户 / IP…' },
+      { key: 'status', urlKey: 'ses_status', label: '状态', type: 'select', zone: 'primary',
+        options: [
+          { value: '', label: '全部状态' },
+          ...SESSION_STATUSES.map(o => ({ value: o.value, label: o.label }))
+        ],
+        formatChip: v => `状态：${sessionStatusMeta(v).label}` },
+      { key: 'listener', urlKey: 'ses_listener', label: '监听器', type: 'select', zone: 'more',
+        options: [
+          { value: '', label: '全部监听器' },
+          ...listeners.map(l => ({ value: String(l.id), label: l.name || String(l.id) })),
+          ...(query.ses_listener
+            && !listeners.some(l => String(l.id) === query.ses_listener)
+            ? [{ value: query.ses_listener, label: query.ses_listener }] : [])
+        ],
+        formatChip: v => `监听器：${listeners.find(l => String(l.id) === v)?.name || v}` },
+      { key: 'suspicious', urlKey: 'ses_suspicious', label: '仅可疑会话', type: 'toggle',
+        zone: 'more' }
+    ],
+    views: [
+      { id: 'all', label: '全部', patch: { status: '' }, activeWhen: s => !s.status },
+      ...SESSION_STATUSES.map(o => ({
+        id: o.value, label: o.label, patch: { status: o.value },
+        activeWhen: s => s.status === o.value
+      }))
+    ]
+  }), [listeners, query.ses_listener]);
+  const listState = useListState(sessionsSpec);
+  const status = listState.state.status;
+  const listenerId = listState.state.listener;
+  const appliedKeyword = listState.state.q;
+  const suspicious = listState.state.suspicious === '1';
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [confirmBatch, setConfirmBatch] = useState(null); // 锁定的 id 集合
   const [batchDeleting, setBatchDeleting] = useState(false);
@@ -144,38 +179,36 @@ export default function SessionsPanel({ selectedId, onSelect, canWrite, canDelet
         <Card title={`会话列表（${sessions.length}）`} extra={(
           <Switch checked={autoRefresh} onChange={setAutoRefresh} label="自动刷新" />
         )} style={{ display: 'flex', flexDirection: 'column', minHeight: 540 }}>
-          <div className="pgb-filters" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            <SearchInput value={keyword} placeholder="搜索主机 / 用户 / IP…"
-              ariaLabel="搜索会话"
-              onChange={setKeyword}
-              onSubmit={v => setAppliedKeyword(v.trim())} />
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <Select value={status} placeholder="全部状态" style={{ flex: '1 1 120px' }}
-                aria-label="按会话状态筛选"
-                options={SESSION_STATUSES.map(o => ({ value: o.value, label: o.label }))}
-                onChange={e => setStatus(e.target.value)} />
-              <Select value={listenerId} placeholder="全部监听器" style={{ flex: '1 1 140px' }}
-                aria-label="按监听器筛选"
-                options={listeners.map(l => ({ value: l.id, label: l.name || l.id }))}
-                onChange={e => setListenerId(e.target.value)} />
-            </div>
-            <Toolbar>
-              <Checkbox checked={suspicious} onChange={setSuspicious} label="仅可疑会话" />
-              <Toolbar.Spacer />
-              <Button size="sm" icon="refresh" loading={loading} onClick={() => load(false)}>刷新</Button>
-              <Button size="sm" icon="trash" className="danger"
-                disabled={!canDelete || !sessions.length}
-                onClick={() => setConfirmBatch(sessions.map(item => item.id))}>
-                删除筛选结果（前 {sessions.length} 条）
-              </Button>
-            </Toolbar>
-          </div>
+          <ListViewTabs spec={sessionsSpec} list={listState} ariaLabel="会话状态视图">
+            <span className="ph3-result-count" role="status" data-list-count>
+              {loading && !sessions.length ? '加载中…'
+                : error && !sessions.length ? '加载失败'
+                  : sessions.length >= 200 ? `已加载前 ${sessions.length} 条`
+                    : `已加载 ${sessions.length} 条`}
+            </span>
+          </ListViewTabs>
+          <ListFilterBar spec={sessionsSpec} list={listState} label="会话筛选"
+            actions={(
+              <>
+                <Button size="sm" icon="refresh" loading={loading} onClick={() => load(false)}>刷新</Button>
+                <Button size="sm" icon="trash" className="danger"
+                  disabled={!canDelete || !sessions.length}
+                  onClick={() => setConfirmBatch(sessions.map(item => item.id))}>
+                  删除筛选结果（前 {sessions.length} 条）
+                </Button>
+              </>
+            )} />
           <div style={{ flex: 1, overflowY: 'auto', marginTop: 6 }}>
             {error ? <ErrorState error={error} onRetry={() => load(false)} />
               : loading && !sessions.length ? <SkeletonRows rows={6} />
                 : sessions.length === 0 ? (
-                  <Empty title="暂无会话"
-                    description="没有符合筛选条件的上线会话；确认监听器已启动且载荷已回连。" />
+                  <Empty title={listState.isFiltered ? '没有符合条件的结果' : '暂无会话'}
+                    description={listState.isFiltered
+                      ? '调整或清除筛选条件后再试。'
+                      : '确认监听器已启动且载荷已回连。'}
+                    action={listState.isFiltered ? (
+                      <Button size="sm" onClick={listState.clearAll}>清除筛选</Button>
+                    ) : undefined} />
                 ) : sessions.map(session => {
                   const meta = sessionStatusMeta(session.status);
                   return (

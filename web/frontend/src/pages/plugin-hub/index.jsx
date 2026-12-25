@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Alert, Button, Card, Checkbox, Confirm, ErrorState, PageHeader,
+  Alert, Button, Card, Checkbox, Confirm, Empty, ErrorState, PageHeader,
   IconBtn, SearchInput, SkeletonRows, Stat, Table, Tabs, Tag, Toolbar, useToast, Menu } from '../../components/ui.jsx';
 import { useAuth } from '../../lib/auth.jsx';
 import { useQuery } from '../../lib/router.js';
@@ -12,6 +12,7 @@ import {
 import {
   driverLabel, operationKindLabel, pluginApi, pluginErrorText, pluginStateMeta
 } from './api.js';
+import { ListFilterBar, ListViewTabs, useListState } from '../../components/ListPattern.jsx';
 import '../pages-b.css';
 
 /**
@@ -35,7 +36,6 @@ export default function PluginHubPage() {
   const [channels, setChannels] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [search, setSearch] = useState('');
   const [importOpen, setImportOpen] = useState(false);
   const [importInitial, setImportInitial] = useState(null);
   const [addCatalogOpen, setAddCatalogOpen] = useState(false);
@@ -82,6 +82,65 @@ export default function PluginHubPage() {
     () => installs.find(item => String(item.id) === String(activeAppId)) || null,
     [installs, activeAppId]
   );
+
+  /* L25/L26 v3 列表模式：q 两面共享（既有语义，切页签保留搜索词，登记为例外）；
+     状态/安装方式按面带前缀键，客户端全量过滤不新增 API */
+  const pluginSpec = useMemo(() => (activeTab === 'installed' ? {
+    id: 'L25',
+    fields: [
+      { key: 'q', label: '搜索', type: 'search', zone: 'primary',
+        placeholder: '搜索插件名称 / 标识 / 简介…' },
+      { key: 'state', urlKey: 'inst_state', label: '运行状态', type: 'select', zone: 'primary',
+        defaultValue: 'all',
+        options: [
+          { value: 'all', label: '全部状态' },
+          { value: 'healthy', label: '运行中' },
+          { value: 'stopped', label: '已停止' },
+          { value: 'failed', label: '失败' },
+          { value: 'degraded', label: '状态异常' }
+        ],
+        formatChip: v => `运行状态：${pluginStateMeta(v).label}` }
+    ],
+    views: [
+      { id: 'all', label: '全部', patch: { state: 'all' }, activeWhen: s => s.state === 'all' },
+      { id: 'healthy', label: '运行中', patch: { state: 'healthy' },
+        activeWhen: s => s.state === 'healthy' },
+      { id: 'stopped', label: '已停止', patch: { state: 'stopped' },
+        activeWhen: s => s.state === 'stopped' },
+      { id: 'failed', label: '失败', patch: { state: 'failed' },
+        activeWhen: s => s.state === 'failed' }
+    ]
+  } : {
+    id: 'L26',
+    fields: [
+      { key: 'q', label: '搜索', type: 'search', zone: 'primary',
+        placeholder: '搜索插件名称 / 标识 / 简介…' },
+      { key: 'availability', urlKey: 'mkt_avail', label: '安装方式', type: 'select',
+        zone: 'primary', defaultValue: 'all',
+        options: [
+          { value: 'all', label: '全部方式' },
+          { value: 'plan_available', label: '一键安装' },
+          { value: 'probe', label: '探测导入' }
+        ],
+        formatChip: v => `安装方式：${v === 'plan_available' ? '一键安装' : '探测导入'}` }
+    ],
+    views: [
+      { id: 'all', label: '全部', patch: { availability: 'all' },
+        activeWhen: s => s.availability === 'all' },
+      { id: 'plan_available', label: '一键安装', patch: { availability: 'plan_available' },
+        activeWhen: s => s.availability === 'plan_available' },
+      { id: 'probe', label: '探测导入', patch: { availability: 'probe' },
+        activeWhen: s => s.availability === 'probe' }
+    ]
+  }), [activeTab]);
+  const listState = useListState(pluginSpec);
+  const search = listState.draftKeyword;
+  useEffect(() => {
+    if (search.trim() === listState.state.q) return undefined;
+    const timer = setTimeout(() => listState.submitSearch(search), 400);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, listState.state.q]);
 
   const setTab = tab => {
     autoOpenRef.current = null; // 用户已切走，不再劫持跳转
@@ -248,15 +307,37 @@ export default function PluginHubPage() {
   };
 
   const kw = search.trim().toLowerCase();
-  const filteredInstalls = kw
-    ? installs.filter(item => [item.title, item.plugin_id, item.driver]
-      .some(v => String(v || '').toLowerCase().includes(kw)))
-    : installs;
-  const filteredCatalog = kw
-    ? catalog.filter(item => [item.title, item.id, item.summary]
-      .some(v => String(v || '').toLowerCase().includes(kw)))
-    : catalog;
+  const filteredInstalls = installs.filter(item => {
+    if (activeTab === 'installed' && listState.state.state !== 'all'
+      && String(item.observed_state || '').toLowerCase() !== listState.state.state) return false;
+    if (!kw) return true;
+    return [item.title, item.plugin_id, item.driver]
+      .some(v => String(v || '').toLowerCase().includes(kw));
+  });
+  const filteredCatalog = catalog.filter(item => {
+    if (activeTab === 'market' && listState.state.availability !== 'all') {
+      const avail = item.availability === 'plan_available' ? 'plan_available' : 'probe';
+      if (avail !== listState.state.availability) return false;
+    }
+    if (!kw) return true;
+    return [item.title, item.id, item.summary]
+      .some(v => String(v || '').toLowerCase().includes(kw));
+  });
   const healthyCount = installs.filter(i => i.observed_state === 'healthy').length;
+
+  if (activeApp && !canUse) {
+    // 深链接 ?app= 不得绕过 plugins:use：不挂载工作区、不签发 embed 会话
+    return (
+      <div className="pgb pgb-plugin-hub">
+        <PageHeader title="能力平台" description="插件工作区（隔离代理会话）" />
+        <Card>
+          <Empty icon="lock" title="无插件使用权限"
+            description="打开插件工作区需要 plugins:use 权限。"
+            action={<Button onClick={closeApp}>返回能力平台</Button>} />
+        </Card>
+      </div>
+    );
+  }
 
   if (activeApp) {
     return (
@@ -373,18 +454,16 @@ export default function PluginHubPage() {
       ]} value={activeTab} onChange={setTab} />
 
       <Card>
-        <div>
-          <Toolbar>
-            <SearchInput value={search} placeholder="搜索插件名称 / 标识 / 简介…"
-              ariaLabel="搜索插件" onChange={setSearch} />
-            <Toolbar.Spacer />
-            {activeTab === 'market' && canManage && hiddenBuiltins > 0 ? (
-              <Button icon="refresh" loading={restoring} onClick={restoreBuiltins}>
-                恢复默认精选（{hiddenBuiltins}）
-              </Button>
-            ) : null}
-          </Toolbar>
-        </div>
+        <ListViewTabs spec={pluginSpec} list={listState}
+          ariaLabel={activeTab === 'installed' ? '已安装视图' : '能力市场视图'}
+          loading={loading} error={error && !installs.length && !catalog.length ? error : null}
+          total={activeTab === 'installed' ? filteredInstalls.length : filteredCatalog.length} />
+        <ListFilterBar spec={pluginSpec} list={listState} label="插件筛选"
+          actions={activeTab === 'market' && canManage && hiddenBuiltins > 0 ? (
+            <Button icon="refresh" loading={restoring} onClick={restoreBuiltins}>
+              恢复默认精选（{hiddenBuiltins}）
+            </Button>
+          ) : null} />
 
         {error && !loading ? <ErrorState error={error} onRetry={() => loadAll(false)} />
           : loading && !installs.length && !catalog.length ? <SkeletonRows rows={6} />
@@ -430,8 +509,13 @@ export default function PluginHubPage() {
                   }
                 ]}
                 rows={filteredInstalls} rowKey={row => row.id}
-                emptyTitle="暂无已安装应用"
-                emptyDescription="到「能力市场」选择插件一键安装，或导入 Git 仓库插件。"
+                emptyTitle={listState.isFiltered || kw ? '没有符合条件的结果' : '暂无已安装应用'}
+                emptyDescription={listState.isFiltered || kw
+                  ? '调整或清除筛选条件后再试。'
+                  : '到「能力市场」选择插件一键安装，或导入 Git 仓库插件。'}
+                emptyAction={listState.isFiltered ? (
+                  <Button size="sm" onClick={listState.clearAll}>清除筛选</Button>
+                ) : undefined}
                 actions={installActions} />
             ) : (
               <Table loading={loading}
@@ -471,8 +555,13 @@ export default function PluginHubPage() {
                   }
                 ]}
                 rows={filteredCatalog} rowKey={row => row.id} actionsWidth={220}
-                emptyTitle="能力市场为空"
-                emptyDescription="新增市场插件或恢复默认精选后，这里会列出可安装的插件。"
+                emptyTitle={listState.isFiltered || kw ? '没有符合条件的结果' : '能力市场为空'}
+                emptyDescription={listState.isFiltered || kw
+                  ? '调整或清除筛选条件后再试。'
+                  : '新增市场插件或恢复默认精选后，这里会列出可安装的插件。'}
+                emptyAction={listState.isFiltered ? (
+                  <Button size="sm" onClick={listState.clearAll}>清除筛选</Button>
+                ) : undefined}
                 actions={row => {
                   const existing = installs.find(i => i.plugin_id === row.id);
                   return (

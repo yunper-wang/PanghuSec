@@ -7,7 +7,21 @@ import {
 import { Icon } from '../../components/icons.jsx';
 import { blocksFromProcessDetails, prettyJson, TOOL_STATUS_LABELS } from './stream.js';
 
-/** 对话块渲染：思考 / 工具调用 / 状态提示 / 子智能体 / 未知事件。 */
+/** 对话块渲染：思考 / 工具调用 / 状态提示 / 子智能体 / 未知事件。
+ *  PanghuSec 品牌：AI 头像用 /static/logo.png，加载失败回退盾牌图标。 */
+
+export function AgentAvatar({ size = 30 }) {
+  const [broken, setBroken] = useState(false);
+  return (
+    <span className="msg-agent-mark" aria-hidden="true"
+      style={{ width: size, height: size }}>
+      {broken
+        ? <Icon name="shield" size={Math.round(size * 0.55)} strokeWidth={2.2} />
+        : <img src="/static/logo.png" alt="" className="msg-agent-logo"
+            onError={() => setBroken(true)} />}
+    </span>
+  );
+}
 
 const TOOL_TONES = {
   running: 'info', success: 'success', failed: 'danger',
@@ -22,14 +36,15 @@ export function formatDuration(ms) {
 
 const copyText = (text, toast, okText) => copyToClipboard(String(text ?? ''), toast, okText);
 
-function Fold({ title, extra, defaultOpen, tone, icon, mono, children }) {
+function Fold({ title, extra, defaultOpen, tone, icon, mono, className, children }) {
   const ref = useRef(null);
   const touched = useRef(false); // 用户手动折叠/展开后，流式更新不再强制改状态
   useEffect(() => {
     if (!touched.current && defaultOpen && ref.current) ref.current.open = true;
   }, [defaultOpen]);
   return (
-    <details ref={ref} className={icon ? 'tool-line' : 'fold-line'}>
+    <details ref={ref}
+      className={`${icon ? 'tool-line' : 'fold-line'}${className ? ` ${className}` : ''}`}>
       <summary onClick={() => { touched.current = true; }}>
         {icon ? <span className="tool-ic"><Icon name={icon} size={13} /></span> : null}
         <span className={mono ? 'tool-name' : undefined}>{title}</span>
@@ -61,6 +76,7 @@ function ToolBlock({ block }) {
   };
   return (
     <Fold icon="terminal" mono
+      className={`tool-card status-${block.status || 'neutral'}`}
       title={block.toolName || '未命名工具'}
       defaultOpen={block.status === 'running' || block.status === 'failed'}
       extra={(
@@ -99,7 +115,10 @@ function ToolBlock({ block }) {
           <pre className="json-view" style={{ maxHeight: 260 }}>{block.result}</pre>
         </>
       ) : block.status === 'running' ? (
-        <p className="muted small" style={{ margin: 0 }}>执行中，等待结果…</p>
+        <p className="muted small tool-running-note">
+          <span className="thinking-dots" aria-hidden="true"><i /><i /><i /></span>
+          执行中，等待结果…
+        </p>
       ) : null}
       {deferred && block.detailId && !detail ? (
         <Button size="sm" icon="eye" loading={loadingDetail} onClick={loadDetail}
@@ -122,10 +141,14 @@ export function BlockView({ block }) {
     case 'reasoning':
       return (
         <Fold title={block.label || '思考'} defaultOpen={block.open}
+          className={`fold-reasoning${block.open ? ' is-thinking' : ''}`}
           extra={block.open ? (
-            <span className="tool-state tone-info"><span className="dot" aria-hidden="true" />思考中</span>
+            <span className="tool-state tone-info">
+              <span className="thinking-dots" aria-hidden="true"><i /><i /><i /></span>
+              思考中
+            </span>
           ) : null}>
-          <div style={{ whiteSpace: 'pre-wrap' }}>
+          <div className="reasoning-text">
             {block.text || '（思考内容为空）'}
           </div>
         </Fold>
@@ -134,13 +157,13 @@ export function BlockView({ block }) {
       return <ToolBlock block={block} />;
     case 'agent':
       return (
-        <Fold title={block.agentName || '子智能体回复'} defaultOpen>
+        <Fold title={block.agentName || '子智能体回复'} defaultOpen className="fold-agent">
           <MarkdownView source={block.text} />
         </Fold>
       );
     case 'hitl':
       return (
-        <div style={{ margin: '8px 0' }}>
+        <div className="chat-block-note">
           <Alert tone="warning">
             等待人工审批{block.toolName ? `：工具 ${block.toolName}` : ''}
             {block.message ? `。${block.message}` : ''}审批卡见下方待审批区。
@@ -149,7 +172,7 @@ export function BlockView({ block }) {
       );
     case 'unknown':
       return (
-        <Fold title={`未识别事件 ${block.type}`}
+        <Fold className="fold-unknown" title={`未识别事件 ${block.type}`}
           extra={<Tag tone="warning">已保留原始数据</Tag>}>
           {block.message ? <p style={{ marginTop: 0 }}>{block.message}</p> : null}
           <JsonView value={block.data} maxHeight={220} />
@@ -158,7 +181,7 @@ export function BlockView({ block }) {
     case 'note':
     default:
       return (
-        <div style={{ margin: '8px 0' }}>
+        <div className="chat-block-note">
           <Alert tone={block.tone === 'error' ? 'error' : block.tone}>
             <strong>{block.title}</strong>
             {block.message ? <span>：{block.message}</span> : null}
@@ -170,10 +193,11 @@ export function BlockView({ block }) {
 
 export function BlocksView({ blocks }) {
   if (!blocks?.length) return null;
-  return <div>{blocks.map(block => <BlockView key={block.id} block={block} />)}</div>;
+  return <div className="chat-blocks">{blocks.map(block => <BlockView key={block.id} block={block} />)}</div>;
 }
 
-/** 历史消息：用户克制浅块 / 智能体无气泡文本流 + processDetails 块。 */
+/** 历史消息（v2 时间线版式）：左侧时间线轴 + 节点（用户橙黄节点 /
+ *  PanghuSec 智能体头像节点），主体在节点右侧；内容与操作不变。 */
 export function MessageView({ message, canWrite, onDeleteTurn }) {
   const toast = useToast();
   const isUser = message.role === 'user';
@@ -192,27 +216,38 @@ export function MessageView({ message, canWrite, onDeleteTurn }) {
   if (isUser) {
     return (
       <div className="msg msg-user">
-        <div className="msg-user-bubble">{String(message.content || '')}</div>
-        {actions}
+        <span className="msg-node msg-node-user" aria-hidden="true">
+          <Icon name="user" size={17} strokeWidth={2.1} />
+        </span>
+        <div className="msg-body">
+          <div className="msg-head msg-user-head">
+            <span className="msg-user-name">你</span>
+            {message.createdAt ? <span className="msg-time">{formatTime(message.createdAt)}</span> : null}
+          </div>
+          <div className="msg-user-bubble">{String(message.content || '')}</div>
+          {actions}
+        </div>
       </div>
     );
   }
   return (
-    <div className="msg">
-      <div className="msg-head">
-        <span className="msg-agent-mark" aria-hidden="true">
-          <Icon name="shield" size={13} strokeWidth={2.2} />
-        </span>
-        <span className="msg-agent-name">
-          {message.role === 'assistant' ? '智能体' : message.role || '消息'}
-        </span>
-        {message.createdAt ? <span className="msg-time">{formatTime(message.createdAt)}</span> : null}
+    <div className="msg msg-agent">
+      <span className="msg-node msg-node-agent" aria-hidden="true">
+        <AgentAvatar size={38} />
+      </span>
+      <div className="msg-body">
+        <div className="msg-head">
+          <span className="msg-agent-name">
+            {message.role === 'assistant' ? 'PanghuSec 智能体' : message.role || '消息'}
+          </span>
+          {message.createdAt ? <span className="msg-time">{formatTime(message.createdAt)}</span> : null}
+        </div>
+        <div className="msg-prose">
+          <MarkdownView source={message.content} />
+          <BlocksView blocks={blocks} />
+        </div>
+        {actions}
       </div>
-      <div className="msg-prose">
-        <MarkdownView source={message.content} />
-        <BlocksView blocks={blocks} />
-      </div>
-      {actions}
     </div>
   );
 }
@@ -305,7 +340,7 @@ export function HitlCard({ item, canDecide, onDone }) {
         <Textarea rows={2} value={comment} disabled={!canDecide || Boolean(busy)}
           placeholder="批准或拒绝的理由" onChange={e => setComment(e.target.value)} />
       </Field>
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <div className="hitl-actions">
         <Button variant="primary" icon="check" loading={busy === 'approve'}
           disabled={!canDecide || !interruptId || Boolean(busy)}
           onClick={() => decide('approve')}>批准</Button>

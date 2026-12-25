@@ -1,12 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, errorMessage } from '../../lib/http.js';
 import { useAuth } from '../../lib/auth.jsx';
 import { navigate, useQuery } from '../../lib/router.js';
 import { formatDuration, formatNumber, formatTime } from '../../lib/format.js';
 import {
   Alert, Button, Card, Confirm, Drawer, ErrorState, Field, Input, PageHeader,
-  SearchInput, Select, Stat, Switch, Table, Tabs, Tag, Textarea, Toolbar,
-  useToast
+  Select, Stat, Switch, Table, Tabs, Tag, Textarea, useToast
 } from '../../components/ui.jsx';
 import {
   AGENT_MODE_OPTIONS, CRON_PATTERN, HITL_POLICY_OPTIONS, ProgressBar,
@@ -14,6 +13,7 @@ import {
   listOf, useResource
 } from './shared.jsx';
 import QueueDetail from './detail.jsx';
+import { ListFilterBar, ListViewTabs, useListState } from '../../components/ListPattern.jsx';
 import { AuthorizationTag, ScopeDisciplineFields } from '../../components/ScopeDiscipline.jsx';
 import {
   disciplineFromQueue, payloadFromForm, validateDisciplineForm
@@ -50,16 +50,52 @@ export default function TasksPage() {
   );
 }
 
+const QUEUE_LIST_SPEC = {
+  id: 'L13',
+  fields: [
+    { key: 'q', label: '搜索', type: 'search', placeholder: '搜索队列标题…' },
+    { key: 'status', label: '状态', type: 'select', defaultValue: 'all',
+      options: [
+        { value: 'all', label: '全部状态' },
+        ...Object.entries(QUEUE_STATUS).map(([value, [label]]) => ({ value, label }))
+      ] }
+  ],
+  views: [
+    { id: 'all', label: '全部', patch: { status: 'all' } },
+    { id: 'running', label: '运行中', patch: { status: 'running' } },
+    { id: 'pending', label: '待处理', patch: { status: 'pending' } },
+    { id: 'paused', label: '已暂停', patch: { status: 'paused' } },
+    { id: 'completed', label: '已完成', patch: { status: 'completed' } }
+  ],
+  page: { sizes: [10, 20, 50, 100], defaultSize: 10 }
+};
+const LIVE_LIST_SPEC = {
+  id: 'L14',
+  fields: [
+    { key: 'q', urlKey: 'live_q', label: '搜索', type: 'search', placeholder: '搜索实时任务…' },
+    { key: 'status', urlKey: 'live_status', label: '状态', type: 'select', defaultValue: 'all',
+      options: [
+        { value: 'all', label: '全部状态' },
+        { value: 'running', label: '运行中' },
+        { value: 'cancelling', label: '取消中' },
+        { value: 'cleaning', label: '清理中' }
+      ] }
+  ],
+  views: [
+    { id: 'all', label: '全部', patch: { status: 'all' } },
+    { id: 'running', label: '运行中', patch: { status: 'running' } }
+  ]
+};
+
 function QueueList({ query, patch }) {
   const toast = useToast();
   const { hasPermission } = useAuth();
   const canWrite = hasPermission('tasks:write');
   const canDelete = hasPermission('tasks:delete');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [keyword, setKeyword] = useState('');
-  const [appliedKeyword, setAppliedKeyword] = useState('');
+  const listState = useListState(QUEUE_LIST_SPEC);
+  const { page, pageSize } = listState;
+  const statusFilter = listState.state.status;
+  const appliedKeyword = listState.state.q;
   const [createOpen, setCreateOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
   const [bulkBusy, setBulkBusy] = useState(false);
@@ -84,7 +120,16 @@ function QueueList({ query, patch }) {
     || queues.some(q => q.status === 'running');
 
   const clearSelection = () => setSelectedIds([]);
-  const changePage = next => { clearSelection(); setPage(next); };
+  const changePage = next => { clearSelection(); listState.setPage(next); };
+  // 筛选/翻页清除选择（既有语义）：URL 状态变化时清
+  const filterKey = `${appliedKeyword}|${statusFilter}|${page}|${pageSize}`;
+  const lastFilterKey = useRef(filterKey);
+  useEffect(() => {
+    if (lastFilterKey.current !== filterKey) {
+      lastFilterKey.current = filterKey;
+      setSelectedIds([]);
+    }
+  }, [filterKey]);
   const reloadAll = () => { list.reload(true); overview.reload(true); };
   const runConfirm = async () => {
     if (!confirm) return;
@@ -165,36 +210,24 @@ function QueueList({ query, patch }) {
           新建任务
         </Button>
       ) : null}>
+        <ListViewTabs spec={QUEUE_LIST_SPEC} list={listState} ariaLabel="队列视图"
+          loading={list.loading} error={Boolean(list.error)}
+          total={list.data?.total ?? undefined} pageCount={queues.length} />
         <div>
-          <Toolbar>
-            <SearchInput value={keyword} placeholder="搜索队列标题…"
-              onChange={setKeyword}
-              onSubmit={v => { setAppliedKeyword(v.trim()); setPage(1); clearSelection(); }} />
-            <Button icon="search"
-              onClick={() => { setAppliedKeyword(keyword.trim()); setPage(1); clearSelection(); }}>搜索</Button>
-            <Select value={statusFilter} aria-label="队列状态"
-              options={[
-                { value: 'all', label: '全部状态' },
-                ...Object.entries(QUEUE_STATUS)
-                  .map(([value, [label]]) => ({ value, label }))
-              ]}
-              onChange={e => { setStatusFilter(e.target.value); setPage(1); clearSelection(); }} />
-            {(appliedKeyword || statusFilter !== 'all') ? (
-              <Button size="sm" variant="text" onClick={() => {
-                setKeyword(''); setAppliedKeyword(''); setStatusFilter('all');
-                setPage(1); clearSelection();
-              }}>清除筛选</Button>
-            ) : null}
-            <Toolbar.Spacer />
-            <span className="muted small" role="status">
-              {appliedKeyword ? `关键词「${appliedKeyword}」· ` : ''}
-              {statusFilter !== 'all' ? `状态 ${QUEUE_STATUS[statusFilter]?.[0] || statusFilter} · ` : ''}
-              共 {formatNumber(total)} 个队列{anyRunning ? ' · 有队列运行中' : ''}
-              {(canWrite || canDelete) ? ' · 勾选行可批量操作' : ''}
-            </span>
-            <Button icon="refresh" loading={list.loading}
-              onClick={() => { list.reload(); overview.reload(true); }}>刷新</Button>
-          </Toolbar>
+          <ListFilterBar spec={QUEUE_LIST_SPEC} list={listState} label="队列筛选"
+            extraPrimary={(
+              <Button icon="search" onClick={() => listState.submitSearch()}>搜索</Button>
+            )}
+            actions={(
+              <>
+                <span className="muted small">
+                  {anyRunning ? '有队列运行中 · ' : ''}
+                  {(canWrite || canDelete) ? '勾选行可批量操作' : ''}
+                </span>
+                <Button icon="refresh" loading={list.loading}
+                  onClick={() => { list.reload(); overview.reload(true); }}>刷新</Button>
+              </>
+            )} />
           {overview.error ? (
             <Alert tone="error">任务概览加载失败：{errorMessage(overview.error)}（运行状态可能不完整）
               <Button size="sm" onClick={() => overview.reload()}>重试</Button></Alert>
@@ -312,10 +345,9 @@ function QueueList({ query, patch }) {
               ? '当前搜索/状态筛选下没有队列。'
               : '新建批量任务后，可按并发逐条执行子任务并跟踪真实进度。'}
             emptyAction={(appliedKeyword || statusFilter !== 'all') ? (
-              <Button size="sm" onClick={() => {
-                setKeyword(''); setAppliedKeyword(''); setStatusFilter('all');
-                setPage(1); clearSelection();
-              }}>清除筛选</Button>
+              <Button size="sm" onClick={() => { listState.clearAll(); clearSelection(); }}>
+                清除筛选
+              </Button>
             ) : canWrite ? (
               <Button size="sm" variant="primary" icon="plus"
                 onClick={() => setCreateOpen(true)}>新建任务</Button>
@@ -323,8 +355,10 @@ function QueueList({ query, patch }) {
             onRowClick={r => patch({ id: r.id })}
             pagination={{
               page, pageSize, total,
+              totalKnown: list.data?.total !== undefined && list.data?.total !== null,
+              pageCount: queues.length,
               onPage: changePage,
-              onPageSize: size => { setPageSize(size); setPage(1); clearSelection(); }
+              onPageSize: size => { listState.setPageSize(size); clearSelection(); }
             }}
             actions={r => (
               <>
@@ -635,13 +669,24 @@ function LiveTasks() {
   const canCancel = hasPermission('agent:execute');
   const [confirm, setConfirm] = useState(null);
   const [confirmLoading, setConfirmLoading] = useState(false);
+  const listState = useListState(LIVE_LIST_SPEC);
   const tasksRes = useResource(
     () => api.get('/agent-loop/tasks'), [], { pollMs: 6000 });
-  const rows = listOf(tasksRes.data, 'tasks');
+  const allRows = listOf(tasksRes.data, 'tasks');
+  const rows = allRows.filter(r =>
+    (listState.state.status === 'all'
+      || String(r.status || '').toLowerCase() === listState.state.status)
+    && (!listState.state.q
+      || [r.title, r.message, r.runId, r.conversationId]
+        .some(v => String(v || '').toLowerCase()
+          .includes(listState.state.q.toLowerCase()))));
 
   return (
     <Card title="实时任务（Agent Loop）"
-      extra={<span className="muted small">每 6 秒自动刷新 · 共 {formatNumber(rows.length)} 个</span>}>
+      extra={<span className="muted small">每 6 秒自动刷新</span>}>
+      <ListViewTabs spec={LIVE_LIST_SPEC} list={listState} ariaLabel="实时任务视图"
+        loading={tasksRes.loading} error={Boolean(tasksRes.error)} total={rows.length} />
+      <ListFilterBar spec={LIVE_LIST_SPEC} list={listState} label="实时任务筛选" />
       {tasksRes.error && !tasksRes.loading ? (
         <ErrorState error={tasksRes.error} onRetry={() => tasksRes.reload()} />
       ) : (
@@ -693,8 +738,13 @@ function LiveTasks() {
           ]}
           rows={rows} rowKey={r => r.runId || r.conversationId || r.id}
           loading={tasksRes.loading}
-          emptyTitle="暂无实时任务"
-          emptyDescription="对话或批量队列触发的 Agent 循环运行时会显示在这里。"
+          emptyTitle={listState.isFiltered ? '没有符合条件的结果' : '暂无实时任务'}
+          emptyDescription={listState.isFiltered
+            ? '当前搜索/状态筛选下没有实时任务。'
+            : '对话或批量队列触发的 Agent 循环运行时会显示在这里。'}
+          emptyAction={listState.isFiltered ? (
+            <Button size="sm" onClick={() => listState.clearAll()}>清除筛选</Button>
+          ) : null}
           actions={r => (
             <>
               <Button variant="text" size="sm" disabled={!r.conversationId}

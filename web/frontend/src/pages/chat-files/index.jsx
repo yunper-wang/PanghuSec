@@ -13,6 +13,7 @@ import {
   getContent, listFiles, makeDirectory, renameFile, resolvePath, saveContent,
   sourceLabel, uploadFile
 } from './api.js';
+import { ListFilterBar, ListViewTabs, useListState } from '../../components/ListPattern.jsx';
 import '../pages-b.css';
 
 /**
@@ -24,6 +25,33 @@ import '../pages-b.css';
 
 const IMAGE_EXT = /\.(png|jpe?g|gif|webp|bmp|svg|ico|avif)$/i;
 const TEXT_EXT = /\.(txt|md|markdown|json|ya?ml|toml|ini|cfg|conf|log|csv|tsv|xml|html?|css|js|jsx|ts|tsx|py|go|rs|java|c|h|cpp|sh|sql|env)$/i;
+
+/* L24 文件管理：mode/dir 为导航键不入 fields；q/page 复用既有键，
+   conversation/project/source/page_size 新增进 URL */
+const FILES_SPEC = {
+  id: 'L24',
+  fields: [
+    { key: 'q', label: '搜索', type: 'search', zone: 'primary', placeholder: '筛选文件名…' },
+    { key: 'source', label: '来源', type: 'select', zone: 'primary', defaultValue: 'all',
+      width: 150, options: SOURCE_OPTIONS,
+      formatChip: v => `来源：${sourceLabel(v)}` },
+    { key: 'conversation', label: '会话 ID', type: 'text', zone: 'more',
+      placeholder: '会话 ID', width: 170 },
+    { key: 'project', label: '项目 ID', type: 'text', zone: 'more',
+      placeholder: '项目 ID', width: 170 }
+  ],
+  views: [
+    { id: 'all', label: '全部', patch: { source: 'all' }, activeWhen: s => s.source === 'all' },
+    { id: 'upload', label: '手动上传', patch: { source: 'upload' },
+      activeWhen: s => s.source === 'upload' },
+    { id: 'workspace', label: '工作区', patch: { source: 'workspace' },
+      activeWhen: s => s.source === 'workspace' },
+    { id: 'conversation_artifact', label: '对话产物',
+      patch: { source: 'conversation_artifact' },
+      activeWhen: s => s.source === 'conversation_artifact' }
+  ],
+  page: { urlKey: 'page', sizeUrlKey: 'page_size', sizes: [10, 20, 50, 100], defaultSize: 20 }
+};
 
 function dirOf(relativePath) {
   const parts = String(relativePath || '').split('/');
@@ -53,15 +81,16 @@ export default function ChatFilesPage() {
   const [files, setFiles] = useState([]);
   const [folders, setFolders] = useState([]);
   const [total, setTotal] = useState(0);
+  const [totalRaw, setTotalRaw] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [conversation, setConversation] = useState('');
-  const [project, setProject] = useState('');
-  const [source, setSource] = useState('all');
-  const [keyword, setKeyword] = useState(query.q || '');
-  const [appliedKeyword, setAppliedKeyword] = useState(query.q || '');
-  const [page, setPage] = useState(Math.max(1, Number(query.page) || 1));
-  const [pageSize, setPageSize] = useState(20);
+  const listState = useListState(FILES_SPEC);
+  const conversation = listState.state.conversation;
+  const project = listState.state.project;
+  const source = listState.state.source;
+  const keyword = listState.draftKeyword;
+  const appliedKeyword = listState.state.q;
+  const { page, pageSize } = listState;
   const [preview, setPreview] = useState(null);
   const [editor, setEditor] = useState(null); // {item, rename}
   const [mkdir, setMkdir] = useState(null);
@@ -89,6 +118,8 @@ export default function ChatFilesPage() {
       const list = Array.isArray(payload?.files) ? payload.files : [];
       setFiles(list);
       setFolders(Array.isArray(payload?.folders) ? payload.folders : []);
+      setTotalRaw(payload?.total === undefined || payload?.total === null
+        ? null : Number(payload.total));
       setTotal(Number(payload?.total ?? list.length));
       setError(null);
     } catch (err) {
@@ -100,16 +131,13 @@ export default function ChatFilesPage() {
 
   useEffect(() => { load(); }, [load]);
 
-  /* 搜索防抖：输入停顿 350ms 后自动应用并回到第一页 */
-  const searchTimerRef = useRef(null);
-  const onKeywordChange = value => {
-    setKeyword(value);
-    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
-    searchTimerRef.current = setTimeout(() => applySearch(value), 350);
-  };
-  useEffect(() => () => {
-    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
-  }, []);
+  /* 搜索防抖（既有语义）：输入停顿 350ms 后自动应用并回到第一页 */
+  useEffect(() => {
+    if (keyword.trim() === appliedKeyword) return undefined;
+    const timer = setTimeout(() => listState.submitSearch(keyword), 350);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keyword, appliedKeyword]);
 
   const browseRows = useMemo(() => {
     if (mode !== 'browse') return [];
@@ -135,15 +163,7 @@ export default function ChatFilesPage() {
   const setMode = next => patchQuery(
     { mode: next === 'list' ? null : next, dir: null, page: null }, { replace: true });
   const setDir = dir => patchQuery({ dir: dir || null }, { replace: true });
-  const changePage = next => {
-    setPage(next);
-    patchQuery({ page: next > 1 ? String(next) : null }, { replace: true });
-  };
-  const applySearch = value => {
-    setAppliedKeyword(value.trim());
-    setPage(1);
-    patchQuery({ q: value.trim() || null, page: null }, { replace: true });
-  };
+  const changePage = next => listState.setPage(next);
 
   const copyPath = async item => {
     const path = item.relativePath || item.path;
@@ -384,26 +404,24 @@ export default function ChatFilesPage() {
 
       <Card>
         <div>
-          <Toolbar>
-            <SearchInput value={keyword} placeholder="筛选文件名…"
-              ariaLabel="筛选文件名"
-              onChange={onKeywordChange} onSubmit={applySearch} />
-            <Button icon="search" onClick={() => applySearch(keyword)}>搜索</Button>
-            <Input value={conversation} placeholder="会话 ID" style={{ width: 170 }}
-              aria-label="按会话 ID 筛选"
-              onChange={e => { setConversation(e.target.value); setPage(1); }} />
-            <Input value={project} placeholder="项目 ID" style={{ width: 170 }}
-              aria-label="按项目 ID 筛选"
-              onChange={e => { setProject(e.target.value); setPage(1); }} />
-            <Select value={source} options={SOURCE_OPTIONS} style={{ width: 150 }}
-              aria-label="按来源筛选"
-              onChange={e => { setSource(e.target.value); setPage(1); }} />
-            <Toolbar.Spacer />
-            <span className="muted small">
-              {mode === 'browse' ? `当前目录 ${browseRows.length} 项` : `共 ${total} 个文件`}
-            </span>
-            <Button icon="refresh" loading={loading} onClick={load}>刷新</Button>
-          </Toolbar>
+          {mode === 'browse' ? (
+            <ListViewTabs spec={FILES_SPEC} list={listState} ariaLabel="来源视图">
+              <span className="ph3-result-count" role="status" data-list-count>
+                {loading ? '加载中…' : `当前目录 ${browseRows.length} 项`}
+              </span>
+            </ListViewTabs>
+          ) : (
+            <ListViewTabs spec={FILES_SPEC} list={listState} ariaLabel="来源视图"
+              loading={loading} error={error && !files.length ? error : null}
+              total={totalRaw} pageCount={files.length} />
+          )}
+          <ListFilterBar spec={FILES_SPEC} list={listState} label="文件筛选"
+            actions={(
+              <>
+                <Button icon="search" onClick={() => listState.submitSearch()}>搜索</Button>
+                <Button icon="refresh" loading={loading} onClick={load}>刷新</Button>
+              </>
+            )} />
 
           {mode === 'browse' ? (
             <nav aria-label="当前目录路径" style={{
@@ -429,13 +447,18 @@ export default function ChatFilesPage() {
               columns={mode === 'browse' ? browseColumns : listColumns}
               rows={mode === 'browse' ? browseRows : files}
               rowKey={row => row.rowKey || row.relativePath}
-              emptyTitle={mode === 'browse' ? '此文件夹为空' : '暂无文件'}
-              emptyDescription="上传文件或调整筛选条件后重试。"
+              emptyTitle={listState.isFiltered ? '没有符合条件的结果'
+                : mode === 'browse' ? '此文件夹为空' : '暂无文件'}
+              emptyDescription={listState.isFiltered
+                ? '调整或清除筛选条件后再试。' : '上传文件后，这里会显示文件。'}
+              emptyAction={listState.isFiltered ? (
+                <Button size="sm" onClick={listState.clearAll}>清除筛选</Button>
+              ) : undefined}
               actions={row => (row.isDir ? folderActions(row) : fileActions(row))} />
             {mode === 'list' ? (
               <Pagination page={page} pageSize={pageSize} total={total}
                 onPage={changePage}
-                onPageSize={size => { setPageSize(size); changePage(1); }} />
+                onPageSize={listState.setPageSize} />
             ) : null}
           </>
         )}

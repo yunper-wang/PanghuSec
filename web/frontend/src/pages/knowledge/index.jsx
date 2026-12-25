@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, errorMessage, isKnowledgeDisabledError } from '../../lib/http.js';
 import { useAuth } from '../../lib/auth.jsx';
 import { navigate, useQuery } from '../../lib/router.js';
@@ -8,6 +8,7 @@ import {
   MarkdownView, PageHeader, SearchInput, Select, SkeletonRows, Stat, Table,
   Tabs, Tag, Textarea, Toolbar, useToast
 } from '../../components/ui.jsx';
+import { ListFilterBar, ListViewTabs, useListState } from '../../components/ListPattern.jsx';
 import '../pages-b.css';
 
 /**
@@ -20,6 +21,19 @@ const TABS = [
   { key: 'management', label: '知识管理' },
   { key: 'retrieval-logs', label: '检索历史' }
 ];
+
+/* L32 检索历史规格（L31 管理面分类为动态选项，规格在组件内构建） */
+const LOGS_SPEC = {
+  id: 'L32',
+  fields: [
+    { key: 'conversation', urlKey: 'log_conversation', label: '会话 ID', type: 'search',
+      zone: 'primary', placeholder: '按会话 ID 筛选…' },
+    { key: 'limit', urlKey: 'log_limit', label: '显示条数', type: 'select', zone: 'primary',
+      defaultValue: '50', chip: false,
+      options: [20, 50, 100, 200].map(n => ({ value: String(n), label: `最近 ${n} 条` })) }
+  ],
+  views: []
+};
 
 function useLoader(loader, deps, { skip = false } = {}) {
   const [state, setState] = useState({ data: null, loading: !skip, error: null });
@@ -57,11 +71,37 @@ function Management() {
   const { hasPermission } = useAuth();
   const canWrite = hasPermission('knowledge:write');
   const canDelete = hasPermission('knowledge:delete');
-  const [keyword, setKeyword] = useState('');
-  const [applied, setApplied] = useState('');
-  const [category, setCategory] = useState('');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
+  const [query] = useQuery();
+  const categoriesForSpec = useLoader(() => api.get('/knowledge/categories'), []);
+  const specCategoryOptions = useMemo(() => {
+    const opts = (Array.isArray(categoriesForSpec.data?.categories)
+      ? categoriesForSpec.data.categories : [])
+      .map(item => {
+        const value = typeof item === 'string' ? item : (item.name || item.category);
+        return value ? { value, label: value } : null;
+      }).filter(Boolean);
+    // 分类可由用户新建（自由值）：URL 中的未知分类保留为合法筛选，不被白名单清掉
+    const current = query.kb_category || '';
+    if (current && !opts.some(o => o.value === current)) {
+      opts.push({ value: current, label: current });
+    }
+    return opts;
+  }, [categoriesForSpec.data, query.kb_category]);
+  const mgmtSpec = useMemo(() => ({
+    id: 'L31',
+    fields: [
+      { key: 'q', urlKey: 'kb_q', label: '搜索', type: 'search', zone: 'primary',
+        placeholder: '搜索标题或内容…' },
+      { key: 'category', urlKey: 'kb_category', label: '分类', type: 'select', zone: 'primary',
+        options: [{ value: '', label: '全部分类' }, ...specCategoryOptions] }
+    ],
+    views: [],
+    page: { urlKey: 'kb_page', sizeUrlKey: 'kb_page_size', sizes: [10, 20, 50, 100], defaultSize: 20 }
+  }), [specCategoryOptions]);
+  const listState = useListState(mgmtSpec);
+  const applied = listState.state.q;
+  const category = listState.state.category;
+  const { page, pageSize } = listState;
   const [editor, setEditor] = useState(null);
   const [detail, setDetail] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
@@ -79,7 +119,7 @@ function Management() {
     [category, applied, page, pageSize]
   );
   const stats = useLoader(() => api.get('/knowledge/stats'), []);
-  const categories = useLoader(() => api.get('/knowledge/categories'), []);
+  const categories = categoriesForSpec;
   const indexStatus = useLoader(() => api.get('/knowledge/index-status'), []);
 
   const reloadAll = useCallback(() => {
@@ -88,7 +128,9 @@ function Management() {
   }, [list.reload, stats.reload, categories.reload, indexStatus.reload]);
 
   const rows = Array.isArray(list.data?.items) ? list.data.items : [];
-  const total = Number(list.data?.total ?? rows.length) || 0;
+  const totalRaw = list.data?.total === undefined || list.data?.total === null
+    ? null : Number(list.data.total);
+  const total = totalRaw ?? rows.length;
   // 未启用信号：成功响应 enabled:false，或后端 disabled 错误（真实后端
   // /knowledge/stats 等直接抛「knowledge is disabled…」）。属配置状态，
   // 展示未启用空状态，不报加载失败；其余错误仍按失败处理。
@@ -212,7 +254,7 @@ function Management() {
           value={disabled ? '—' : indexStatus.loading && !indexStatus.data ? '…' : formatNumber(indexStatus.data?.pending_items ?? 0)} />
       </div>
 
-      <Card title={`知识条目（${total}）`} extra={(
+      <Card title={`知识条目${totalRaw === null ? '' : `（${totalRaw}）`}`} extra={(
         <Toolbar>
           <Button icon="refresh" loading={list.loading} onClick={reloadAll}>刷新</Button>
           <Button icon="search" onClick={() => setSearchOpen(true)}>检索测试</Button>
@@ -261,20 +303,20 @@ function Management() {
           ) : null}
         </Toolbar>
       )}>
-        <div>
-          <Toolbar>
-            <SearchInput value={keyword} placeholder="搜索标题或内容…" ariaLabel="搜索知识条目"
-              onChange={setKeyword}
-              onSubmit={v => { setPage(1); setApplied(v.trim()); }} />
-            <Button icon="search" onClick={() => { setPage(1); setApplied(keyword.trim()); }}>搜索</Button>
-            <Select value={category} placeholder="全部分类" options={categoryOptions}
-              aria-label="按分类筛选"
-              onChange={e => { setCategory(e.target.value); setPage(1); }} />
-            {partialStatsError ? (
-              <span className="muted small">部分统计加载失败，条目列表不受影响。</span>
-            ) : null}
-          </Toolbar>
-        </div>
+        <ListViewTabs spec={mgmtSpec} list={listState} ariaLabel="知识管理"
+          loading={list.loading}
+          error={listError && !list.data ? listError : null}
+          total={disabled ? undefined : totalRaw}
+          pageCount={disabled ? undefined : rows.length} />
+        <ListFilterBar spec={mgmtSpec} list={listState} label="知识条目筛选"
+          actions={(
+            <>
+              <Button icon="search" onClick={() => listState.submitSearch()}>搜索</Button>
+              {partialStatsError ? (
+                <span className="muted small">部分统计加载失败，条目列表不受影响。</span>
+              ) : null}
+            </>
+          )} />
         {listError && !list.loading ? (
           <ErrorState error={listError} onRetry={list.reload} />
         ) : (
@@ -289,10 +331,15 @@ function Management() {
             ]}
             rows={rows} rowKey={row => row.id || row.filePath || row.title}
             loading={list.loading}
-            emptyTitle={disabled ? '知识库未启用' : '暂无知识条目'}
+            emptyTitle={disabled ? '知识库未启用'
+              : listState.isFiltered ? '没有符合条件的结果' : '暂无知识条目'}
             emptyDescription={disabled
               ? '在系统设置的知识库分区开启并配置嵌入模型后，即可新建或导入知识条目。'
-              : canWrite ? '新建条目或导入文档后，这里会显示知识内容。' : '当前账号只能查看，暂无可显示的条目。'}
+              : listState.isFiltered ? '调整或清除筛选条件后再试。'
+                : canWrite ? '新建条目或导入文档后，这里会显示知识内容。' : '当前账号只能查看，暂无可显示的条目。'}
+            emptyAction={!disabled && listState.isFiltered ? (
+              <Button size="sm" onClick={listState.clearAll}>清除筛选</Button>
+            ) : undefined}
             actions={row => (
               <>
                 <Button variant="text" size="sm" onClick={() => setDetail(row)}>详情</Button>
@@ -300,8 +347,9 @@ function Management() {
                 {canDelete ? <Button variant="text" size="sm" className="danger" onClick={() => setConfirmDelete(row)}>删除</Button> : null}
               </>
             )}
-            pagination={{ page, pageSize, total, onPage: setPage,
-              onPageSize: size => { setPageSize(size); setPage(1); } }}
+            pagination={{ page, pageSize, total, totalKnown: totalRaw !== null,
+              pageCount: rows.length, onPage: listState.setPage,
+              onPageSize: listState.setPageSize }}
           />
         )}
       </Card>
@@ -440,9 +488,9 @@ function RetrievalLogs() {
   const toast = useToast();
   const { hasPermission } = useAuth();
   const canDelete = hasPermission('knowledge:delete');
-  const [conversationId, setConversationId] = useState('');
-  const [applied, setApplied] = useState('');
-  const [limit, setLimit] = useState(50);
+  const listState = useListState(LOGS_SPEC);
+  const applied = listState.state.conversation;
+  const limit = Number(listState.state.limit);
   const [detail, setDetail] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -452,23 +500,21 @@ function RetrievalLogs() {
     [applied, limit]
   );
   const rows = Array.isArray(logs.data?.logs) ? logs.data.logs : [];
-  const total = Number(logs.data?.total ?? rows.length) || 0;
+  const totalRaw = logs.data?.total === undefined || logs.data?.total === null
+    ? null : Number(logs.data.total);
 
   return (
-    <Card title={`检索历史（${total}）`} extra={(
+    <Card title={`检索历史${totalRaw === null ? '' : `（${totalRaw}）`}`} extra={(
       <Button icon="refresh" loading={logs.loading} onClick={logs.reload}>刷新</Button>
     )}>
-      <div>
-        <Toolbar>
-          <SearchInput value={conversationId} placeholder="按会话 ID 筛选…"
-              ariaLabel="按会话 ID 筛选"
-              onChange={setConversationId} onSubmit={v => setApplied(v.trim())} />
-          <Button icon="search" onClick={() => setApplied(conversationId.trim())}>筛选</Button>
-          {applied ? <Button onClick={() => { setConversationId(''); setApplied(''); }}>清除</Button> : null}
-          <Select value={limit} aria-label="显示条数" onChange={e => setLimit(Number(e.target.value))}
-            options={[20, 50, 100, 200].map(n => ({ value: n, label: `最近 ${n} 条` }))} />
-        </Toolbar>
-      </div>
+      <ListViewTabs spec={LOGS_SPEC} list={listState} ariaLabel="检索历史"
+        loading={logs.loading}
+        error={logs.error && !logs.data && !isKnowledgeDisabledError(logs.error) ? logs.error : null}
+        total={totalRaw} pageCount={rows.length} />
+      <ListFilterBar spec={LOGS_SPEC} list={listState} label="检索历史筛选"
+        actions={(
+          <Button icon="search" onClick={() => listState.submitSearch()}>筛选</Button>
+        )} />
       {logs.error && !logs.loading && isKnowledgeDisabledError(logs.error) ? (
         <div>
           <Alert tone="info"
@@ -500,7 +546,13 @@ function RetrievalLogs() {
               render: row => formatTime(row.createdAt || row.created_at) }
           ]}
           rows={rows} rowKey={row => row.id} loading={logs.loading}
-          emptyTitle="暂无检索历史" emptyDescription="对话中触发知识检索后，记录会出现在这里。"
+          emptyTitle={listState.isFiltered ? '没有符合条件的结果' : '暂无检索历史'}
+          emptyDescription={listState.isFiltered
+            ? '调整或清除筛选条件后再试。'
+            : '对话中触发知识检索后，记录会出现在这里。'}
+          emptyAction={listState.isFiltered ? (
+            <Button size="sm" onClick={listState.clearAll}>清除筛选</Button>
+          ) : undefined}
           actions={row => (
             <>
               <Button variant="text" size="sm" onClick={() => setDetail(row)}>详情</Button>

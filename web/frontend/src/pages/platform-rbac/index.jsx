@@ -9,6 +9,7 @@ import {
   Tabs, Tag, Textarea, Toolbar, useToast
 } from '../../components/ui.jsx';
 import { PERMISSION_KEYS, PermissionPicker } from '../roles-management/index.jsx';
+import { ListFilterBar, ListViewTabs, useListState } from '../../components/ListPattern.jsx';
 import '../pages-b.css';
 
 /**
@@ -40,6 +41,17 @@ function useLoader(loader, deps) {
   }, deps);
   useEffect(() => { load(); }, [load]);
   return { ...state, reload: load };
+}
+
+/* 即时客户端过滤 + 防抖写 URL */
+function useInstantSearch(listState) {
+  const { draftKeyword, state } = listState;
+  useEffect(() => {
+    if (draftKeyword.trim() === state.q) return undefined;
+    const timer = setTimeout(() => listState.submitSearch(draftKeyword), 400);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftKeyword, state.q]);
 }
 
 export default function PlatformRbacPage() {
@@ -85,10 +97,128 @@ export default function PlatformRbacPage() {
     }).filter(o => o.value);
   }, [metadata.data]);
 
+  /* L38/L39/L40 v3 列表模式：三面全量已加载，客户端筛选；urlKey 面内前缀防串扰。
+     动态选项（scope/角色）注入当前 URL 值，避免选项未加载时被白名单清掉。 */
+  const rolesSpec = useMemo(() => ({
+    id: 'L38',
+    fields: [
+      { key: 'q', urlKey: 'r_q', label: '搜索', type: 'search', zone: 'primary',
+        placeholder: '搜索角色…' },
+      { key: 'scope', urlKey: 'r_scope', label: '数据范围', type: 'select', zone: 'primary',
+        defaultValue: 'all_scopes',
+        options: [
+          { value: 'all_scopes', label: '全部范围' },
+          ...scopeOptions,
+          ...(query.r_scope && query.r_scope !== 'all_scopes'
+            && !scopeOptions.some(o => o.value === query.r_scope)
+            ? [{ value: query.r_scope, label: SCOPE_LABELS[query.r_scope] || query.r_scope }] : [])
+        ],
+        formatChip: v => `数据范围：${SCOPE_LABELS[v] || v}` }
+    ],
+    views: [
+      { id: 'all', label: '全部', patch: { scope: 'all_scopes' },
+        activeWhen: s => s.scope === 'all_scopes' },
+      ...scopeOptions.map(o => ({
+        id: o.value, label: o.label, patch: { scope: o.value },
+        activeWhen: s => s.scope === o.value
+      }))
+    ]
+  }), [scopeOptions, query.r_scope]);
+  const usersSpec = useMemo(() => ({
+    id: 'L39',
+    fields: [
+      { key: 'q', urlKey: 'u_q', label: '搜索', type: 'search', zone: 'primary',
+        placeholder: '搜索成员或角色…' },
+      { key: 'enabled', urlKey: 'u_enabled', label: '状态', type: 'select', zone: 'primary',
+        defaultValue: 'all',
+        options: [
+          { value: 'all', label: '全部状态' },
+          { value: 'enabled', label: '已启用' },
+          { value: 'disabled', label: '已禁用' }
+        ] },
+      { key: 'role', urlKey: 'u_role', label: '角色', type: 'select', zone: 'more',
+        options: [
+          { value: '', label: '全部角色' },
+          ...roleRows.map(r => ({ value: String(r.id), label: r.name || String(r.id) })),
+          ...(query.u_role && !roleRows.some(r => String(r.id) === query.u_role)
+            ? [{ value: query.u_role, label: query.u_role }] : [])
+        ],
+        formatChip: v => `角色：${roleRows.find(r => String(r.id) === v)?.name || v}` }
+    ],
+    views: [
+      { id: 'all', label: '全部', patch: { enabled: 'all' }, activeWhen: s => s.enabled === 'all' },
+      { id: 'enabled', label: '已启用', patch: { enabled: 'enabled' },
+        activeWhen: s => s.enabled === 'enabled' },
+      { id: 'disabled', label: '已禁用', patch: { enabled: 'disabled' },
+        activeWhen: s => s.enabled === 'disabled' }
+    ]
+  }), [roleRows, query.u_role]);
+  const grantsSpec = useMemo(() => ({
+    id: 'L40',
+    fields: [
+      { key: 'q', urlKey: 'g_q', label: '搜索', type: 'search', zone: 'primary',
+        placeholder: '搜索资源或成员…' },
+      { key: 'type', urlKey: 'g_type', label: '资源类型', type: 'select', zone: 'primary',
+        defaultValue: 'all',
+        options: [
+          { value: 'all', label: '全部类型' },
+          ...RESOURCE_TYPES.map(([value, label]) => ({ value, label }))
+        ],
+        formatChip: v => `资源类型：${resourceTypeLabel(v)}` }
+    ],
+    views: [
+      { id: 'all', label: '全部', patch: { type: 'all' }, activeWhen: s => s.type === 'all' },
+      ...RESOURCE_TYPES.map(([value, label]) => ({
+        id: value, label, patch: { type: value }, activeWhen: s => s.type === value
+      }))
+    ]
+  }), []);
+  const rolesList = useListState(rolesSpec);
+  const usersList = useListState(usersSpec);
+  const grantsList = useListState(grantsSpec);
+  useInstantSearch(rolesList);
+  useInstantSearch(usersList);
+  useInstantSearch(grantsList);
+
   const roleNames = useMemo(
     () => new Map(roleRows.map(role => [role.id, role.name || role.id])), [roleRows]);
   const userNames = useMemo(
     () => new Map(userRows.map(user => [user.id, user.display_name || user.username || user.id])), [userRows]);
+
+  const filteredRoles = useMemo(() => {
+    const needle = rolesList.draftKeyword.trim().toLowerCase();
+    return roleRows.filter(row => {
+      if (rolesList.state.scope !== 'all_scopes' && row.scope !== rolesList.state.scope) return false;
+      if (!needle) return true;
+      return [row.name, row.id, row.description]
+        .some(v => String(v || '').toLowerCase().includes(needle));
+    });
+  }, [roleRows, rolesList.draftKeyword, rolesList.state.scope]);
+  const filteredUsers = useMemo(() => {
+    const needle = usersList.draftKeyword.trim().toLowerCase();
+    return userRows.filter(row => {
+      if (usersList.state.enabled === 'enabled' && row.enabled === false) return false;
+      if (usersList.state.enabled === 'disabled' && row.enabled !== false) return false;
+      if (usersList.state.role
+        && !(Array.isArray(row.roles) && row.roles.map(String).includes(usersList.state.role))) return false;
+      if (!needle) return true;
+      const roleText = (Array.isArray(row.roles) ? row.roles : [])
+        .map(id => roleNames.get(id) || id).join(' ');
+      return [row.username, row.display_name, roleText]
+        .some(v => String(v || '').toLowerCase().includes(needle));
+    });
+  }, [userRows, usersList.draftKeyword, usersList.state.enabled, usersList.state.role, roleNames]);
+  const filteredGrants = useMemo(() => {
+    const needle = grantsList.draftKeyword.trim().toLowerCase();
+    return assignmentRows.filter(row => {
+      const type = row.resourceType || row.resource_type;
+      if (grantsList.state.type !== 'all' && type !== grantsList.state.type) return false;
+      if (!needle) return true;
+      const member = userNames.get(row.userId || row.user_id) || row.userId || row.user_id;
+      return [row.resourceLabel, row.resourceId, row.resource_id, member, resourceTypeLabel(type)]
+        .some(v => String(v || '').toLowerCase().includes(needle));
+    });
+  }, [assignmentRows, grantsList.draftKeyword, grantsList.state.type, userNames]);
 
   const reloadAll = () => { metadata.reload(); roles.reload(); users.reload(); assignments.reload(); };
 
@@ -144,6 +274,10 @@ export default function PlatformRbacPage() {
             新建角色
           </Button>
         ) : null}>
+          <ListViewTabs spec={rolesSpec} list={rolesList} ariaLabel="平台角色视图"
+            loading={roles.loading} error={roles.error && !roles.data ? roles.error : null}
+            total={filteredRoles.length} />
+          <ListFilterBar spec={rolesSpec} list={rolesList} label="平台角色筛选" />
           {roles.error && !roles.loading ? <ErrorState error={roles.error} onRetry={roles.reload} /> : (
             <Table
               columns={[
@@ -160,8 +294,13 @@ export default function PlatformRbacPage() {
                 { key: 'permissions', label: '权限键', width: 110,
                   render: row => `${Array.isArray(row.permissions) ? row.permissions.length : 0} 个` }
               ]}
-              rows={roleRows} rowKey={row => row.id} loading={roles.loading}
-              emptyTitle="暂无平台角色" emptyDescription="新建角色后，可为其勾选权限键与数据范围。"
+              rows={filteredRoles} rowKey={row => row.id} loading={roles.loading}
+              emptyTitle={rolesList.isFiltered || rolesList.draftKeyword ? '没有符合条件的结果' : '暂无平台角色'}
+              emptyDescription={rolesList.isFiltered || rolesList.draftKeyword
+                ? '调整或清除筛选条件后再试。' : '新建角色后，可为其勾选权限键与数据范围。'}
+              emptyAction={rolesList.isFiltered ? (
+                <Button size="sm" onClick={rolesList.clearAll}>清除筛选</Button>
+              ) : undefined}
               actions={row => (
                 <>
                   <Button variant="text" size="sm"
@@ -194,6 +333,10 @@ export default function PlatformRbacPage() {
             form: { username: '', display_name: '', password: '', enabled: true, roles: [] }
           })}>添加成员</Button>
         ) : null}>
+          <ListViewTabs spec={usersSpec} list={usersList} ariaLabel="成员视图"
+            loading={users.loading} error={users.error && !users.data ? users.error : null}
+            total={filteredUsers.length} />
+          <ListFilterBar spec={usersSpec} list={usersList} label="成员筛选" />
           {users.error && !users.loading ? <ErrorState error={users.error} onRetry={users.reload} /> : (
             <Table
               columns={[
@@ -224,8 +367,13 @@ export default function PlatformRbacPage() {
                   row.enabled === false ? <Tag>已禁用</Tag> : <Tag tone="success" dot>已启用</Tag>
                 ) }
               ]}
-              rows={userRows} rowKey={row => row.id} loading={users.loading}
-              emptyTitle="暂无成员" emptyDescription="添加成员后，可为其分配角色与资源。"
+              rows={filteredUsers} rowKey={row => row.id} loading={users.loading}
+              emptyTitle={usersList.isFiltered || usersList.draftKeyword ? '没有符合条件的结果' : '暂无成员'}
+              emptyDescription={usersList.isFiltered || usersList.draftKeyword
+                ? '调整或清除筛选条件后再试。' : '添加成员后，可为其分配角色与资源。'}
+              emptyAction={usersList.isFiltered ? (
+                <Button size="sm" onClick={usersList.clearAll}>清除筛选</Button>
+              ) : undefined}
               actions={row => (
                 <>
                   <Button variant="text" size="sm"
@@ -273,6 +421,11 @@ export default function PlatformRbacPage() {
         <Card title="资源授权（数据范围）" extra={canWrite ? (
           <Button variant="primary" icon="plus" onClick={() => setGrantOpen(true)}>添加授权</Button>
         ) : null}>
+          <ListViewTabs spec={grantsSpec} list={grantsList} ariaLabel="资源授权视图"
+            loading={assignments.loading}
+            error={assignments.error && !assignments.data ? assignments.error : null}
+            total={filteredGrants.length} />
+          <ListFilterBar spec={grantsSpec} list={grantsList} label="资源授权筛选" />
           {assignments.error && !assignments.loading ? (
             <ErrorState error={assignments.error} onRetry={assignments.reload} />
           ) : (
@@ -287,9 +440,14 @@ export default function PlatformRbacPage() {
                 { key: 'createdAt', label: '授权时间', width: 170,
                   render: row => formatTime(row.createdAt || row.created_at) }
               ]}
-              rows={assignmentRows} rowKey={row => row.id} loading={assignments.loading}
-              emptyTitle="暂无资源授权"
-              emptyDescription="数据范围为「已分配数据」的成员，只能看到在此授权给他的资源。"
+              rows={filteredGrants} rowKey={row => row.id} loading={assignments.loading}
+              emptyTitle={grantsList.isFiltered || grantsList.draftKeyword ? '没有符合条件的结果' : '暂无资源授权'}
+              emptyDescription={grantsList.isFiltered || grantsList.draftKeyword
+                ? '调整或清除筛选条件后再试。'
+                : '数据范围为「已分配数据」的成员，只能看到在此授权给他的资源。'}
+              emptyAction={grantsList.isFiltered ? (
+                <Button size="sm" onClick={grantsList.clearAll}>清除筛选</Button>
+              ) : undefined}
               actions={row => (
                 <>
                   <Button variant="text" size="sm"

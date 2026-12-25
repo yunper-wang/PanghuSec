@@ -100,7 +100,7 @@ export function PlanDrawer({ planState, channels, onClose, onConfirmed }) {
             {llmDeclared ? (
               <div style={{ marginTop: 18 }}>
                 <Checkbox checked={autoBindLLM} onChange={setAutoBindLLM}
-                  label="自动绑定 CSAI 模型通道（复用平台模型设置）" />
+                  label="自动绑定平台模型通道（复用平台模型设置）" />
                 {!llmCompatible ? (
                   <Alert tone="warning">
                     默认模型通道协议与插件声明不兼容，自动绑定可能失败；可先取消勾选，安装后在详情中手动绑定。
@@ -773,7 +773,7 @@ export function DetailDrawer({ target, channels, canManage, onClose, onChanged }
                   {detail.permissions ? (
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 14 }}>
                       <Tag>持久化数据卷：{detail.permissions.persistentData ? '是' : '否'}</Tag>
-                      <Tag>CSAI 模型网关：{detail.permissions.modelGateway ? '是' : '否'}</Tag>
+                      <Tag>平台模型网关：{detail.permissions.modelGateway ? '是' : '否'}</Tag>
                       {(detail.permissions.egress || []).map(e => (
                         <Tag key={e} tone="brand">{e}</Tag>
                       ))}
@@ -846,8 +846,8 @@ export function DetailDrawer({ target, channels, canManage, onClose, onChanged }
                     <Select value={llmMode} disabled={!canManage}
                       onChange={e => setLlmMode(e.target.value)}
                       options={[
-                        { value: 'follow_default', label: '跟随 CSAI 默认模型通道' },
-                        { value: 'channel', label: '指定 CSAI 模型通道' },
+                        { value: 'follow_default', label: '跟随平台默认模型通道' },
+                        { value: 'channel', label: '指定平台模型通道' },
                         { value: 'disabled', label: '关闭模型托管' }
                       ]} />
                   </Field>

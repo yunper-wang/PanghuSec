@@ -15,8 +15,10 @@ import {
   applyStreamEvent, createStreamState, formatElapsed, isRunPersisted,
   terminalRunEvent
 } from './stream.js';
-import { BlocksView, HitlCard, MessageView } from './blocks.jsx';
+import { AgentAvatar, BlocksView, HitlCard, MessageView } from './blocks.jsx';
 import AttackChainView from './attack-chain.jsx';
+import { BrandMark } from '../../layout/LoginPage.jsx';
+import './chat.css';
 
 /**
  * 对话（契约盘点 §5 chat / §6.1）：会话列表 + 消息流 + 流式发送。
@@ -45,9 +47,9 @@ const HITL_MODES = [
 ];
 const PAGE_SIZE = 50;
 const EXAMPLE_PROMPTS = [
-  '帮我梳理当前项目的资产与已确认漏洞，按风险排序给出下一步建议',
-  '总结最近一次测评的关键发现与证据，列出待复测项',
-  '解释一个常见 Web 漏洞的成因、影响与修复方法'
+  '对目标 example.com 做一轮资产梳理，列出开放端口与服务版本',
+  '复测上次的高危漏洞，确认是否已修复并给出证据',
+  '检查当前项目的登录接口是否存在弱口令与爆破防护缺失'
 ];
 
 function Highlighted({ text, query }) {
@@ -59,7 +61,7 @@ function Highlighted({ text, query }) {
   return (
     <>
       {value.slice(0, idx)}
-      <mark style={{ background: 'var(--warning-soft)', color: 'inherit', padding: '0 1px', borderRadius: 2 }}>
+      <mark className="chat-mark">
         {value.slice(idx, idx + q.length)}
       </mark>
       {value.slice(idx + q.length)}
@@ -148,7 +150,13 @@ function flattenConversations(payload) {
 
 function stored(key, fallback) {
   try {
-    const raw = localStorage.getItem(key);
+    // PanghuSec 品牌迁移：新键 panghusec-* 优先，旧键 cyberstrike-*/csai-* 兜底读，
+    // 写入只写新键（见 store 调用处），不丢用户既有偏好。
+    let raw = localStorage.getItem(key);
+    if (!raw && key.startsWith('panghusec-')) {
+      raw = localStorage.getItem(key.replace('panghusec-', 'cyberstrike-'))
+        || localStorage.getItem(key.replace('panghusec-', 'csai-'));
+    }
     if (!raw) return fallback;
     // 旧版 mode/role 经 useLocalStorage 以 JSON 编码存储（带引号），
     // 原样发送会变成 orchestration:'"deep"' 被后端拒绝，须解码。
@@ -160,7 +168,14 @@ function stored(key, fallback) {
   } catch { return fallback; }
 }
 function store(key, value) {
-  try { localStorage.setItem(key, value); } catch { /* 存储不可用时静默 */ }
+  try {
+    localStorage.setItem(key, value);
+    // 迁移收尾：清旧键，避免旧值在新键被清后「复活」
+    if (key.startsWith('panghusec-')) {
+      localStorage.removeItem(key.replace('panghusec-', 'cyberstrike-'));
+      localStorage.removeItem(key.replace('panghusec-', 'csai-'));
+    }
+  } catch { /* 存储不可用时静默 */ }
 }
 
 export default function ChatPage() {
@@ -204,17 +219,17 @@ export default function ChatPage() {
   const [input, setInput] = useState('');
   const [attachments, setAttachments] = useState([]);
   const [mode, setMode] = useState(() => {
-    const v = stored('csai-chat-agent-mode', 'single');
+    const v = stored('panghusec-chat-agent-mode', 'single');
     return MODES.some(o => o.value === v) ? v : 'single';
   });
-  const [role, setRole] = useState(() => stored('csai-chat-role', ''));
-  const [channel, setChannel] = useState(() => stored('cyberstrike-chat-ai-channel', ''));
+  const [role, setRole] = useState(() => stored('panghusec-chat-role', ''));
+  const [channel, setChannel] = useState(() => stored('panghusec-chat-ai-channel', ''));
   const [reasoningMode, setReasoningMode] = useState(() => {
-    const v = stored('cyberstrike-chat-reasoning-mode', 'default');
+    const v = stored('panghusec-chat-reasoning-mode', 'default');
     return REASONING_MODES.some(o => o.value === v) ? v : 'default';
   });
   const [reasoningEffort, setReasoningEffort] = useState(() => {
-    const v = stored('cyberstrike-chat-reasoning-effort', '');
+    const v = stored('panghusec-chat-reasoning-effort', '');
     return REASONING_EFFORTS.includes(v) ? v : '';
   });
   const [configLoaded, setConfigLoaded] = useState(false);
@@ -237,6 +252,7 @@ export default function ChatPage() {
   const [busyAction, setBusyAction] = useState(false);
   const [showToBottom, setShowToBottom] = useState(false);
   const [sessCollapsed, setSessCollapsed] = useState(false);
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [dragOver, setDragOver] = useState(false);
   const nearBottomRef = useRef(true);
 
@@ -301,7 +317,7 @@ export default function ChatPage() {
             .filter(Boolean);
           const valid = !prev || prev.trim() === '默认' || names.includes(prev.trim());
           if (valid) return prev.trim() === '默认' ? '' : prev;
-          store('csai-chat-role', '');
+          store('panghusec-chat-role', '');
           return '';
         });
       })
@@ -546,7 +562,7 @@ export default function ChatPage() {
     const title = detail?.title || '对话导出';
     const lines = [`# ${title}`, ''];
     for (const m of messages) {
-      lines.push(`## ${m.role === 'user' ? '我' : '智能体'}`, '', String(m.content || ''), '');
+      lines.push(`## ${m.role === 'user' ? '我' : 'PanghuSec 智能体'}`, '', String(m.content || ''), '');
     }
     const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -1011,6 +1027,17 @@ export default function ChatPage() {
     p => String(p.id) === String(detail?.projectId || detail?.project_id || ''))?.name
     || conversations.find(c => String(c.id) === conversationId)?._group || '';
 
+  // 顶部作业上下文条（v2 版式）：只读反射当前模式/通道/角色/审核选择，
+  // 数据全部来自既有状态，不新增请求、不改变发送逻辑。
+  const stripPrefix = (label, prefix) => String(label || '').replace(prefix, '');
+  const contextMode = stripPrefix(MODES.find(o => o.value === mode)?.label, '模式：');
+  const contextChannel = stripPrefix(
+    channelOptions.find(o => o.value === effectiveChannel)?.label, '通道：');
+  const contextRole = stripPrefix(
+    roleOptions.find(o => o.value === role)?.label || '角色：默认', '角色：');
+  const contextHitl = stripPrefix(
+    HITL_MODES.find(o => o.value === hitlMode)?.label, '人工审核：');
+
   if (!canRead) {
     return (
       <div>
@@ -1025,6 +1052,35 @@ export default function ChatPage() {
 
   return (
     <div className="chat-page">
+      {/* 顶部作业上下文条：当前会话 + 模式/通道/角色/审核 + 会话级动作
+          （取代旧线程头，攻击链/导出入口与逻辑不变） */}
+      <div className="chat-context-bar">
+        <div className="chat-context-main">
+          <span className="chat-context-mark" aria-hidden="true">
+            <Icon name="terminal" size={16} />
+          </span>
+          <span className="chat-context-titles">
+            <span className="chat-thread-title"
+              title={detail?.title || undefined}>
+              {detail?.title || (conversationId ? '加载会话…' : '新对话')}
+            </span>
+          </span>
+          {threadProjectName ? <span className="chat-proj-tag">{threadProjectName}</span> : null}
+          {(sending || confirming) ? (
+            <span className="msg-live-badge" role="status">
+              <span className="thinking-dots" aria-hidden="true"><i /><i /><i /></span>
+              生成中
+            </span>
+          ) : null}
+        </div>
+        {conversationId ? (
+          <span className="chat-thread-actions">
+            <Button variant="ghost" size="sm" icon="graph" onClick={() => loadAttackChain(false)}>攻击链</Button>
+            <Button variant="ghost" size="sm" icon="download" onClick={exportMarkdown}>导出</Button>
+          </span>
+        ) : null}
+      </div>
+
       {activeTasks.length > 0 ? (
         <div className="chat-active-strip" role="status">
           <span className="run-dot" aria-hidden="true" />
@@ -1045,7 +1101,10 @@ export default function ChatPage() {
         {/* 会话列表：极简行 + 时间分组 */}
         <section className={`chat-sessions${sessCollapsed ? ' sess-collapsed' : ''}`} aria-label="会话列表">
           <div className="chat-sess-head">
-            <h1 className="chat-sess-title-h">对话</h1>
+            <span className="chat-sess-titles">
+              <h1 className="chat-sess-title-h">对话</h1>
+              <span className="chat-sess-count">{convTotal} 个会话</span>
+            </span>
             <button type="button" className="icon-btn chat-sess-collapse"
               aria-expanded={!sessCollapsed}
               aria-label={sessCollapsed ? '展开会话列表' : '折叠会话列表'}
@@ -1197,28 +1256,16 @@ export default function ChatPage() {
 
         {/* 消息流 + 输入坞 */}
         <section className="chat-thread" aria-label="对话内容">
-          <div className="chat-thread-head">
-            {detail?.title ? (
-              <>
-                <span className="chat-thread-title" title={detail.title}>{detail.title}</span>
-                {threadProjectName ? <span className="chat-proj-tag">{threadProjectName}</span> : null}
-              </>
-            ) : <span className="meta">{conversationId ? '加载会话…' : '新对话'}</span>}
-            {conversationId ? (
-              <span className="chat-thread-actions">
-                <Button variant="ghost" size="sm" icon="graph" onClick={() => loadAttackChain(false)}>攻击链</Button>
-                <Button variant="ghost" size="sm" icon="download" onClick={exportMarkdown}>导出</Button>
-              </span>
-            ) : null}
-          </div>
           <div className="chat-scroll-wrap">
           <div className="chat-scroll" ref={scrollRef} onScroll={onThreadScroll}>
-            <div className="chat-column">
+            <div className={`chat-column${messages.length || live ? ' has-timeline' : ''}`}>
               {detailLoading && !messages.length ? <SkeletonRows rows={6} />
                 : detailError && !messages.length ? (
                   <ErrorState error={detailError} onRetry={() => loadDetail(conversationId)} />
                 ) : !conversationId && !messages.length && !live ? (
-                  <div>
+                  <div className="chat-empty-hero">
+                    <span className="chat-hero-mark" aria-hidden="true"><BrandMark size={64} /></span>
+                    <p className="chat-hero-slogan">把目标交给胖虎，工具链逐步推进，证据全程留痕。</p>
                     <Empty icon="chat" title="开始一次新对话"
                       description="在下方输入目标或问题，智能体将调用工具逐步完成；也可以从左侧选择历史会话继续，或点选示例填入输入框（不会自动发送）。" />
                     <div className="chat-examples">
@@ -1251,12 +1298,19 @@ export default function ChatPage() {
                         onDeleteTurn={setDeleteTurnTarget} />
                     ))}
                     {live ? (
-                      <div className="msg">
+                      <div className="msg msg-agent msg-live">
+                        <span className="msg-node msg-node-agent" aria-hidden="true">
+                          <AgentAvatar size={38} />
+                        </span>
+                        <div className="msg-body">
                         <div className="msg-head">
-                          <span className="msg-agent-mark" aria-hidden="true">
-                            <Icon name="shield" size={13} strokeWidth={2.2} />
-                          </span>
-                          <span className="msg-agent-name">智能体</span>
+                          <span className="msg-agent-name">PanghuSec 智能体</span>
+                          {(sending || confirming) ? (
+                            <span className="msg-live-badge" role="status">
+                              <span className="thinking-dots" aria-hidden="true"><i /><i /><i /></span>
+                              生成中
+                            </span>
+                          ) : null}
                           {(sending || confirming)
                             && (live.statusText || live.startedAt) ? (
                               <span className="msg-time">
@@ -1283,9 +1337,9 @@ export default function ChatPage() {
                           </p>
                         ) : null}
                         {(sending || confirming) && !live.text && !live.blocks.length ? (
-                          <p className="muted" style={{ marginTop: 6 }}>
-                            <Icon name="refresh" size={15} className="spin" />
-                            {' '}{live.statusText || '正在思考…'}
+                          <p className="chat-thinking" role="status">
+                            <span className="thinking-dots" aria-hidden="true"><i /><i /><i /></span>
+                            {live.statusText || '正在思考…'}
                           </p>
                         ) : null}
                         {live.usage ? (
@@ -1301,6 +1355,7 @@ export default function ChatPage() {
                             </div>
                           </details>
                         ) : null}
+                        </div>
                       </div>
                     ) : null}
                   </>
@@ -1337,19 +1392,29 @@ export default function ChatPage() {
                   {streamNotice.text}
                 </Alert>
               ) : null}
-              <div className="chat-pills" role="group" aria-label="对话设置">
+              {/* 底部作业台：模式/角色/通道/推理/审核与输入区整合为一体面板 */}
+              <div className="chat-console">
+              <div className="chat-pills chat-console-bar" role="group" aria-label="对话设置">
+                <span className="chat-console-summary" role="status">
+                  {contextMode} · {contextChannel} · {hitlMode !== 'off' ? '需审批' : '免审批'}
+                </span>
                 <PillSelect value={mode} options={MODES} ariaLabel="执行模式" disabled={sending}
-                  onChange={e => { setMode(e.target.value); store('csai-chat-agent-mode', e.target.value); }} />
+                  onChange={e => { setMode(e.target.value); store('panghusec-chat-agent-mode', e.target.value); }} />
                 <PillSelect value={rolesLoaded && role && !roleOptions.some(o => o.value === role) ? '' : role} options={roleOptions} ariaLabel="角色" disabled={sending}
-                  onChange={e => { setRole(e.target.value); store('csai-chat-role', e.target.value); }} />
+                  onChange={e => { setRole(e.target.value); store('panghusec-chat-role', e.target.value); }} />
                 <PillSelect value={configLoaded ? effectiveChannel : channel} options={channelOptions} ariaLabel="AI 通道" disabled={sending}
-                  onChange={e => { setChannel(e.target.value); store('cyberstrike-chat-ai-channel', e.target.value); }} />
+                  onChange={e => { setChannel(e.target.value); store('panghusec-chat-ai-channel', e.target.value); }} />
+                <button type="button" className="chat-advanced-btn" aria-expanded={advancedOpen}
+                  onClick={() => setAdvancedOpen(v => !v)}>
+                  高级<Icon name={advancedOpen ? 'chevronUp' : 'chevronDown'} size={13} />
+                </button>
+                {advancedOpen ? (<>
                 <PillSelect value={reasoningBlocked ? 'default' : reasoningMode} options={REASONING_MODES} ariaLabel="推理模式" disabled={sending || reasoningBlocked}
-                  onChange={e => { setReasoningMode(e.target.value); store('cyberstrike-chat-reasoning-mode', e.target.value); }} />
+                  onChange={e => { setReasoningMode(e.target.value); store('panghusec-chat-reasoning-mode', e.target.value); }} />
                 <PillSelect value={reasoningBlocked ? '' : reasoningEffort} ariaLabel="推理强度"
                   disabled={sending || reasoningBlocked || reasoningMode === 'off'}
                   options={REASONING_EFFORTS.map(v => ({ value: v, label: v ? `强度：${v}` : '强度：默认' }))}
-                  onChange={e => { setReasoningEffort(e.target.value); store('cyberstrike-chat-reasoning-effort', e.target.value); }} />
+                  onChange={e => { setReasoningEffort(e.target.value); store('panghusec-chat-reasoning-effort', e.target.value); }} />
                 {reasoningBlocked ? (
                   <span className="chat-pill-hint" title="此通道使用系统设置中的推理强度">
                     通道锁定推理
@@ -1377,6 +1442,7 @@ export default function ChatPage() {
                     </Button>
                   </>
                 ) : null}
+                </>) : null}
               </div>
 
               <div className={`chat-dock${dragOver ? ' drag-over' : ''}`}
@@ -1464,6 +1530,7 @@ export default function ChatPage() {
                 </div>
               </div>
               <p className="chat-dock-foot">Enter 发送 · Shift+Enter 换行 · 智能体生成内容请人工核验后再执行</p>
+              </div>
             </div>
           </div>
         </section>

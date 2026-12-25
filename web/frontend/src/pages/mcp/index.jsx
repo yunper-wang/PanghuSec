@@ -8,6 +8,9 @@ import {
   Input, JsonView, PageHeader, Pagination, SearchInput, Select, SkeletonRows, Stat,
   Switch, Table, Tabs, Tag, Textarea, Toolbar, useToast
 } from '../../components/ui.jsx';
+import {
+  ActiveFilterChips, ListFilterBar, ListViewTabs, useListState
+} from '../../components/ListPattern.jsx';
 import '../pages-b.css';
 
 /**
@@ -103,22 +106,52 @@ const durationMsOf = exec => {
   return Number.isFinite(start) && Number.isFinite(end) && end >= start ? end - start : null;
 };
 
+const EXEC_SPEC = {
+  id: 'L27',
+  fields: [
+    { key: 'q', urlKey: 'exec_q', label: '工具', type: 'search', zone: 'primary',
+      placeholder: '输入工具名称…' },
+    { key: 'status', urlKey: 'exec_status', label: '状态', type: 'select', zone: 'primary',
+      defaultValue: 'all',
+      options: [
+        { value: 'all', label: '全部状态' },
+        ...Object.entries(EXEC_STATUS).map(([value, [label]]) => ({ value, label }))
+      ],
+      formatChip: v => `状态：${EXEC_STATUS[v]?.[0] || v}` }
+  ],
+  views: [
+    { id: 'all', label: '全部', patch: { status: 'all' }, activeWhen: s => s.status === 'all' },
+    { id: 'running', label: '执行中', patch: { status: 'running' },
+      activeWhen: s => s.status === 'running' },
+    { id: 'failed', label: '失败', patch: { status: 'failed' },
+      activeWhen: s => s.status === 'failed' },
+    { id: 'blocked', label: '已拦截', patch: { status: 'blocked' },
+      activeWhen: s => s.status === 'blocked' },
+    { id: 'completed', label: '已完成', patch: { status: 'completed' },
+      activeWhen: s => s.status === 'completed' }
+  ],
+  page: { urlKey: 'exec_page', sizeUrlKey: 'exec_page_size', sizes: [10, 20, 50, 100], defaultSize: 20 }
+};
+
 function Monitor({ query, patch }) {
   const toast = useToast();
   const { hasPermission } = useAuth();
   const canWrite = hasPermission('monitor:write') || hasPermission('mcp:write');
   const canDelete = hasPermission('monitor:delete');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
-  const [status, setStatus] = useState('all');
-  const [toolInput, setToolInput] = useState('');
-  const [appliedTool, setAppliedTool] = useState('');
-  const [range, setRange] = useState('24h');
+  const listState = useListState(EXEC_SPEC);
+  const { page, pageSize } = listState;
+  const status = listState.state.status;
+  const appliedTool = listState.state.q;
+  // 趋势范围非列表筛选，独立键进 URL，非法回落 24h
+  const range = ['24h', '7d', '30d'].includes(query.trend_range) ? query.trend_range : '24h';
+  const setRange = v => patch({ trend_range: v === '24h' ? null : v }, { replace: true });
   const [selected, setSelected] = useState(new Set());
   const [confirm, setConfirm] = useState(null);
   const [cancelTarget, setCancelTarget] = useState(null);
   const [cancelNote, setCancelNote] = useState('');
   const [busy, setBusy] = useState('');
+  // 筛选变化清选择（翻页不清，保留跨页选择既有语义）
+  useEffect(() => { setSelected(new Set()); }, [status, appliedTool]);
 
   const list = useLoader(() => api.get('/monitor', {
     page, page_size: pageSize,
@@ -221,7 +254,7 @@ function Monitor({ query, patch }) {
               columns={[
                 { key: 'toolName', label: '工具', ellipsis: true, render: row => (
                   <Button variant="text" size="sm" title="按此工具筛选执行记录"
-                    onClick={() => { setToolInput(toolDisplayName(row.toolName)); setAppliedTool(toolDisplayName(row.toolName)); setPage(1); }}>
+                    onClick={() => listState.applyField('q', toolDisplayName(row.toolName))}>
                     {toolDisplayName(row.toolName) || '未知工具'}
                   </Button>
                 ) },
@@ -265,21 +298,15 @@ function Monitor({ query, patch }) {
           <Button icon="refresh" loading={list.loading} onClick={reloadAll}>刷新</Button>
         </Toolbar>
       )}>
-        <div>
-          <Toolbar>
-            <SearchInput value={toolInput} placeholder="输入工具名称…" ariaLabel="按工具名称筛选"
-              onChange={setToolInput}
-              onSubmit={v => { setAppliedTool(v.trim()); setPage(1); setSelected(new Set()); }} />
-            <Button icon="search"
-              onClick={() => { setAppliedTool(toolInput.trim()); setPage(1); setSelected(new Set()); }}>筛选</Button>
-            <Select value={status} aria-label="按执行状态筛选"
-              onChange={e => { setStatus(e.target.value); setPage(1); setSelected(new Set()); }}
-              options={[
-                { value: 'all', label: '全部状态' },
-                ...Object.entries(EXEC_STATUS).map(([value, [label]]) => ({ value, label }))
-              ]} />
-          </Toolbar>
-        </div>
+        <ListViewTabs spec={EXEC_SPEC} list={listState} ariaLabel="执行记录视图"
+          loading={list.loading} error={list.error && !list.data ? list.error : null}
+          total={list.data?.total === undefined || list.data?.total === null
+            ? null : Number(list.data.total)}
+          pageCount={executions.length} />
+        <ListFilterBar spec={EXEC_SPEC} list={listState} label="执行记录筛选"
+          actions={(
+            <Button icon="search" onClick={() => listState.submitSearch()}>筛选</Button>
+          )} />
         {list.error && !list.loading ? <ErrorState error={list.error} onRetry={list.reload} /> : (
           <Table
             columns={[
@@ -291,7 +318,12 @@ function Monitor({ query, patch }) {
                 render: row => { const ms = durationMsOf(row); return ms === null ? '—' : formatDuration(ms); } }
             ]}
             rows={executions} rowKey={row => row.id} loading={list.loading}
-            emptyTitle="暂无执行记录" emptyDescription="工具被调用后，执行记录会出现在这里。"
+            emptyTitle={listState.isFiltered ? '没有符合条件的结果' : '暂无执行记录'}
+            emptyDescription={listState.isFiltered
+              ? '调整或清除筛选条件后再试。' : '工具被调用后，执行记录会出现在这里。'}
+            emptyAction={listState.isFiltered ? (
+              <Button size="sm" onClick={listState.clearAll}>清除筛选</Button>
+            ) : undefined}
             selection={canDelete ? {
               selected,
               onToggle: (row, checked) => setSelected(prev => {
@@ -321,8 +353,10 @@ function Monitor({ query, patch }) {
                 ) : null}
               </>
             )}
-            pagination={{ page, pageSize, total, onPage: setPage,
-              onPageSize: size => { setPageSize(size); setPage(1); } }}
+            pagination={{ page, pageSize, total,
+              totalKnown: list.data?.total !== undefined && list.data?.total !== null,
+              pageCount: executions.length, onPage: listState.setPage,
+              onPageSize: listState.setPageSize }}
           />
         )}
       </Card>
@@ -531,6 +565,30 @@ function validateConfigMap(raw, editingName) {
   return '';
 }
 
+const EXT_SPEC = {
+  id: 'L28',
+  fields: [
+    { key: 'q', urlKey: 'ext_q', label: '搜索', type: 'search', zone: 'primary',
+      placeholder: '搜索服务…' },
+    { key: 'status', urlKey: 'ext_status', label: '连接状态', type: 'select', zone: 'primary',
+      defaultValue: 'all',
+      options: [
+        { value: 'all', label: '全部状态' },
+        ...Object.entries(CONNECTION_META).map(([value, [label]]) => ({ value, label }))
+      ],
+      formatChip: v => `连接状态：${CONNECTION_META[v]?.[0] || v}` }
+  ],
+  views: [
+    { id: 'all', label: '全部', patch: { status: 'all' }, activeWhen: s => s.status === 'all' },
+    { id: 'connected', label: '已连接', patch: { status: 'connected' },
+      activeWhen: s => s.status === 'connected' },
+    { id: 'error', label: '连接失败', patch: { status: 'error' },
+      activeWhen: s => s.status === 'error' },
+    { id: 'disabled', label: '已停用', patch: { status: 'disabled' },
+      activeWhen: s => s.status === 'disabled' }
+  ]
+};
+
 function ExternalMcp({ canWrite, refreshKey, onChanged }) {
   const toast = useToast();
   const list = useLoader(() => api.get('/external-mcp'), [refreshKey]);
@@ -540,13 +598,32 @@ function ExternalMcp({ canWrite, refreshKey, onChanged }) {
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [confirmStop, setConfirmStop] = useState(null);
 
-  const servers = useMemo(() => {
+  const listState = useListState(EXT_SPEC);
+  const keyword = listState.draftKeyword;
+  useEffect(() => {
+    if (keyword.trim() === listState.state.q) return undefined;
+    const timer = setTimeout(() => listState.submitSearch(keyword), 400);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keyword, listState.state.q]);
+  const allServers = useMemo(() => {
     const raw = list.data?.servers || {};
     const entries = Array.isArray(raw)
       ? raw.map(s => [s.name || s.id, s])
       : Object.entries(raw);
     return entries.filter(([name]) => name).sort(([a], [b]) => String(a).localeCompare(String(b)));
   }, [list.data]);
+  const servers = useMemo(() => {
+    const needle = keyword.trim().toLowerCase();
+    return allServers.filter(([name, server]) => {
+      const status = String(server?.status || 'disconnected').toLowerCase();
+      if (listState.state.status !== 'all' && status !== listState.state.status) return false;
+      if (!needle) return true;
+      const config = server?.config || server || {};
+      return [name, config.description, transportOf(config), config.command, config.url]
+        .some(v => String(v || '').toLowerCase().includes(needle));
+    });
+  }, [allServers, keyword, listState.state.status]);
 
   // 连接状态轮询（页面可见时每 8 秒）
   useEffect(() => {
@@ -616,6 +693,10 @@ function ExternalMcp({ canWrite, refreshKey, onChanged }) {
       </Toolbar>
     )}>
       {!canWrite ? <p className="muted small" style={{ marginBottom: 10 }}>当前账号无 mcp:write 权限，只能查看。</p> : null}
+      <ListViewTabs spec={EXT_SPEC} list={listState} ariaLabel="外部 MCP 视图"
+        loading={list.loading} error={list.error && !list.data ? list.error : null}
+        total={servers.length} />
+      <ListFilterBar spec={EXT_SPEC} list={listState} label="外部 MCP 筛选" />
       {list.error && !list.loading ? <ErrorState error={list.error} onRetry={list.reload} /> : (
         <Table
           columns={[
@@ -645,8 +726,13 @@ function ExternalMcp({ canWrite, refreshKey, onChanged }) {
             } }
           ]}
           rows={servers} rowKey={([name]) => name} loading={list.loading}
-          emptyTitle="暂无外部 MCP 服务"
-          emptyDescription="添加外部 MCP 后，其工具会出现在对话与工具清单中。"
+          emptyTitle={listState.isFiltered || keyword ? '没有符合条件的结果' : '暂无外部 MCP 服务'}
+          emptyDescription={listState.isFiltered || keyword
+            ? '调整或清除筛选条件后再试。'
+            : '添加外部 MCP 后，其工具会出现在对话与工具清单中。'}
+          emptyAction={listState.isFiltered ? (
+            <Button size="sm" onClick={listState.clearAll}>清除筛选</Button>
+          ) : undefined}
           actions={([name, server]) => {
             const status = String(server?.status || 'disconnected').toLowerCase();
             const connected = status === 'connected';
@@ -735,11 +821,33 @@ export function ToolsPanel({ canWrite, refreshKey = 0, title = '工具清单', o
   const toast = useToast();
   const { hasPermission } = useAuth();
   const canRead = hasPermission('config:read') || hasPermission('mcp:read');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(20);
-  const [keyword, setKeyword] = useState('');
-  const [applied, setApplied] = useState('');
-  const [filter, setFilter] = useState('all');
+  /* L29 工具清单：tool_ 前缀键（设置页复用时同键、不同路由，不串扰）；
+     筛选变化不卸载组件，未保存启停草稿跨筛选/分页保留 */
+  const toolsSpec = useMemo(() => ({
+    id: 'L29',
+    fields: [
+      { key: 'q', urlKey: 'tool_q', label: '搜索', type: 'search', zone: 'primary',
+        placeholder: '搜索工具…' },
+      { key: 'filter', urlKey: 'tool_filter', label: '启用状态', type: 'select', zone: 'primary',
+        defaultValue: 'all',
+        options: [
+          { value: 'all', label: '全部' },
+          { value: 'on', label: '已启用' },
+          { value: 'off', label: '已停用' }
+        ],
+        formatChip: v => `启用状态：${v === 'on' ? '已启用' : '已停用'}` }
+    ],
+    views: [
+      { id: 'all', label: '全部', patch: { filter: 'all' }, activeWhen: s => s.filter === 'all' },
+      { id: 'on', label: '已启用', patch: { filter: 'on' }, activeWhen: s => s.filter === 'on' },
+      { id: 'off', label: '已停用', patch: { filter: 'off' }, activeWhen: s => s.filter === 'off' }
+    ],
+    page: { urlKey: 'tool_page', sizeUrlKey: 'tool_page_size', sizes: [10, 20, 50, 100], defaultSize: 20 }
+  }), []);
+  const listState = useListState(toolsSpec);
+  const { page, pageSize } = listState;
+  const applied = listState.state.q;
+  const filter = listState.state.filter;
   const [drafts, setDrafts] = useState({}); // key -> {name,enabled,is_external,external_mcp}
   const [saving, setSaving] = useState(false);
   const [schemaTool, setSchemaTool] = useState(null);
@@ -815,25 +923,21 @@ export function ToolsPanel({ canWrite, refreshKey = 0, title = '工具清单', o
           disabled={!canWrite || !dirtyCount} onClick={save}>保存工具开关</Button>
       </Toolbar>
     )}>
-      <div>
-        <Toolbar>
-          <SearchInput value={keyword} placeholder="搜索工具…" ariaLabel="搜索工具"
-            onChange={setKeyword}
-            onSubmit={v => { setApplied(v.trim()); setPage(1); }} />
-          <Button icon="search" onClick={() => { setApplied(keyword.trim()); setPage(1); }}>搜索</Button>
-          <Select value={filter} aria-label="按启用状态筛选"
-            onChange={e => { setFilter(e.target.value); setPage(1); }}
-            options={[
-              { value: 'all', label: '全部' }, { value: 'on', label: '已启用' },
-              { value: 'off', label: '已停用' }
-            ]} />
-          <Toolbar.Spacer />
-          <Button size="sm" disabled={!canWrite || !rows.length} onClick={() => toggleMany(true)}>本页全开</Button>
-          <Button size="sm" disabled={!canWrite || !rows.length}
-            onClick={() => setConfirmAllOff(true)}>本页全关</Button>
-        </Toolbar>
-        {!canWrite ? <p className="muted small">当前账号无 config:write 权限，工具开关为只读。</p> : null}
-      </div>
+      <ListViewTabs spec={toolsSpec} list={listState} ariaLabel="工具清单视图"
+        loading={list.loading} error={list.error && !list.data ? list.error : null}
+        total={list.data?.total === undefined || list.data?.total === null
+          ? null : Number(list.data.total)}
+        pageCount={rows.length} />
+      <ListFilterBar spec={toolsSpec} list={listState} label="工具筛选"
+        actions={(
+          <>
+            <Button icon="search" onClick={() => listState.submitSearch()}>搜索</Button>
+            <Button size="sm" disabled={!canWrite || !rows.length} onClick={() => toggleMany(true)}>本页全开</Button>
+            <Button size="sm" disabled={!canWrite || !rows.length}
+              onClick={() => setConfirmAllOff(true)}>本页全关</Button>
+          </>
+        )} />
+      {!canWrite ? <p className="muted small">当前账号无 config:write 权限，工具开关为只读。</p> : null}
       {list.error && !list.loading ? <ErrorState error={list.error} onRetry={list.reload} /> : (
         <Table
           columns={[
@@ -857,12 +961,19 @@ export function ToolsPanel({ canWrite, refreshKey = 0, title = '工具清单', o
             ) }
           ]}
           rows={rows} rowKey={row => row._key} loading={list.loading}
-          emptyTitle="没有匹配的工具" emptyDescription="换个关键词或状态筛选试试。"
+          emptyTitle={listState.isFiltered ? '没有符合条件的结果' : '暂无工具'}
+          emptyDescription={listState.isFiltered
+            ? '换个关键词或状态筛选试试。' : '暂无可显示的工具。'}
+          emptyAction={listState.isFiltered ? (
+            <Button size="sm" onClick={listState.clearAll}>清除筛选</Button>
+          ) : undefined}
           actions={row => (
             <Button variant="text" size="sm" onClick={() => setSchemaTool(row)}>参数定义</Button>
           )}
-          pagination={{ page, pageSize, total, onPage: setPage,
-            onPageSize: size => { setPageSize(size); setPage(1); } }}
+          pagination={{ page, pageSize, total,
+            totalKnown: list.data?.total !== undefined && list.data?.total !== null,
+            pageCount: rows.length, onPage: listState.setPage,
+            onPageSize: listState.setPageSize }}
         />
       )}
       <Confirm open={confirmAllOff} danger title="本页工具全部停用"
@@ -922,15 +1033,43 @@ const EVIDENCE_ROLES = [
   ['baseline', '基线'], ['proof', '证明'], ['verification', '复测'], ['supporting', '辅助']
 ];
 
+const EVIDENCE_SPEC = {
+  id: 'L30',
+  fields: [
+    { key: 'kind', urlKey: 'ev_kind', label: '证据类型', type: 'select', zone: 'primary',
+      defaultValue: 'http', chip: false,
+      options: [
+        { value: 'http', label: 'HTTP 证据' },
+        { value: 'llm', label: '模型诊断' },
+        { value: 'review', label: '会话复盘时间线' }
+      ] },
+    // 来源深链接键保留旧名，生成可清除 chips
+    { key: 'conversation', label: '会话', type: 'text', zone: 'source' },
+    { key: 'vulnerability', label: '漏洞', type: 'text', zone: 'source' },
+    { key: 'assessment', label: '测评', type: 'text', zone: 'source' },
+    { key: 'execution', label: '执行', type: 'text', zone: 'source' }
+  ],
+  views: [
+    { id: 'http', label: 'HTTP 证据', patch: { kind: 'http' }, activeWhen: s => s.kind === 'http' },
+    { id: 'llm', label: '模型诊断', patch: { kind: 'llm' }, activeWhen: s => s.kind === 'llm' },
+    { id: 'review', label: '会话复盘', patch: { kind: 'review' },
+      activeWhen: s => s.kind === 'review' && Boolean(s.conversation) }
+  ],
+  page: { urlKey: 'ev_page', sizeUrlKey: 'ev_size', sizes: [30], defaultSize: 30 }
+};
+
 function Evidence({ query }) {
   const toast = useToast();
   const { hasPermission } = useAuth();
-  const conversationId = query.conversation || '';
-  const vulnerabilityId = query.vulnerability || '';
-  const assessmentId = query.assessment || '';
-  const executionId = query.execution || '';
-  const [kind, setKind] = useState('http');
-  const [offset, setOffset] = useState(0);
+  const listState = useListState(EVIDENCE_SPEC);
+  const conversationId = listState.state.conversation;
+  const vulnerabilityId = listState.state.vulnerability;
+  const assessmentId = listState.state.assessment;
+  const executionId = listState.state.execution;
+  // review 无会话时回落 http，不发错误请求
+  const kind = listState.state.kind === 'review' && !conversationId
+    ? 'http' : listState.state.kind;
+  const offset = (listState.page - 1) * 30;
   const [selected, setSelected] = useState(null);
   const [draft, setDraft] = useState(null);
   const [busy, setBusy] = useState('');
@@ -938,7 +1077,6 @@ function Evidence({ query }) {
   const [touched, setTouched] = useState(false);
   const [confirmSend, setConfirmSend] = useState(false);
 
-  useEffect(() => { setOffset(0); }, [conversationId, vulnerabilityId, assessmentId, executionId, kind]);
   useEffect(() => { setBindForm(f => ({ ...f, vulnerability_id: vulnerabilityId })); }, [vulnerabilityId]);
 
   const list = useLoader(() => (
@@ -1061,10 +1199,14 @@ function Evidence({ query }) {
   const items = Array.isArray(list.data?.items) ? list.data.items : [];
   const events = Array.isArray(list.data?.events) ? list.data.events : [];
   const reviewSummary = list.data?.summary;
-  const filters = [
-    conversationId && `会话 ${conversationId}`, vulnerabilityId && `漏洞 ${vulnerabilityId}`,
-    assessmentId && `测评 ${assessmentId}`, executionId && `执行 ${executionId}`
-  ].filter(Boolean);
+  const totalRaw = list.data?.total === undefined || list.data?.total === null
+    ? null : Number(list.data.total);
+  const clearChip = key => {
+    // 清会话且当前为复盘时连带回落 kind
+    if (key === 'conversation' && kind === 'review') {
+      listState.applyFields({ conversation: '', kind: 'http' });
+    } else listState.clearField(key);
+  };
 
   return (
     <div>
@@ -1079,17 +1221,20 @@ function Evidence({ query }) {
           ) : null}
         </Toolbar>
       )}>
-        <div>
-          <Toolbar>
-            <Select value={kind} aria-label="证据类型" onChange={e => setKind(e.target.value)}
-              options={[
-                { value: 'http', label: 'HTTP 证据' },
-                { value: 'llm', label: '模型诊断' },
-                ...(conversationId ? [{ value: 'review', label: '会话复盘时间线' }] : [])
-              ]} />
-            {filters.length ? <span className="muted small">筛选：{filters.join(' · ')}</span> : null}
-          </Toolbar>
-        </div>
+        {kind === 'review' && conversationId ? (
+          <ListViewTabs spec={EVIDENCE_SPEC} list={listState} ariaLabel="证据类型视图">
+            <span className="ph3-result-count" role="status" data-list-count>
+              {list.loading ? '加载中…' : `已加载 ${events.length} 条`}
+            </span>
+          </ListViewTabs>
+        ) : (
+          <ListViewTabs spec={EVIDENCE_SPEC} list={listState} ariaLabel="证据类型视图"
+            views={conversationId ? EVIDENCE_SPEC.views : EVIDENCE_SPEC.views.slice(0, 2)}
+            loading={list.loading} error={list.error && !list.data ? list.error : null}
+            total={totalRaw} pageCount={items.length} />
+        )}
+        <ActiveFilterChips chips={listState.chips} onClear={clearChip}
+          onClearAll={listState.clearAll} />
         {kind === 'review' && conversationId && reviewSummary ? (
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
             <Tag tone={reviewSummary.all_stopped ? 'success' : 'warning'}>
@@ -1145,15 +1290,20 @@ function Evidence({ query }) {
                   { key: 'created_at', label: '时间', width: 170, render: row => formatTime(row.created_at) }
                 ]}
                 rows={items} rowKey={row => row.id} loading={list.loading}
-                emptyTitle="暂无证据记录" emptyDescription="HTTP 请求与模型诊断证据会出现在这里。"
+                emptyTitle={listState.isFiltered ? '没有符合条件的结果' : '暂无证据记录'}
+                emptyDescription={listState.isFiltered
+                  ? '调整或清除来源筛选后再试。' : 'HTTP 请求与模型诊断证据会出现在这里。'}
+                emptyAction={listState.isFiltered ? (
+                  <Button size="sm" onClick={listState.clearAll}>清除筛选</Button>
+                ) : undefined}
                 actions={row => (
                   <Button variant="text" size="sm" loading={busy === `open:${row.id}`}
                     onClick={() => openDetail(row.id)}>详情</Button>
                 )}
               />
-              <Pagination page={Math.floor(offset / 30) + 1} pageSize={30}
-                total={Number(list.data?.total ?? items.length)}
-                onPage={next => setOffset((next - 1) * 30)}
+              <Pagination page={listState.page} pageSize={30}
+                total={totalRaw ?? items.length}
+                onPage={listState.setPage}
                 showSizeChanger={false} />
             </>
           )}

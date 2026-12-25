@@ -162,7 +162,7 @@ export default function Terminal({
     ? new Date(activityAt).toLocaleTimeString('zh-CN', { hour12: false }) : '';
 
   return (
-    <div className="csai-term" style={{
+    <div className="panghusec-term" style={{
       '--terminal-bg': 'var(--code-bg, #201e1a)',
       '--terminal-text': '#ece9e0',
       '--terminal-text-strong': '#f7f5ee',
@@ -175,13 +175,13 @@ export default function Terminal({
       background: 'var(--terminal-bg)', color: 'var(--terminal-text)', borderRadius: 'var(--radius-lg)', overflow: 'hidden', border: '1px solid var(--code-border, var(--terminal-border))', fontFamily: 'var(--font-mono)'
     }}>
       <style>{`
-        .csai-term .btn-ghost{color:var(--terminal-text)}
-        .csai-term .btn-ghost:hover:not(:disabled){background:var(--terminal-hover);color:var(--terminal-text-strong)}
-        .csai-term .btn-ghost:active:not(:disabled){background:rgba(236,233,224,.22);color:var(--terminal-text-strong)}
-        .csai-term .btn-ghost:focus-visible,.csai-term .btn-primary:focus-visible{outline:2px solid var(--terminal-cmd);outline-offset:1px}
-        .csai-term .term-scroll:focus-visible{outline:2px solid var(--terminal-cmd);outline-offset:-2px}
-        .csai-term .term-input-row:focus-within{box-shadow:inset 0 0 0 2px var(--terminal-cmd)}
-        .csai-term .term-input::placeholder{color:var(--terminal-muted);opacity:.85}
+        .panghusec-term .btn-ghost{color:var(--terminal-text)}
+        .panghusec-term .btn-ghost:hover:not(:disabled){background:var(--terminal-hover);color:var(--terminal-text-strong)}
+        .panghusec-term .btn-ghost:active:not(:disabled){background:rgba(236,233,224,.22);color:var(--terminal-text-strong)}
+        .panghusec-term .btn-ghost:focus-visible,.panghusec-term .btn-primary:focus-visible{outline:2px solid var(--terminal-cmd);outline-offset:1px}
+        .panghusec-term .term-scroll:focus-visible{outline:2px solid var(--terminal-cmd);outline-offset:-2px}
+        .panghusec-term .term-input-row:focus-within{box-shadow:inset 0 0 0 2px var(--terminal-cmd)}
+        .panghusec-term .term-input::placeholder{color:var(--terminal-muted);opacity:.85}
       `}</style>
       <div style={{
         display: 'flex', alignItems: 'center', gap: 8, padding: '6px 10px',

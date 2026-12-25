@@ -5,9 +5,10 @@ import { navigate } from '../../lib/router.js';
 import { formatNumber, formatTime } from '../../lib/format.js';
 import {
   Alert, Button, Card, Confirm, Drawer, Empty, ErrorState, Field,
-  JsonView, SkeletonRows, Table, Tag, Textarea, Toolbar, useToast
+  JsonView, SkeletonRows, Table, Textarea, Toolbar, useToast
 } from '../../components/ui.jsx';
 import { RunStatusTag, listOf, nodeTypeLabel, useResource } from './shared.jsx';
+import { ListFilterBar, ListViewTabs, useListState } from '../../components/ListPattern.jsx';
 
 /**
  * 工作流运行：待审批运行列表（GET /workflows/runs/pending）与运行详情
@@ -17,21 +18,38 @@ import { RunStatusTag, listOf, nodeTypeLabel, useResource } from './shared.jsx';
 
 const enc = encodeURIComponent;
 
+const RUNS_LIST_SPEC = {
+  id: 'L16',
+  fields: [
+    { key: 'q', urlKey: 'run_q', label: '搜索', type: 'search',
+      placeholder: '搜索运行 ID / 工作流 / 项目…' }
+  ],
+  views: [{ id: 'pending', label: '待审批', patch: {}, activeWhen: () => true }]
+};
+
 export default function WorkflowRuns({ runId, patch }) {
+  const listState = useListState(RUNS_LIST_SPEC);
   const runsRes = useResource(
     () => api.get('/workflows/runs/pending'), [], { pollMs: 10000 });
-  const runs = listOf(runsRes.data, 'runs');
+  const allRuns = listOf(runsRes.data, 'runs');
+  const runs = allRuns.filter(r => !listState.state.q
+    || [r.id, r.workflow_id, r.project_id, r.pending_hitl_node_id]
+      .some(v => String(v || '').toLowerCase()
+        .includes(listState.state.q.toLowerCase())));
 
   return (
     <div>
       <Card title="待审批运行"
         extra={(
           <Toolbar>
-            <span className="muted small">共 {formatNumber(runs.length)} 条 · 每 10 秒自动刷新</span>
+            <span className="muted small">每 10 秒自动刷新</span>
             <Button size="sm" icon="refresh" loading={runsRes.loading}
               onClick={() => runsRes.reload()}>刷新</Button>
           </Toolbar>
         )}>
+        <ListViewTabs spec={RUNS_LIST_SPEC} list={listState} ariaLabel="运行视图"
+          loading={runsRes.loading} error={Boolean(runsRes.error)} total={runs.length} />
+        <ListFilterBar spec={RUNS_LIST_SPEC} list={listState} label="运行筛选" />
         {runsRes.error && !runsRes.loading ? (
           <ErrorState error={runsRes.error} onRetry={() => runsRes.reload()} />
         ) : (
@@ -76,8 +94,13 @@ export default function WorkflowRuns({ runId, patch }) {
               }
             ]}
             rows={runs} rowKey={r => r.id} loading={runsRes.loading}
-            emptyTitle="暂无待审批运行"
-            emptyDescription="工作流运行进入人工审批节点后会显示在这里；运行本身由对话或角色绑定触发。"
+            emptyTitle={listState.isFiltered ? '没有符合条件的结果' : '暂无待审批运行'}
+            emptyDescription={listState.isFiltered
+              ? '当前搜索下没有待审批运行。'
+              : '工作流运行进入人工审批节点后会显示在这里；运行本身由对话或角色绑定触发。'}
+            emptyAction={listState.isFiltered ? (
+              <Button size="sm" onClick={() => listState.clearAll()}>清除筛选</Button>
+            ) : null}
             onRowClick={r => patch({ run: r.id })}
             actions={r => (
               <Button variant="text" size="sm" onClick={() => patch({ run: r.id })}>

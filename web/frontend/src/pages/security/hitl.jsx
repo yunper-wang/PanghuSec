@@ -6,10 +6,11 @@ import {
 } from '../../lib/format.js';
 import {
   Alert, Button, Card, Confirm, Drawer, Empty, ErrorState, Field, Input,
-  JsonView, SearchInput, Select, SkeletonRows, Table, Tag, Textarea,
+  JsonView, Select, SkeletonRows, Table, Tag, Textarea,
   Toolbar, useToast
 } from '../../components/ui.jsx';
 import { HitlCard } from '../chat/blocks.jsx';
+import { ListFilterBar, ListViewTabs, useListState } from '../../components/ListPattern.jsx';
 
 /**
  * 人工审核（HITL）：待审批 / 策略 / 白名单 / 日志。
@@ -76,11 +77,43 @@ function Section({ title, extra, loading, error, empty, emptyTitle, emptyDescrip
   );
 }
 
+/* v3 列表模式：同屏堆叠三面用前缀 URL 键防串扰（设计 #18 §5.3） */
+const PENDING_SPEC = {
+  id: 'L02',
+  fields: [{ key: 'q', urlKey: 'pending_q', label: '搜索', type: 'search',
+    placeholder: '搜索工具或会话…' }],
+  views: [{ id: 'pending', label: '待审批', patch: {}, activeWhen: () => true }],
+  page: { urlKey: 'pending_page', sizes: [20], defaultSize: 20 }
+};
+const WHITELIST_SPEC = {
+  id: 'L03',
+  fields: [{ key: 'q', urlKey: 'whitelist_q', label: '搜索', type: 'search',
+    placeholder: '搜索生效中的白名单工具…' }],
+  views: [{ id: 'whitelist', label: '白名单工具', patch: {}, activeWhen: () => true }]
+};
+const LOGS_SPEC = {
+  id: 'L04',
+  fields: [
+    { key: 'decision', urlKey: 'logs_decision', label: '裁决', type: 'select', width: 140,
+      placeholder: '全部裁决',
+      options: [{ value: 'approve', label: '批准' }, { value: 'reject', label: '拒绝' }] },
+    { key: 'reviewer', urlKey: 'logs_reviewer', label: '审核方', type: 'select', width: 160,
+      placeholder: '全部审核方',
+      options: Object.entries(REVIEWER_LABELS).map(([value, label]) => ({ value, label })) }
+  ],
+  views: [
+    { id: 'all', label: '全部', patch: { decision: '' } },
+    { id: 'approve', label: '已批准', patch: { decision: 'approve' } },
+    { id: 'reject', label: '已拒绝', patch: { decision: 'reject' } }
+  ],
+  page: { urlKey: 'logs_page', sizes: [20], defaultSize: 20 }
+};
+
 /* ================= 待审批 ================= */
 function PendingPanel({ canWrite }) {
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState('');
-  const [appliedSearch, setAppliedSearch] = useState('');
+  const listState = useListState(PENDING_SPEC);
+  const page = listState.page;
+  const appliedSearch = listState.state.q;
   const { data, loading, error, reload } = useLoad(
     () => api.get('/hitl/pending',
       { page, pageSize: 20, q: appliedSearch || undefined }),
@@ -92,24 +125,20 @@ function PendingPanel({ canWrite }) {
     const timer = setInterval(() => { if (!document.hidden) reload(true); }, 15000); // BUG-44
     return () => clearInterval(timer);
   }, [reload]);
-  const clearSearch = () => { setSearch(''); setAppliedSearch(''); setPage(1); };
+  const clearSearch = () => listState.clearAll();
 
   return (
     <Section title={`待审批（${formatNumber(total)}）`}
       extra={<Button size="sm" icon="refresh" loading={loading} onClick={() => reload()}>刷新</Button>}
       loading={loading} error={rows.length ? error : null} empty={false} onRetry={reload}>
-      <Toolbar>
-        <SearchInput value={search} placeholder="搜索工具或会话…"
-          onChange={setSearch}
-          onSubmit={v => { setAppliedSearch(v.trim()); setPage(1); }} />
-        <Button icon="search"
-          onClick={() => { setAppliedSearch(search.trim()); setPage(1); }}>搜索</Button>
-        {appliedSearch ? (
-          <Button size="sm" variant="text" onClick={clearSearch}>清除筛选</Button>
-        ) : null}
-        <Toolbar.Spacer />
-        <span className="muted small">每 15 秒自动刷新</span>
-      </Toolbar>
+      <ListViewTabs spec={PENDING_SPEC} list={listState} ariaLabel="待审批视图"
+        loading={loading} error={Boolean(error && !rows.length)}
+        total={data?.total ?? undefined} pageCount={rows.length} />
+      <ListFilterBar spec={PENDING_SPEC} list={listState} label="待审批筛选"
+        extraPrimary={(
+          <Button icon="search" onClick={() => listState.submitSearch()}>搜索</Button>
+        )}
+        actions={<span className="muted small">每 15 秒自动刷新</span>} />
       {loading && !rows.length ? <SkeletonRows rows={4} />
         : error && !rows.length ? <ErrorState error={error} onRetry={() => reload()} />
           : !rows.length ? (
@@ -134,11 +163,11 @@ function PendingPanel({ canWrite }) {
       <Toolbar>
         <span className="muted small">共 {formatNumber(total)} 条 · 第 {formatNumber(page)} 页</span>
         <Toolbar.Spacer />
-        <Button size="sm" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>
+        <Button size="sm" disabled={page <= 1} onClick={() => listState.setPage(page - 1)}>
           上一页
         </Button>
         <Button size="sm" disabled={page * 20 >= total}
-          onClick={() => setPage(p => p + 1)}>下一页</Button>
+          onClick={() => listState.setPage(page + 1)}>下一页</Button>
       </Toolbar>
     </Section>
   );
@@ -350,6 +379,7 @@ function StrategyPanel({ canWrite, convId }) {
 /* ================= 白名单 ================= */
 function WhitelistPanel({ canWrite }) {
   const toast = useToast();
+  const listState = useListState(WHITELIST_SPEC);
   const [text, setText] = useState('');
   const [appendText, setAppendText] = useState('');
   const [saving, setSaving] = useState('');
@@ -394,11 +424,16 @@ function WhitelistPanel({ canWrite }) {
     }
   };
 
-  const merged = data?.hitlGlobalWhitelistMerged || data?.hitlGlobalToolWhitelist || [];
+  const mergedAll = data?.hitlGlobalWhitelistMerged || data?.hitlGlobalToolWhitelist || [];
+  const merged = mergedAll.filter(tool => !listState.state.q
+    || String(tool).toLowerCase().includes(listState.state.q.toLowerCase()));
   return (
     <Section title="免审批工具白名单"
       loading={loading} error={error} empty={!data} onRetry={reload}
       emptyTitle="暂无白名单数据" emptyDescription="白名单加载后可在此维护。">
+      <ListViewTabs spec={WHITELIST_SPEC} list={listState} ariaLabel="白名单视图"
+        loading={loading} error={Boolean(error)} total={merged.length} />
+      <ListFilterBar spec={WHITELIST_SPEC} list={listState} label="白名单筛选" />
       <p className="muted small" style={{ marginTop: 0 }}>
         每行一个或逗号分隔；保存后写入全局白名单并立即生效。
         {data?.defaultReviewer
@@ -430,9 +465,12 @@ function WhitelistPanel({ canWrite }) {
         message={`确定用当前 ${formatNumber(parseTokens(text).length)} 个工具整表替换免审批白名单吗？被移除的工具将恢复人工审批。`}
         onConfirm={async () => { await saveAll(); setConfirmSaveAll(false); }}
         onCancel={() => setConfirmSaveAll(false)} />
-      {merged.length ? (
+      {mergedAll.length ? (
         <>
           <h4 style={{ margin: '18px 0 8px' }}>生效中的全局白名单（{formatNumber(merged.length)}）</h4>
+          {!merged.length ? (
+            <p className="muted small">没有符合搜索的白名单工具。</p>
+          ) : null}
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {merged.map(tool => <Tag key={tool}>{tool}</Tag>)}
           </div>
@@ -445,9 +483,10 @@ function WhitelistPanel({ canWrite }) {
 /* ================= 日志 ================= */
 function LogsPanel({ canWrite, initialLogId }) {
   const toast = useToast();
-  const [page, setPage] = useState(1);
-  const [decision, setDecision] = useState('');
-  const [reviewer, setReviewer] = useState('');
+  const listState = useListState(LOGS_SPEC);
+  const page = listState.page;
+  const decision = listState.state.decision;
+  const reviewer = listState.state.reviewer;
   const [selected, setSelected] = useState(new Set());
   const [detail, setDetail] = useState(null);
   const [confirmClear, setConfirmClear] = useState('');
@@ -504,9 +543,15 @@ function LogsPanel({ canWrite, initialLogId }) {
     return <Tag>{value ? '未知裁决' : '—'}</Tag>;
   };
   const hasLogFilter = Boolean(decision || reviewer);
-  const clearLogFilters = () => {
-    setDecision(''); setReviewer(''); setPage(1); setSelected(new Set());
-  };
+  const clearLogFilters = () => { listState.clearAll(); setSelected(new Set()); };
+  const logFilterKey = `${decision}|${reviewer}|${page}`;
+  const lastLogFilterKey = useRef(logFilterKey);
+  useEffect(() => {
+    if (lastLogFilterKey.current !== logFilterKey) {
+      lastLogFilterKey.current = logFilterKey;
+      setSelected(new Set());
+    }
+  }, [logFilterKey]);
 
   return (
     <Section title={`审核日志（${formatNumber(total)}）`}
@@ -514,32 +559,25 @@ function LogsPanel({ canWrite, initialLogId }) {
         <span className="muted small">保留 {formatNumber(data.retentionDays)} 天</span>
       ) : null}
       loading={loading} error={rows.length ? error : null} empty={false} onRetry={reload}>
-      <Toolbar>
-        <Select value={decision} aria-label="裁决结果" style={{ width: 140 }}
-          options={[{ value: '', label: '全部裁决' },
-            { value: 'approve', label: '批准' }, { value: 'reject', label: '拒绝' }]}
-          onChange={e => { setDecision(e.target.value); setPage(1); setSelected(new Set()); }} />
-        <Select value={reviewer} aria-label="审核方" style={{ width: 160 }}
-          options={[{ value: '', label: '全部审核方' },
-            ...Object.entries(REVIEWER_LABELS)
-              .map(([value, label]) => ({ value, label }))]}
-          onChange={e => { setReviewer(e.target.value); setPage(1); setSelected(new Set()); }} />
-        {hasLogFilter ? (
-          <Button size="sm" variant="text" onClick={clearLogFilters}>清除筛选</Button>
-        ) : null}
-        <Toolbar.Spacer />
-        {canWrite && selected.size ? (
-          <Button variant="danger" icon="trash" onClick={() => setConfirmClear('selected')}>
-            删除所选（{formatNumber(selected.size)}）
-          </Button>
-        ) : null}
-        {canWrite ? (
-          <Button variant="danger" onClick={() => setConfirmClear('all')}>
-            清空当前筛选
-          </Button>
-        ) : null}
-        <Button icon="refresh" loading={loading} onClick={() => reload()}>刷新</Button>
-      </Toolbar>
+      <ListViewTabs spec={LOGS_SPEC} list={listState} ariaLabel="审核日志视图"
+        loading={loading} error={Boolean(error && !rows.length)}
+        total={data?.total ?? undefined} pageCount={rows.length} />
+      <ListFilterBar spec={LOGS_SPEC} list={listState} label="审核日志筛选"
+        actions={(
+          <>
+            {canWrite && selected.size ? (
+              <Button variant="danger" icon="trash" onClick={() => setConfirmClear('selected')}>
+                删除所选（{formatNumber(selected.size)}）
+              </Button>
+            ) : null}
+            {canWrite ? (
+              <Button variant="danger" onClick={() => setConfirmClear('all')}>
+                清空当前筛选
+              </Button>
+            ) : null}
+            <Button icon="refresh" loading={loading} onClick={() => reload()}>刷新</Button>
+          </>
+        )} />
       {loading && !rows.length ? <SkeletonRows rows={4} />
         : error && !rows.length ? <ErrorState error={error} onRetry={() => reload()} />
           : !rows.length ? (
@@ -613,11 +651,11 @@ function LogsPanel({ canWrite, initialLogId }) {
       <Toolbar>
         <span className="muted small">共 {formatNumber(total)} 条 · 第 {formatNumber(page)} 页</span>
         <Toolbar.Spacer />
-        <Button size="sm" disabled={page <= 1} onClick={() => { setPage(p => p - 1); setSelected(new Set()); }}>
+        <Button size="sm" disabled={page <= 1} onClick={() => { listState.setPage(page - 1); setSelected(new Set()); }}>
           上一页
         </Button>
         <Button size="sm" disabled={page * 20 >= total}
-          onClick={() => { setPage(p => p + 1); setSelected(new Set()); }}>下一页</Button>
+          onClick={() => { listState.setPage(page + 1); setSelected(new Set()); }}>下一页</Button>
       </Toolbar>
 
       <Drawer open={Boolean(detail)} wide title="审核日志详情"

@@ -17,6 +17,7 @@ import {
   listProjects, listenerTypeLabel, presetToSince, startListener, stopListener,
   taskStatusMeta, waitTaskEndpoint
 } from './api.js';
+import { useListState } from '../../components/ListPattern.jsx';
 import '../pages-b.css';
 
 /**
@@ -330,13 +331,45 @@ export default function C2Page() {
  * 任务页签：ResourcePage 列表 + 自写下发抽屉/详情（无 PUT/DELETE 单条端点，
  * 单删走 DELETE /c2/tasks 带 body ids，与批量删除同一端点）。
  */
+/* L20 C2 任务：外部筛选全量进 URL（session_id 沿用既有键），
+   chips 经 ResourcePage extraChips 呈现，视图由状态派生 */
+const TASKS_SPEC = {
+  id: 'L20',
+  fields: [
+    { key: 'status', urlKey: 'task_status', label: '状态', type: 'select', zone: 'primary',
+      options: [
+        { value: '', label: '全部状态' },
+        ...TASK_STATUSES.map(o => ({ value: o.value, label: o.label }))
+      ],
+      formatChip: v => `状态：${taskStatusMeta(v).label}` },
+    { key: 'type', urlKey: 'task_type', label: '类型', type: 'select', zone: 'primary',
+      options: [{ value: '', label: '全部类型' }, ...TASK_TYPES] },
+    { key: 'preset', urlKey: 'task_preset', label: '时间范围', type: 'select', zone: 'more',
+      defaultValue: 'all',
+      options: TIME_PRESETS.map(p => ({ value: p.value, label: p.label })) },
+    { key: 'session', urlKey: 'session_id', label: '会话 ID', type: 'search', zone: 'more',
+      placeholder: '会话 ID', width: 180 }
+  ],
+  views: [
+    { id: 'all', label: '全部', patch: { status: '' }, activeWhen: s => !s.status },
+    { id: 'pending_approval', label: '待审批', patch: { status: 'pending_approval' },
+      activeWhen: s => s.status === 'pending_approval' },
+    { id: 'running', label: '执行中', patch: { status: 'running' },
+      activeWhen: s => s.status === 'running' },
+    { id: 'failed', label: '失败', patch: { status: 'failed' },
+      activeWhen: s => s.status === 'failed' },
+    { id: 'success', label: '成功', patch: { status: 'success' },
+      activeWhen: s => s.status === 'success' }
+  ]
+};
+
 function TasksPanel({ canWrite, canDelete, initialSessionId, onSessionFilter }) {
   const toast = useToast();
-  const [status, setStatus] = useState('');
-  const [taskType, setTaskType] = useState('');
-  const [preset, setPreset] = useState('all');
-  const [sessionInput, setSessionInput] = useState(initialSessionId);
-  const [sessionFilter, setSessionFilter] = useState(initialSessionId);
+  const listState = useListState(TASKS_SPEC);
+  const status = listState.state.status;
+  const taskType = listState.state.type;
+  const preset = listState.state.preset;
+  const sessionFilter = listState.state.session;
   const [creating, setCreating] = useState(false);
   const [detail, setDetail] = useState(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -389,6 +422,15 @@ function TasksPanel({ canWrite, canDelete, initialSessionId, onSessionFilter }) 
         headerActions={canWrite ? (
           <Button variant="primary" icon="plus" onClick={() => setCreating(true)}>下发任务</Button>
         ) : null}
+        listViews={TASKS_SPEC.views.map(v => ({
+          id: v.id, label: v.label,
+          active: v.activeWhen(listState.state),
+          onClick: () => listState.applyView(v)
+        }))}
+        extraChips={listState.chips.map(chip => ({
+          key: chip.key, label: chip.text,
+          onRemove: () => listState.clearField(chip.key)
+        }))}
         toolbarExtra={ctx => {
           reloadRef.current = ctx.reload;
           return (
@@ -396,28 +438,24 @@ function TasksPanel({ canWrite, canDelete, initialSessionId, onSessionFilter }) 
               <Select value={status} placeholder="全部状态" style={{ width: 130 }}
                 aria-label="按任务状态筛选"
                 options={TASK_STATUSES.map(o => ({ value: o.value, label: o.label }))}
-                onChange={e => setStatus(e.target.value)} />
+                onChange={e => listState.applyField('status', e.target.value)} />
               <Select value={taskType} placeholder="全部类型" style={{ width: 140 }}
                 aria-label="按任务类型筛选"
                 options={TASK_TYPES}
-                onChange={e => setTaskType(e.target.value)} />
+                onChange={e => listState.applyField('type', e.target.value)} />
               <Select value={preset} style={{ width: 140 }} aria-label="按时间范围筛选"
                 options={TIME_PRESETS.map(p => ({ value: p.value, label: p.label }))}
-                onChange={e => setPreset(e.target.value)} />
+                onChange={e => listState.applyField('preset', e.target.value)} />
               <span style={{ display: 'flex', gap: 6 }}>
-                <Input value={sessionInput} placeholder="会话 ID" style={{ width: 180 }}
+                <Input value={listState.draftKeyword} placeholder="会话 ID" style={{ width: 180 }}
                   aria-label="按会话 ID 筛选"
-                  onChange={e => setSessionInput(e.target.value)}
+                  onChange={e => listState.setDraftKeyword(e.target.value)}
                   onKeyDown={e => {
-                    if (e.key === 'Enter') {
-                      setSessionFilter(sessionInput.trim());
-                      onSessionFilter(sessionInput.trim());
-                    }
+                    if (e.key === 'Enter') listState.submitSearch();
                   }} />
-                <Button icon="search" onClick={() => {
-                  setSessionFilter(sessionInput.trim());
-                  onSessionFilter(sessionInput.trim());
-                }}>筛选</Button>
+                <Button icon="search" onClick={() => listState.submitSearch()}>
+                  筛选
+                </Button>
               </span>
             </>
           );

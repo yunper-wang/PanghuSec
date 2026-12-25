@@ -6,6 +6,7 @@ import {
   JsonView, Select, SkeletonRows, Switch, Table, Tag, Textarea, Toolbar,
   useToast
 } from '../../components/ui.jsx';
+import { ListFilterBar, ListViewTabs, useListState } from '../../components/ListPattern.jsx';
 import { formatNumber } from '../../lib/format.js';
 
 /**
@@ -72,7 +73,28 @@ function writeScopeOf(payload) {
   return ['all', 'assigned', 'own'].includes(scope) ? scope : null;
 }
 
+const TOOLGUARD_SPEC = {
+  id: 'L05',
+  fields: [
+    { key: 'q', urlKey: 'guard_q', label: '搜索', type: 'search',
+      placeholder: '搜索规则名称 / 模式…' },
+    { key: 'status', urlKey: 'guard_status', label: '状态', type: 'select',
+      defaultValue: 'all',
+      options: [
+        { value: 'all', label: '全部状态' },
+        { value: 'enabled', label: '已启用' },
+        { value: 'disabled', label: '已禁用' }
+      ] }
+  ],
+  views: [
+    { id: 'all', label: '全部', patch: { status: 'all' } },
+    { id: 'enabled', label: '已启用', patch: { status: 'enabled' } },
+    { id: 'disabled', label: '已禁用', patch: { status: 'disabled' } }
+  ]
+};
+
 export default function ToolGuardPanel() {
+  const listState = useListState(TOOLGUARD_SPEC);
   const toast = useToast();
   const { hasPermission } = useAuth();
   const canWrite = hasPermission('config:write');
@@ -196,6 +218,16 @@ export default function ToolGuardPanel() {
   if (!config) return null;
 
   const enabledCount = config.rules.filter(r => r.enabled).length;
+  // 筛选只影响展示；行操作用原下标 _idx，防过滤后改错规则
+  const visibleRules = config.rules
+    .map((rule, index) => ({ ...rule, _idx: index }))
+    .filter(rule =>
+      (listState.state.status === 'all'
+        || (listState.state.status === 'enabled') === Boolean(rule.enabled))
+      && (!listState.state.q
+        || [rule.name, rule.pattern, rule.message]
+          .some(v => String(v || '').toLowerCase()
+            .includes(listState.state.q.toLowerCase()))));
   const scopeText = !canWrite
     ? '当前账号无配置写入权限（config:write），只读展示'
     : writeScope === null
@@ -271,6 +303,9 @@ export default function ToolGuardPanel() {
             ) : null}
           </span>
         )}>
+        <ListViewTabs spec={TOOLGUARD_SPEC} list={listState} ariaLabel="规则视图"
+          total={visibleRules.length} />
+        <ListFilterBar spec={TOOLGUARD_SPEC} list={listState} label="规则筛选" />
         {!config.rules.length ? (
           <Empty icon="shield" title="暂无拦截规则"
             description={canWrite
@@ -283,16 +318,22 @@ export default function ToolGuardPanel() {
                   rule: { id: newRuleId(), name: '', enabled: true, pattern: '', message: '' }
                 })}>新建规则</Button>
             ) : null} />
+        ) : !visibleRules.length ? (
+          <Empty icon="shield" title="没有符合条件的结果"
+            description="当前搜索/状态筛选下没有拦截规则。"
+            action={(
+              <Button size="sm" onClick={() => listState.clearAll()}>清除筛选</Button>
+            )} />
         ) : (
-          <Table sortable={false} rows={config.rules} rowKey={row => row.id}
+          <Table sortable={false} rows={visibleRules} rowKey={row => row.id}
             columns={[
               {
                 key: 'name', label: '规则', ellipsis: true,
                 title: row => `${row.name || '未命名规则'}${row.message ? ` · 拦截提示：${row.message}` : ''}`,
-                render: (row, i) => (
+                render: row => (
                   <span>
                     <strong>{row.name || '未命名规则'}</strong>
-                    {saved?.rules[i] && JSON.stringify(saved.rules[i]) !== JSON.stringify(row)
+                    {saved?.rules[row._idx] && JSON.stringify(saved.rules[row._idx]) !== JSON.stringify(config.rules[row._idx])
                       ? <Tag tone="warning">未保存</Tag> : null}
                     {row.message ? (
                       <span className="muted small ellipsis" style={{ display: 'block' }}
@@ -309,27 +350,30 @@ export default function ToolGuardPanel() {
               },
               {
                 key: 'enabled', label: '启用', width: 110,
-                render: (row, i) => (
+                render: row => (
                   <Switch checked={row.enabled} disabled={!canWrite || saving}
                     ariaLabel={`启用规则 ${row.name || '未命名规则'}`}
-                    onChange={enabled => replaceRule(i, { ...row, enabled })} />
+                    onChange={enabled => replaceRule(row._idx,
+                      { ...config.rules[row._idx], enabled })} />
                 )
               }
             ]}
-            actions={(row, i) => (
+            actions={row => (
               <>
-                <Button variant="text" size="sm" disabled={!canWrite || i === 0}
-                  onClick={() => moveRule(i, -1)}>上移</Button>
+                <Button variant="text" size="sm" disabled={!canWrite || row._idx === 0}
+                  onClick={() => moveRule(row._idx, -1)}>上移</Button>
                 <Button variant="text" size="sm"
-                  disabled={!canWrite || i === config.rules.length - 1}
-                  onClick={() => moveRule(i, 1)}>下移</Button>
+                  disabled={!canWrite || row._idx === config.rules.length - 1}
+                  onClick={() => moveRule(row._idx, 1)}>下移</Button>
                 <Button variant="text" size="sm"
-                  onClick={() => setEditing({ index: i, rule: { ...row } })}>
+                  onClick={() => setEditing({
+                    index: row._idx, rule: { ...config.rules[row._idx] }
+                  })}>
                   {canWrite ? '编辑' : '查看'}
                 </Button>
                 {canWrite ? (
                   <Button variant="text" size="sm" className="danger"
-                    onClick={() => setDeleteIndex(i)}>删除</Button>
+                    onClick={() => setDeleteIndex(row._idx)}>删除</Button>
                 ) : null}
               </>
             )} />

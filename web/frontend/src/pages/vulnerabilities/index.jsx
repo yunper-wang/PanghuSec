@@ -10,12 +10,16 @@ import {
 } from '../../components/ui.jsx';
 import {
   EVIDENCE_LEVEL_CODES, EVIDENCE_LEVEL_LABELS, EvidenceLevelTag, FILTER_KEYS,
-  SEVERITY_CODES, SEVERITY_LABELS, SORT_OPTIONS, VERIFICATION_CODES,
+  SEVERITY_CODES, SEVERITY_LABELS, SORT_OPTIONS, STATUS_CODES, STATUS_LABELS, VERIFICATION_CODES,
   VERIFICATION_LABELS, VerificationTag, VulnStatusTag, evidenceLevelOptions,
   filterQuery, hasActiveFilters, hostText, listOf, severityOptions, shortId,
   statsQuery, statusOptions, useResource, verificationOptions
 } from './shared.jsx';
 import VulnDetail, { RetestDrawer } from './detail.jsx';
+import {
+  ActiveFilterChips, ListMoreFilters, ListViewTabs
+} from '../../components/ListPattern.jsx';
+import { clampPage } from '../../lib/list-state.js';
 
 /**
  * 漏洞管理：严重度卡（可点筛选）+ 多维筛选（全量进 URL）+ 分组视图
@@ -50,7 +54,7 @@ export default function VulnerabilitiesPage() {
   const filters = useMemo(() => ({
     q: query.q || '',
     severity: SEVERITY_CODES.includes(query.severity) ? query.severity : '',
-    status: query.status || '',
+    status: STATUS_CODES.includes(query.status) ? query.status : '',
     verification_status: VERIFICATION_CODES.includes(query.verification_status)
       ? query.verification_status : '',
     evidence_level: EVIDENCE_LEVEL_CODES.includes(query.evidence_level)
@@ -64,7 +68,7 @@ export default function VulnerabilitiesPage() {
     assessment_id: query.assessment_id || '',
     sort: ['severity', 'latest', 'oldest'].includes(query.sort) ? query.sort : ''
   }), [query]);
-  const page = Math.max(1, Number.parseInt(query.page || '1', 10) || 1);
+  const page = clampPage(query.page);
   const pageSize = PAGE_SIZES.includes(Number(query.page_size))
     ? Number(query.page_size) : 20;
   const detailId = (query.id || '').trim();
@@ -109,7 +113,10 @@ export default function VulnerabilitiesPage() {
   const list = useResource(
     () => api.get('/vulnerabilities', listQuery), [JSON.stringify(listQuery)]);
   const rows = listOf(list.data, 'vulnerabilities');
-  const total = Number(list.data?.total ?? rows.length);
+  // 计数口径：接口无 total 时不拿本页条数冒充总数（设计 #18 样板缺口①）
+  const total = list.data?.total === undefined || list.data?.total === null
+    ? null : Number(list.data.total);
+  const paginationTotal = total ?? rows.length;
   const groups = Array.isArray(list.data?.navigation) ? list.data.navigation : [];
 
   const stats = useResource(
@@ -275,18 +282,49 @@ export default function VulnerabilitiesPage() {
     project_id: '项目', conversation_tag: '会话标签', task_tag: '任务标签',
     assessment_id: '深度测评', conversation_id: '会话', task_id: '任务'
   };
-  const activeChips = Object.entries(filters)
-    .filter(([key, value]) => value && key !== 'sort')
-    .map(([key, value]) => ({
-      key,
-      label: `${FILTER_CHIP_LABELS[key] || key}：${key === 'severity'
-        ? SEVERITY_LABELS[value] || value
-        : key === 'verification_status' ? VERIFICATION_LABELS[value] || value
-        : key === 'evidence_level' ? EVIDENCE_LEVEL_LABELS[value] || value
-        : key === 'project_id' ? projectNames[value] || value
-          : key === 'archived' ? (value === 'true' ? '已归档' : '含归档')
-            : value}`
-    }));
+  const activeChips = [
+    ...Object.entries(filters)
+      .filter(([key, value]) => value)
+      .map(([key, value]) => ({
+        key,
+        text: key === 'sort'
+          ? `排序：${SORT_OPTIONS.find(o => o.value === value)?.label || value}`
+          : `${FILTER_CHIP_LABELS[key] || key}：${key === 'severity'
+            ? SEVERITY_LABELS[value] || value
+            : key === 'status' ? STATUS_LABELS[value] || value
+            : key === 'verification_status' ? VERIFICATION_LABELS[value] || value
+            : key === 'evidence_level' ? EVIDENCE_LEVEL_LABELS[value] || value
+            : key === 'project_id' ? projectNames[value] || value
+              : key === 'archived' ? (value === 'true' ? '已归档' : '含归档')
+                : value}`
+      })),
+    ...(groupView ? [{
+      key: 'group_by',
+      text: `分组：${groupView === 'host' ? '按宿主' : '按任务'}`
+    }] : [])
+  ];
+  const clearChip = key => {
+    if (key === 'group_by') {
+      patchParams({ group_by: null, selection: null, host_q: null, task_q: null },
+        { resetPage: true });
+    } else applyFilter(key, '');
+  };
+  // 「更多筛选（n）」只数折叠区生效项（样板缺口②）
+  const hiddenActive = [filters.verification_status, filters.evidence_level,
+    filters.archived, filters.project_id, filters.sort, groupView]
+    .filter(Boolean).length;
+  const vulnViewSpec = {
+    id: 'L12',
+    views: [
+      { id: 'all', label: '全部', patch: { status: '', verification_status: '' },
+        activeWhen: f => !f.status && !f.verification_status },
+      { id: 'open', label: '待处理', patch: { status: 'open', verification_status: '' } },
+      { id: 'pending', label: '待验证',
+        count: pendingVerification || undefined,
+        patch: { verification_status: 'pending', status: '' } },
+      { id: 'fixed', label: '已修复', patch: { status: 'fixed', verification_status: '' } }
+    ]
+  };
 
   return (
     <div className="pg-vuln">
@@ -305,7 +343,7 @@ export default function VulnerabilitiesPage() {
         )} />
 
       {/* 严重度卡：一行六卡，可点切换筛选，不与筛选区拥挤 */}
-      <div className="grid grid-stats" style={{
+      <div className="grid grid-stats ph3-sev-strip" style={{
         gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))'
       }}>
         <SeverityCard label="总漏洞数" value={statTotal} active={!filters.severity}
@@ -364,22 +402,17 @@ export default function VulnerabilitiesPage() {
           </Alert>
         </div>
       ) : null}
+      {/* v3 视图页签：共享层渲染，处置视图由既有 status/verification 派生 */}
+      <ListViewTabs spec={vulnViewSpec} state={filters} ariaLabel="漏洞视图"
+        onApplyView={view => patchParams(
+          Object.fromEntries(Object.entries(view.patch)
+            .map(([k, v]) => [k, v || null])), { resetPage: true })}
+        loading={list.loading} error={Boolean(list.error)}
+        total={total ?? undefined} pageCount={rows.length} />
       <Card>
         <div>
-          {activeChips.length ? (
-            <div role="status" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
-              <span className="muted small">已启用筛选：</span>
-              {activeChips.map(chip => (
-                <Tag key={chip.key} tone="info" className="filter-chip">
-                  {chip.label}
-                  <button type="button" aria-label={`移除筛选 ${chip.label}`}
-                    style={{ background: 'none', border: 0, cursor: 'pointer', color: 'inherit', padding: '0 0 0 4px' }}
-                    onClick={() => applyFilter(chip.key, '')}>×</button>
-                </Tag>
-              ))}
-              <Button variant="text" size="sm" onClick={resetFilters}>清除全部</Button>
-            </div>
-          ) : null}
+          <ActiveFilterChips chips={activeChips} onClear={clearChip}
+            onClearAll={resetFilters} />
           <Toolbar>
             <SearchInput value={keyword} placeholder="搜索标题、目标、类型…"
               onChange={setKeyword}
@@ -388,6 +421,7 @@ export default function VulnerabilitiesPage() {
             <Select value={filters.status} placeholder="全部状态" aria-label="漏洞状态"
               options={statusOptions}
               onChange={e => applyFilter('status', e.target.value)} />
+            <ListMoreFilters hiddenActive={hiddenActive}>
             <Select value={filters.verification_status} placeholder="全部验证状态"
               aria-label="验证状态"
               options={verificationOptions.map(option => ({
@@ -428,6 +462,7 @@ export default function VulnerabilitiesPage() {
               disabled={!hasActiveFilters(filters) && !filters.sort && !groupView}>
               重置筛选
             </Button>
+            </ListMoreFilters>
           </Toolbar>
           <details style={{ marginBottom: 4 }}
             open={Boolean(filters.conversation_tag || filters.task_tag
@@ -465,8 +500,9 @@ export default function VulnerabilitiesPage() {
             ) : null}
             <Toolbar.Spacer />
             <span className="muted small">
-              {total ? `显示 ${formatNumber((page - 1) * pageSize + 1)}–${formatNumber(Math.min(page * pageSize, total))} / 共 ${formatNumber(total)} 条`
-                : '暂无漏洞记录'}
+              {total !== null && total > 0
+                ? `显示 ${formatNumber((page - 1) * pageSize + 1)}–${formatNumber(Math.min(page * pageSize, total))} / 共 ${formatNumber(total)} 条`
+                : rows.length ? `本页 ${formatNumber(rows.length)} 条` : '暂无漏洞记录'}
               {canDelete ? ' · 勾选行可批量操作' : ''}
             </span>
             <Button icon="refresh" loading={list.loading}
@@ -500,7 +536,7 @@ export default function VulnerabilitiesPage() {
               ) : null}
               {canDelete && !groupSelection && !groupSearch && hasActiveFilters(filters) ? (
                 <Button size="sm" variant="danger" onClick={deleteFiltered}>
-                  删除筛选结果（共 {formatNumber(total)} 条）
+                  删除筛选结果{total !== null ? `（共 ${formatNumber(total)} 条）` : ''}
                 </Button>
               ) : null}
             </div>
@@ -626,7 +662,8 @@ export default function VulnerabilitiesPage() {
                     : prev.filter(id => !rows.some(r => r.id === id)))
                 } : undefined}
                 pagination={{
-                  page, pageSize, total,
+                  page, pageSize, total: paginationTotal,
+                  totalKnown: total !== null, pageCount: rows.length,
                   onPage: p => patchParams({ page: p > 1 ? p : null }),
                   onPageSize: size => patchParams(
                     { page_size: size !== 20 ? size : null }, { resetPage: true })

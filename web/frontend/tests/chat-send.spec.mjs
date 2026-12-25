@@ -95,6 +95,7 @@ test('深度探索+推理auto/high：请求体与旧契约一致', async ({ page
     storedChannel: 'channel-1'
   });
   await choose(page, '执行模式', 'deep');
+  await page.getByRole('button', { name: /高级/ }).click();
   await choose(page, '推理模式', 'auto');
   await choose(page, '推理强度', 'high');
   await send(page, '梳理资产');
@@ -119,6 +120,7 @@ test('通道锁定客户端推理：不带 reasoning 且选择器禁用', async 
     },
     storedChannel: 'channel-1'
   });
+  await page.getByRole('button', { name: /高级/ }).click();
   await expect(page.getByLabel('推理模式', { exact: true })).toBeDisabled();
   await expect(page.getByText('通道锁定推理')).toBeVisible();
   await choose(page, '执行模式', 'deep');
@@ -181,8 +183,11 @@ test('已存角色不存在：加载后重置默认，发送不带旧 role', asy
     roles: [{ name: '渗透测试' }, { name: '信息收集' }]
   });
   await expect(page.getByLabel('角色', { exact: true })).toHaveValue('');
+  // v3 品牌迁移：新键重置为空、旧键被清除（不再复活）
   await expect.poll(() => page.evaluate(
-    () => localStorage.getItem('csai-chat-role'))).toBe('');
+    () => localStorage.getItem('panghusec-chat-role'))).toBe('');
+  await expect.poll(() => page.evaluate(
+    () => localStorage.getItem('csai-chat-role'))).toBeNull();
   await choose(page, '执行模式', 'deep');
   await send(page, '你好，请只回复一句话确认收到。');
   expect(captured.path).toBe('/multi-agent/stream');

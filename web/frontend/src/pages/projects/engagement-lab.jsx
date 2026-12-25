@@ -887,7 +887,7 @@ function MarkerDrawer({ projectId, marker, act, onClose }) {
       <Field label="标记值" hint="留空自动生成；只允许字母数字与 - _ .，不得含密钥">
         <Input value={form.marker_value} maxLength={64}
           onChange={e => set('marker_value', e.target.value)}
-          placeholder="csai-engagement-…" />
+          placeholder="panghu-engagement-…" />
       </Field>
       <Field label="重新生成">
         <Select value={form.regenerate ? 'yes' : 'no'}

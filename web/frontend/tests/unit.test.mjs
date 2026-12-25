@@ -636,7 +636,6 @@ describe('bugfix2: 验收缺项明细 (R6)', () => {
 });
 
 /* ---------------- 第三批 BUG（低）负向回归 ---------------- */
-import { readFileSync } from 'node:fs';
 import { errorMessage } from '../src/lib/http.js';
 
 describe('bugfix3: 英文框架报错中文化 (R11)', () => {
@@ -1123,5 +1122,140 @@ describe('i18n: locale 归一与翻译回退', () => {
       translate(messages, 'header.userMenuFor', '用户菜单', { name: 'admin' }),
       'User menu: admin'
     );
+  });
+});
+
+/* ---------------- v3 零回归契约（子任务 #9 联调） ---------------- */
+import { NAV_DOMAINS, domainOfPage } from '../src/lib/router.js';
+import {
+  AUTH_STORAGE_KEY, UNAUTHORIZED_EVENT
+} from '../src/lib/http.js';
+import { THEME_STORAGE_KEY } from '../src/lib/theme.js';
+import {
+  LANGUAGE_CHANGE_EVENT, LANGUAGE_STORAGE_KEY,
+  LEGACY_LANGUAGE_STORAGE_KEYS, detectLocale
+} from '../src/lib/i18n.js';
+import { readFileSync } from 'node:fs';
+
+describe('v3: 任务域覆盖与品牌键迁移', () => {
+  test('5 个任务域恰好覆盖 21 页、无重复无遗漏', () => {
+    assert.equal(NAV_DOMAINS.length, 5);
+    const flat = NAV_DOMAINS.flatMap(d => d.pages);
+    assert.equal(flat.length, 21);
+    assert.equal(new Set(flat).size, 21);
+    assert.deepEqual(new Set(flat), new Set(PAGES.map(p => p.id)));
+    for (const page of PAGES) {
+      assert.ok(domainOfPage(page.id), page.id);
+      assert.ok(page.anyPermission?.length, `${page.id} 必须有权限守卫`);
+    }
+  });
+  test('存储键已迁移 panghusec-*，旧键仅作兜底常量', () => {
+    assert.equal(AUTH_STORAGE_KEY, 'panghusec-auth');
+    assert.equal(UNAUTHORIZED_EVENT, 'panghusec:unauthorized');
+    assert.equal(THEME_STORAGE_KEY, 'panghusec-theme');
+  });
+  test('未显式选语言时默认简体中文（不因浏览器语言混排）', () => {
+    assert.equal(detectLocale(), 'zh-CN');
+  });
+  test('语言键单一数据源：设置页与 detectLocale 共用 panghusec-language', () => {
+    assert.equal(LANGUAGE_STORAGE_KEY, 'panghusec-language');
+    assert.equal(LANGUAGE_CHANGE_EVENT, 'panghusec:languagechange');
+    assert.ok(LEGACY_LANGUAGE_STORAGE_KEYS.includes('csai_lang'));
+    const settings = readFileSync(
+      new URL('../src/pages/settings/system-sections.jsx', import.meta.url), 'utf8');
+    assert.ok(settings.includes('LANGUAGE_STORAGE_KEY'));
+    assert.ok(!settings.includes("'csai_lang'"), '设置页不得再写旧键 csai_lang');
+    assert.ok(!settings.includes('csai:languagechange'));
+    // 旧键兜底读、新键优先
+    const store = new Map([['csai_lang', 'en-US']]);
+    globalThis.localStorage = { getItem: k => store.get(k) ?? null };
+    try {
+      assert.equal(detectLocale(), 'en-US');
+      store.set(LANGUAGE_STORAGE_KEY, 'ru-RU');
+      assert.equal(detectLocale(), 'ru-RU');
+    } finally { delete globalThis.localStorage; }
+  });
+  test('用户可见文案零 CSAI 残留，旧存储键已迁移', () => {
+    const read = rel => readFileSync(new URL(rel, import.meta.url), 'utf8');
+    for (const rel of ['../src/pages/plugin-hub/Drawers.jsx', '../src/pages/plugin-hub/api.js']) {
+      const src = read(rel).split('\n')
+        .filter(line => !line.includes('plugins.csai.io/v1')).join('\n');
+      assert.ok(!/CSAI/.test(src), `${rel} 仍有用户可见 CSAI`);
+    }
+    assert.ok(read('../src/pages/plugin-hub/api.js')
+      .includes('协议契约、非品牌'), '插件协议名须注释标明非品牌');
+    assert.ok(read('../src/pages/assets/library.jsx')
+      .includes("'panghusec-asset-saved-views'"));
+    assert.ok(read('../src/pages/vulnerabilities/detail.jsx')
+      .includes("'panghusec-retest-autosend'"));
+  });
+});
+
+/* ---- v3 列表模式纯函数层（子任务 #19） ---- */
+const listState = await import('../src/lib/list-state.js');
+describe('list-state v3 列表模式', () => {
+  const SPEC = {
+    id: 'LX',
+    fields: [
+      { key: 'q', label: '搜索', type: 'search' },
+      { key: 'status', label: '状态', type: 'select', defaultValue: 'active',
+        options: [{ value: 'active', label: '进行中' }, { value: 'archived', label: '已归档' }, { value: 'all', label: '全部' }] },
+      { key: 'severity', label: '严重度', type: 'select', zone: 'more',
+        options: [{ value: 'high', label: '高' }] },
+      { key: 'sort', label: '排序', type: 'select', zone: 'more', defaultValue: 'new',
+        options: [{ value: 'new', label: '最新' }, { value: 'old', label: '最早' }] }
+    ],
+    views: [
+      { id: 'active', label: '进行中', patch: { status: 'active' } },
+      { id: 'archived', label: '已归档', patch: { status: 'archived' } }
+    ],
+    page: { sizes: [10, 20], defaultSize: 20 },
+    clearPatch: { selection: null }
+  };
+  test('parse：默认值/非法枚举/page 回落', () => {
+    assert.deepEqual(listState.parseListState(SPEC, {}),
+      { q: '', status: 'active', severity: '', sort: 'new', page: 1, pageSize: 20 });
+    const s = listState.parseListState(SPEC,
+      { status: '__bogus__', page: '-3', page_size: '999', q: 'x' });
+    assert.equal(s.status, 'active'); assert.equal(s.page, 1);
+    assert.equal(s.pageSize, 20); assert.equal(s.q, 'x');
+  });
+  test('serialize：默认值删键、筛选变更重置页码、翻页不重置筛选', () => {
+    const s = listState.parseListState(SPEC, { status: 'archived', page: '3' });
+    assert.deepEqual(listState.serializePatch(SPEC, s, { status: 'active' }),
+      { status: null, page: null });
+    assert.deepEqual(listState.serializePatch(SPEC, s, { page: 2 }), { page: '2' });
+    assert.deepEqual(listState.serializePatch(SPEC, s, { pageSize: 10 }),
+      { page_size: '10', page: null });
+  });
+  test('chips/hiddenActive：默认值不生成、折叠区单独计数', () => {
+    const s = listState.parseListState(SPEC,
+      { q: 'abc', status: 'archived', severity: 'high', sort: 'old' });
+    assert.deepEqual(listState.deriveChips(SPEC, s).map(c => c.text),
+      ['搜索：abc', '状态：已归档', '严重度：高', '排序：最早']);
+    assert.equal(listState.hiddenActiveCount(SPEC, s), 2);
+    assert.equal(listState.deriveChips(SPEC, listState.parseListState(SPEC, {})).length, 0);
+  });
+  test('page 上界：超大/科学计数/负数回落首页，合法大页保留', () => {
+    for (const bad of ['100000000000000000', '1e21', '-3', 'abc', '2.5', '1000001']) {
+      assert.equal(listState.parseListState(SPEC, { page: bad }).page, 1, bad);
+      assert.equal(listState.clampPage(bad), 1, bad);
+    }
+    assert.equal(listState.parseListState(SPEC, { page: '1000000' }).page, 1000000);
+    assert.equal(listState.clampPage('0', { zeroBased: true }), 0);
+    assert.equal(listState.clampPage('999999999', { zeroBased: true }), 0);
+    const s = listState.parseListState(SPEC, { page: '3' });
+    assert.deepEqual(
+      listState.serializePatch(SPEC, s, { page: '100000000000000000' }), { page: null });
+  });
+  test('clearAll/activeView/countLabel 口径', () => {
+    assert.deepEqual(listState.clearAllPatch(SPEC),
+      { q: null, status: null, severity: null, sort: null, page: null, page_size: null, selection: null });
+    assert.equal(listState.activeView(SPEC,
+      listState.parseListState(SPEC, { status: 'archived' })).id, 'archived');
+    assert.equal(listState.countLabel({ total: 42 }), '共 42 条');
+    assert.equal(listState.countLabel({ pageCount: 7 }), '本页 7 条');
+    assert.equal(listState.countLabel({ loading: true, total: 0 }), '加载中…');
+    assert.equal(listState.countLabel({ error: true }), '加载失败');
   });
 });

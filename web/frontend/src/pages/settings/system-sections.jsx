@@ -8,6 +8,9 @@ import {
 } from '../../components/ui.jsx';
 import { PermissionGate, SectionState, focusFirstInvalid, numOr0, useDirtyGuard, useLoader } from './helpers.jsx';
 import { THEME_OPTIONS, useTheme } from '../../lib/theme.js';
+import {
+  LANGUAGE_CHANGE_EVENT, LANGUAGE_STORAGE_KEY, LEGACY_LANGUAGE_STORAGE_KEYS
+} from '../../lib/i18n.js';
 
 /** Token 用量 / 存储清理 / 机器人告警 / 外观分区。 */
 
@@ -592,7 +595,6 @@ export function AlertsSection() {
 
 /* ================= 外观 ================= */
 
-const LANG_KEY = 'csai_lang';
 const LANGUAGES = [
   { value: 'zh-CN', label: '简体中文' }, { value: 'en-US', label: 'English' },
   { value: 'ru-RU', label: 'Русский' }, { value: 'ar-SA', label: 'العربية' }
@@ -601,10 +603,13 @@ const LANGUAGES = [
 function applyLanguage(lang) {
   // BUG-31 无语言包时不翻转 RTL 镜像中文界面；只存偏好并广播
   const valid = LANGUAGES.some(l => l.value === lang) ? lang : 'zh-CN';
-  try { localStorage.setItem(LANG_KEY, valid); } catch { /* ignore */ }
+  try {
+    localStorage.setItem(LANGUAGE_STORAGE_KEY, valid);
+    for (const k of LEGACY_LANGUAGE_STORAGE_KEYS) localStorage.removeItem(k);
+  } catch { /* ignore */ }
   document.documentElement.lang = valid;
   document.dir = 'ltr';
-  window.dispatchEvent(new CustomEvent('csai:languagechange', { detail: { lang: valid } }));
+  window.dispatchEvent(new CustomEvent(LANGUAGE_CHANGE_EVENT, { detail: { lang: valid } }));
   return valid;
 }
 
@@ -612,7 +617,9 @@ export function AppearanceSection() {
   const { preference: theme, setPreference: setTheme } = useTheme();
   const [lang, setLang] = useState(() => {
     try {
-      const stored = localStorage.getItem(LANG_KEY) || 'zh-CN';
+      const stored = localStorage.getItem(LANGUAGE_STORAGE_KEY)
+        || LEGACY_LANGUAGE_STORAGE_KEYS.map(k => localStorage.getItem(k)).find(Boolean)
+        || 'zh-CN';
       return LANGUAGES.some(l => l.value === stored) ? stored : 'zh-CN'; // BUG-31 旧值校验
     } catch { return 'zh-CN'; }
   });

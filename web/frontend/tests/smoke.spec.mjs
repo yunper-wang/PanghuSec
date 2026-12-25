@@ -59,15 +59,17 @@ async function measure(page) {
       activeNavVisible: navRect
         ? navRect.top >= 0 && navRect.bottom <= window.innerHeight
         : false,
-      h1: document.querySelector('.page-head h1, .chat-sess-head h1')?.textContent?.trim() || ''
+      h1: document.querySelector('.page-head h1, .chat-sess-head h1, .ph3-dash-title h1')?.textContent?.trim() || ''
     };
   });
 }
 
 async function gotoPage(page, pageId) {
   await page.goto(`./#/${pageId}`);
-  await expect(page.locator('.nav-item.active')).toBeVisible();
-  await expect(page.locator('.page-head h1, .chat-sess-head h1')).toBeVisible();
+  // v3: 桌面看上下文面板高亮项，窄屏看底部域栏高亮域
+  await expect(page.locator('.nav-item.active:visible, .rail-domain.active:visible').first())
+    .toBeVisible();
+  await expect(page.locator('.page-head h1, .chat-sess-head h1, .ph3-dash-title h1')).toBeVisible();
   // 等骨架屏消失（数据已落地），再给图表/布局一帧稳定时间
   await expect(page.locator('.skeleton-rows')).toHaveCount(0, { timeout: 15000 });
   await page.waitForTimeout(350);

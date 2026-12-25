@@ -7,8 +7,8 @@ import {
 } from '../../lib/format.js';
 import {
   Alert, Button, Card, Checkbox, Confirm, Drawer, Empty, ErrorState, Field,
-  Input, JsonView, MarkdownView, Menu, PageHeader, SearchInput, Select,
-  SkeletonRows, Switch, Table, Tabs, Tag, Textarea, Toolbar, useToast
+  Input, JsonView, MarkdownView, Menu, PageHeader, Select,
+  SkeletonRows, Table, Tabs, Tag, Textarea, Toolbar, useToast
 } from '../../components/ui.jsx';
 import {
   AcceptanceTab, AssetsTab, AssessmentStatusTag, EvidenceTab,
@@ -21,6 +21,7 @@ import {
 import {
   disciplineFromAssessment, payloadFromForm, validateDisciplineForm
 } from '../../lib/scope-discipline.js';
+import { ListFilterBar, ListViewTabs, useListState } from '../../components/ListPattern.jsx';
 
 /**
  * 深度测评（契约盘点 §5）：列表 / 新建 / 删除 / 控制动作；
@@ -106,13 +107,31 @@ export default function DeepAssessmentsPage() {
 }
 
 /* ================= 列表 ================= */
+const ASSESSMENT_LIST_SPEC = {
+  id: 'L01',
+  fields: [
+    { key: 'q', label: '搜索', type: 'search', placeholder: '搜索测评名称或目标…' },
+    { key: 'status', label: '状态', type: 'select', width: 170,
+      placeholder: '全部状态',
+      options: FILTER_STATUSES.map(v => ({ value: v, label: STATUS_LABELS[v] || '未知状态' })) },
+    { key: 'archived', label: '含已归档', type: 'toggle', zone: 'more' }
+  ],
+  views: [
+    { id: 'all', label: '全部', patch: { status: '' } },
+    { id: 'running', label: '运行中', patch: { status: 'running' } },
+    { id: 'needs_review', label: '待核对', patch: { status: 'needs_review' } },
+    { id: 'completed', label: '已完成', patch: { status: 'completed' } }
+  ],
+  page: { sizes: [20], defaultSize: 20, zeroBased: true }
+};
+
 function AssessmentList({ query, canWrite, canDelete }) {
   const toast = useToast();
-  const [search, setSearch] = useState('');
-  const [appliedSearch, setAppliedSearch] = useState('');
-  const [status, setStatus] = useState('');
-  const [archived, setArchived] = useState(false);
-  const [page, setPage] = useState(0);
+  const listState = useListState(ASSESSMENT_LIST_SPEC);
+  const appliedSearch = listState.state.q;
+  const status = listState.state.status;
+  const archived = listState.state.archived === '1';
+  const page = listState.page;
   const [createOpen, setCreateOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -157,36 +176,23 @@ function AssessmentList({ query, canWrite, canDelete }) {
           </Button>
         ) : null} />
       <Card pad>
-        <Toolbar>
-          <SearchInput value={search} placeholder="搜索测评名称或目标…"
-            onChange={setSearch} onSubmit={v => { setAppliedSearch(v.trim()); setPage(0); }} />
-          <Button icon="search"
-            onClick={() => { setAppliedSearch(search.trim()); setPage(0); }}>搜索</Button>
-          <Select value={status} aria-label="测评状态" style={{ width: 170 }}
-            options={[{ value: '', label: '全部状态' },
-              ...FILTER_STATUSES.map(v => ({ value: v, label: STATUS_LABELS[v] || '未知状态' }))]}
-            onChange={e => { setStatus(e.target.value); setPage(0); }} />
-          <Switch checked={archived} ariaLabel="含已归档" label="含已归档"
-            onChange={v => { setArchived(v); setPage(0); }} />
-          {(appliedSearch || status || archived) ? (
-            <Button size="sm" variant="text" onClick={() => {
-              setSearch(''); setAppliedSearch(''); setStatus('');
-              setArchived(false); setPage(0);
-            }}>清除筛选</Button>
-          ) : null}
-          <Toolbar.Spacer />
-          <Button icon="refresh" loading={loading} onClick={reload}>刷新</Button>
-        </Toolbar>
+        <ListViewTabs spec={ASSESSMENT_LIST_SPEC} list={listState} ariaLabel="测评视图"
+          loading={loading} error={Boolean(error)}
+          total={data?.total ?? undefined} pageCount={rows.length} />
+        <ListFilterBar spec={ASSESSMENT_LIST_SPEC} list={listState} label="测评筛选"
+          extraPrimary={(
+            <Button icon="search" onClick={() => listState.submitSearch()}>搜索</Button>
+          )}
+          actions={(
+            <Button icon="refresh" loading={loading} onClick={reload}>刷新</Button>
+          )} />
         <PanelState loading={loading} error={error} empty={!rows.length} onRetry={reload}
           emptyTitle={(appliedSearch || status || archived)
             ? '没有符合条件的结果' : '暂无测评'}
           emptyDescription={(appliedSearch || status || archived)
             ? '没有匹配筛选条件的测评。' : '点击「新建测评」创建第一个深度测评。'}
           emptyAction={(appliedSearch || status || archived) ? (
-            <Button size="sm" onClick={() => {
-              setSearch(''); setAppliedSearch(''); setStatus('');
-              setArchived(false); setPage(0);
-            }}>清除筛选</Button>
+            <Button size="sm" onClick={() => listState.clearAll()}>清除筛选</Button>
           ) : canWrite ? (
             <Button size="sm" variant="primary" icon="plus"
               onClick={() => setCreateOpen(true)}>新建测评</Button>
@@ -260,11 +266,11 @@ function AssessmentList({ query, canWrite, canDelete }) {
           <Toolbar>
             <span className="muted small">第 {formatNumber(page + 1)} 页 · 本页 {formatNumber(rows.length)} 条</span>
             <Toolbar.Spacer />
-            <Button size="sm" disabled={page <= 0} onClick={() => setPage(p => p - 1)}>
+            <Button size="sm" disabled={page <= 0} onClick={() => listState.setPage(page - 1)}>
               上一页
             </Button>
             <Button size="sm" disabled={!data?.has_more && rows.length < 20}
-              onClick={() => setPage(p => p + 1)}>下一页</Button>
+              onClick={() => listState.setPage(page + 1)}>下一页</Button>
           </Toolbar>
           </div>
         </PanelState>

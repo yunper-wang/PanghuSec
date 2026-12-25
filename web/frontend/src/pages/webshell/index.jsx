@@ -16,6 +16,7 @@ import {
   listAiConversations, listConnections, listProjects, probeConnection,
   saveConnectionState, typeLabel, updateConnection
 } from './api.js';
+import { ListFilterBar, ListViewTabs, useListState } from '../../components/ListPattern.jsx';
 import '../pages-b.css';
 
 /**
@@ -24,6 +25,28 @@ import '../pages-b.css';
  * 权限：webshell:write 管新建/编辑/执行/文件写/状态持久化；
  *       删除按旧行为 webshell:delete 或 webshell:write 任一即可。
  */
+
+/* L17 WebShell 连接：id/tab 深链接保留，筛选 q/type 进 URL，全集客户端过滤 */
+const WS_SPEC = {
+  id: 'L17',
+  fields: [
+    { key: 'q', label: '搜索', type: 'search', zone: 'primary',
+      placeholder: '搜索地址 / 备注 / 类型…' },
+    { key: 'type', label: '类型', type: 'select', zone: 'primary', defaultValue: 'all',
+      options: [
+        { value: 'all', label: '全部类型' },
+        ...TYPE_OPTIONS
+      ],
+      formatChip: v => `类型：${typeLabel(v)}` }
+  ],
+  views: [
+    { id: 'all', label: '全部', patch: { type: 'all' }, activeWhen: s => s.type === 'all' },
+    ...TYPE_OPTIONS.map(o => ({
+      id: o.value, label: o.label, patch: { type: o.value },
+      activeWhen: s => s.type === o.value
+    }))
+  ]
+};
 
 const TABS = [
   { key: 'terminal', label: '虚拟终端' },
@@ -67,7 +90,14 @@ export default function WebshellPage() {
   const [connections, setConnections] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [keyword, setKeyword] = useState('');
+  const listState = useListState(WS_SPEC);
+  const keyword = listState.draftKeyword;
+  useEffect(() => {
+    if (keyword.trim() === listState.state.q) return undefined;
+    const timer = setTimeout(() => listState.submitSearch(keyword), 400);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keyword, listState.state.q]);
   const [projects, setProjects] = useState([]);
   const [probeState, setProbeState] = useState({});
   const [probingAll, setProbingAll] = useState(false);
@@ -110,11 +140,14 @@ export default function WebshellPage() {
 
   const filtered = useMemo(() => {
     const kw = keyword.trim().toLowerCase();
-    if (!kw) return connections;
-    return connections.filter(item =>
-      [item.url, item.remark, item.type, item.id]
-        .some(v => String(v || '').toLowerCase().includes(kw)));
-  }, [connections, keyword]);
+    return connections.filter(item => {
+      if (listState.state.type !== 'all'
+        && String(item.type || '').toLowerCase() !== listState.state.type) return false;
+      if (!kw) return true;
+      return [item.url, item.remark, item.type, item.id]
+        .some(v => String(v || '').toLowerCase().includes(kw));
+    });
+  }, [connections, keyword, listState.state.type]);
 
   const select = id => patchQuery({ id: id || null }, { replace: true });
   const setTab = tab => patchQuery({ tab }, { replace: true });
@@ -305,20 +338,24 @@ export default function WebshellPage() {
       ) : null}
 
       <div className="ws3-layout">
-        <Card title={`连接列表（${connections.length}）`} extra={(
+        <Card title={`连接列表（${filtered.length} / ${connections.length}）`} extra={(
           <Button size="sm" loading={probingAll} disabled={!connections.length}
             onClick={probeAll}>全部测试</Button>
         )} style={{ display: 'flex', flexDirection: 'column', minHeight: 520 }}>
-          <div className="pgb-filters">
-            <SearchInput value={keyword} placeholder="搜索地址 / 备注 / 类型…"
-              ariaLabel="搜索连接" onChange={setKeyword} />
-          </div>
+          <ListViewTabs spec={WS_SPEC} list={listState} ariaLabel="连接类型视图"
+            loading={loading} error={error && !connections.length ? error : null}
+            total={filtered.length} />
+          <ListFilterBar spec={WS_SPEC} list={listState} label="连接筛选" />
           <div style={{ flex: 1, overflowY: 'auto', marginTop: 10 }}>
             {error ? <ErrorState error={error} onRetry={load} />
               : loading && !connections.length ? <SkeletonRows rows={6} />
                 : filtered.length === 0 ? (
-                  <Empty title={connections.length ? '暂无匹配连接' : '暂无连接'}
-                    description={connections.length ? '换个关键词试试。' : '点击右上角「添加连接」新建第一个连接。'} />
+                  <Empty title={connections.length ? '没有符合条件的结果' : '暂无连接'}
+                    description={connections.length
+                      ? '调整或清除筛选条件后再试。' : '点击右上角「添加连接」新建第一个连接。'}
+                    action={listState.isFiltered ? (
+                      <Button size="sm" onClick={listState.clearAll}>清除筛选</Button>
+                    ) : undefined} />
                 ) : filtered.map(connection => (
                   <button key={connection.id} type="button"
                     aria-current={String(connection.id) === String(selectedId) ? 'true' : undefined}
