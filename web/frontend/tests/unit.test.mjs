@@ -1225,6 +1225,21 @@ describe('v3: 任务域覆盖与 PanghuSec 品牌键', () => {
         `${rel} 仍有旧前缀键/标识`);
     }
   });
+  test('布局存储键只读 panghusec 新键，无旧键回退读（#2455 f2）', () => {
+    const read = rel => readFileSync(new URL(rel, import.meta.url), 'utf8');
+    const legacyConst = new RegExp('LEG' + 'ACY_[A-Z_]*KEY');
+    const legacyRead = 'getItem(' + 'LEG' + 'ACY';
+    const cases = [
+      ['../src/layout/CommandPalette.jsx', "'panghusec-recent-pages'"],
+      ['../src/layout/AppLayout.jsx', "'panghusec-nav-collapsed'"]
+    ];
+    for (const [rel, needle] of cases) {
+      const src = read(rel);
+      assert.ok(src.includes(needle), `${rel} 缺 ${needle}`);
+      assert.ok(!legacyConst.test(src), `${rel} 仍有旧键常量`);
+      assert.ok(!src.includes(legacyRead), `${rel} 仍回退读取旧键`);
+    }
+  });
 });
 
 /* ---- v3 列表模式纯函数层（子任务 #19） ---- */
