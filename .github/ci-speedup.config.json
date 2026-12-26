@@ -1,0 +1,81 @@
+{
+  "decisionAutoAdvance": false,
+  "decisionTiers": {
+    "A": {
+      "minutes": 15,
+      "provisional": true
+    },
+    "B": {
+      "minutes": 60,
+      "provisional": true
+    }
+  },
+  "frontendMap": [
+    {
+      "globs": [
+        "web/frontend/tests/*.spec.mjs"
+      ],
+      "prefix": "web/frontend/src/"
+    },
+    {
+      "globs": [
+        "web/frontend/tests/*.spec.mjs"
+      ],
+      "prefix": "web/frontend/tests/"
+    },
+    {
+      "globs": [
+        "web/frontend/tests/*.spec.mjs"
+      ],
+      "prefix": "web/static/i18n/"
+    }
+  ],
+  "pythonMap": [
+    {
+      "globs": [
+        "tests/test_*.py"
+      ],
+      "prefix": "scripts/"
+    },
+    {
+      "globs": [
+        "tests/test_*.py"
+      ],
+      "prefix": "tests/"
+    }
+  ],
+  "rerunFailed": {
+    "autoRerunTestFailures": false,
+    "maxAttempts": 1
+  },
+  "rustShards": {
+    "core": [
+      "agent-core",
+      "agent-provider",
+      "agent-session"
+    ],
+    "runtime": [
+      "agent-runtime",
+      "agent-host",
+      "panghusec-server"
+    ],
+    "tools": [
+      "agent-tools",
+      "agent-builtin-tools",
+      "agent-tool-recipes"
+    ]
+  },
+  "shadow": {
+    "enabled": true,
+    "maxMissed": 0,
+    "minPrs": 20,
+    "minWeeks": 2,
+    "minRunsForLeakClaim": 30
+  },
+  "rustToolchain": "1.90.0",
+  "_notes": {
+    "rerunFailed.maxAttempts": "=1 表示 attempt=1 可自动重跑 1 次、attempt=2 拒绝，与 #876『attempt 上限 2』同一口径（上限指重跑后 attempt 值）",
+    "shadow.minPrs/minRunsForLeakClaim": "minPrs=20/minWeeks=2 为 #873 提议关影子对照门槛；漏选率达标宣称另须 n>=30（#876），两者取严",
+    "decisionTiers": "A15/B60 暂定（provisional:true），自动推进保持关，超时不自动执行"
+  }
+}
