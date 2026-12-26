@@ -119,7 +119,7 @@ jobs:
           - shard: tools
             packages: '-p agent-tools -p agent-builtin-tools -p agent-tool-recipes'
           - shard: runtime
-            packages: '-p agent-runtime -p agent-host -p panghusec-server'
+            packages: '-p agent-runtime -p agent-host -p csai-server'  # crate 名 csai-server，勿写 [[bin]] 二进制名（#2271）
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -160,10 +160,10 @@ jobs:
           meta = json.loads(subprocess.check_output(["cargo", "metadata", "--no-deps", "--format-version", "1"]))
           members = {p["name"] for p in meta["packages"]}
           sharded = {"agent-core","agent-provider","agent-session","agent-tools","agent-builtin-tools",
-                     "agent-tool-recipes","agent-runtime","agent-host","panghusec-server"}
-          missing = members - sharded
-          if missing:
-              print(f"::error::rust 分片漏测 crate: {sorted(missing)}，更新 ci-fast 分片清单")
+                     "agent-tool-recipes","agent-runtime","agent-host","csai-server"}
+          missing, extra = members - sharded, sharded - members
+          if missing or extra:  # #2271: 精确相等，多余旧名同样红
+              print(f"::error::rust 分片与 workspace 不一致: 漏测={sorted(missing)} 多余={sorted(extra)}，更新 ci-fast 分片清单")
               sys.exit(1)
           print(f"workspace crate 全覆盖: {sorted(members)}")
           EOF
