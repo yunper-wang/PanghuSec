@@ -7,6 +7,12 @@
 安全/认证类测试禁止隔离（或须 security_approved_by）、到期未处置 CI 直接红
 （恢复阻塞，不是只展示）。回门禁 = 修复 PR 同批删登记 + 连续 20 次通过证据；
 command 不得是 true/echo 等假跑命令。
+主车道移出（#931 返工，代码评审阻塞 4）：登记不等于隔离——每条登记必须
+main_lane_removed=true 且 main_lane_removal_ref 指向移出主车道的提交/PR
+（skip/排除/分片移除均可，须可查），否则 registry 门禁红。只登记不移出
+主车道时 flaky 仍挡门禁，禁止以登记冒充隔离。移出动作与登记同 PR 落地，
+负责人=登记 owner，期限=expires（<=7 天）；退出隔离=根因修复后同批恢复
+主车道 + 删登记 + 连续 20 次通过证据。
 登记文件：.github/flaky-quarantine.json，格式 {"entries": [ {...}, ... ]}
 """
 import json
@@ -62,6 +68,10 @@ def validate(entries, today=None):
         seen.add(eid)
         if e.get("intermittent") is not True:
             errors.append(f"{eid}: 须 intermittent=true 并附同 SHA 间歇失败证据（稳定失败是回归，不许隔离）")
+        # 只登记不移出主车道 = 假隔离：flaky 仍在主车道挡门禁（#931 评审阻塞 4）
+        if e.get("main_lane_removed") is not True or not e.get("main_lane_removal_ref"):
+            errors.append(f"{eid}: 须 main_lane_removed=true 且 main_lane_removal_ref 指向移出主车道的提交/PR"
+                          f"（只登记不移出主车道不算隔离，owner={e.get('owner')}）")
         category = e.get("category")
         norm_category = category.strip().lower() if isinstance(category, str) else ""
         if norm_category not in CATEGORIES:

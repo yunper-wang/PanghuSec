@@ -18,7 +18,8 @@ def entry(**kw):
             "since": "2026-12-24", "expires": "2026-12-31",
             "reason": "timing", "command": ["python3", "-m", "pytest", "tests/ui_login.py"],
             "evidence_url": "https://example.invalid/runs/1", "category": "general",
-            "intermittent": True}
+            "intermittent": True, "main_lane_removed": True,
+            "main_lane_removal_ref": "https://example.invalid/pull/9"}
     base.update(kw)
     return base
 
@@ -62,6 +63,13 @@ class FlakyGate(unittest.TestCase):
 
     def test_empty_registry_passes(self):
         self.assertEqual(flaky_gate.validate([], TODAY), [])
+
+    def test_main_lane_removal_required(self):  # #931 评审阻塞4: 只登记不移出=假隔离
+        for kw in ({"main_lane_removed": False}, {"main_lane_removed": None},
+                   {"main_lane_removal_ref": ""}, {"main_lane_removal_ref": None}):
+            errs = flaky_gate.validate([entry(**kw)], TODAY)
+            self.assertTrue(any("main_lane_removed" in e for e in errs), kw)
+        self.assertEqual(flaky_gate.validate([entry()], TODAY), [])
 
 
 def run(name, sha, conclusion, created, started, updated, rid):
@@ -207,8 +215,11 @@ class SecretScanUnconditional(unittest.TestCase):  # #836 S2 静态断言
         self.assertNotIn("if:", segment)
         self.assertNotIn("needs:", segment)
         self.assertIn("gitleaks", segment)
-        # gate needs 含 secret-scan 且无条件 success 校验含之
-        self.assertIn("secret-scan, container-config", yml)
+        # gate needs 含 secret-scan/f1-guard/container-config 且无条件 success 校验含之
+        # （结构化断言，不绑相邻顺序：f1-guard 插入 needs 后旧相邻子串断言误红，#931 返工）
+        needs_line = next(l for l in yml.splitlines() if l.strip().startswith("needs: ["))
+        for job in ("secret-scan", "f1-guard", "container-config"):
+            self.assertIn(job, needs_line)
         self.assertIn('"secret-scan=$R_SECRET"', yml)
         # changes 走唯一映射脚本，脚本缺失即红
         self.assertIn("python3 scripts/changed_areas.py", yml)
