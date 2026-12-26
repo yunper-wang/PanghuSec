@@ -199,6 +199,11 @@ pub async fn prometheus(State(state): State<AppState>, headers: HeaderMap) -> Re
         run_failed = run_failed,
         run_interrupted = run_interrupted,
     );
+    // M1: deprecated-alias call counter (zero-call evidence source for M6).
+    let body = format!(
+        "{body}{}",
+        crate::api_contract::render_deprecated_metrics("csai")
+    );
     (
         StatusCode::OK,
         [(
