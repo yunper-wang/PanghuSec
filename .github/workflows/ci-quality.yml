@@ -61,7 +61,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Run F1 guard
+      - name: Install PyYAML
+              run: pip install pyyaml==6.0.1
+              - name: Run F1 guard
         run: python scripts/check_f1.py --workflows .github/workflows
       - name: Run F1 guard unit tests
         run: python -m unittest discover -s scripts -p 'test_check_f1.py' -v
