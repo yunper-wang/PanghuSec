@@ -420,23 +420,60 @@ impl std::fmt::Display for ApiError {
     }
 }
 
+impl ApiError {
+    /// Stable machine-readable error code (M1 API contract foundation).
+    /// Clients branch on this, never on the human-readable message; codes
+    /// are append-only once shipped.
+    pub fn error_code(&self) -> &'static str {
+        match self {
+            Self::Unauthorized(_) => "unauthorized",
+            Self::Forbidden(_) => "forbidden",
+            Self::BadRequest(_) => "bad_request",
+            Self::UnprocessableEntity(_) => "unprocessable_entity",
+            Self::NotFound(_) => "not_found",
+            Self::Conflict(_) => "conflict",
+            Self::BadGateway(_) => "bad_gateway",
+            Self::TooManyRequests(_) => "too_many_requests",
+            Self::PayloadTooLarge(_) => "payload_too_large",
+            Self::PreconditionRequired(_) => "precondition_required",
+            Self::ServiceUnavailable(_) => "service_unavailable",
+            Self::Internal(_) => "internal_error",
+        }
+    }
+
+    pub fn status(&self) -> StatusCode {
+        match self {
+            Self::Unauthorized(_) => StatusCode::UNAUTHORIZED,
+            Self::Forbidden(_) => StatusCode::FORBIDDEN,
+            Self::BadRequest(_) => StatusCode::BAD_REQUEST,
+            Self::UnprocessableEntity(_) => StatusCode::UNPROCESSABLE_ENTITY,
+            Self::NotFound(_) => StatusCode::NOT_FOUND,
+            Self::Conflict(_) => StatusCode::CONFLICT,
+            Self::BadGateway(_) => StatusCode::BAD_GATEWAY,
+            Self::TooManyRequests(_) => StatusCode::TOO_MANY_REQUESTS,
+            Self::PayloadTooLarge(_) => StatusCode::PAYLOAD_TOO_LARGE,
+            Self::PreconditionRequired(_) => StatusCode::PRECONDITION_REQUIRED,
+            Self::ServiceUnavailable(_) => StatusCode::SERVICE_UNAVAILABLE,
+            Self::Internal(_) => StatusCode::INTERNAL_SERVER_ERROR,
+        }
+    }
+}
+
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        let (status, message) = match self {
-            Self::Unauthorized(message) => (StatusCode::UNAUTHORIZED, message),
-            Self::Forbidden(message) => (StatusCode::FORBIDDEN, message),
-            Self::BadRequest(message) => (StatusCode::BAD_REQUEST, message),
-            Self::UnprocessableEntity(message) => (StatusCode::UNPROCESSABLE_ENTITY, message),
-            Self::NotFound(message) => (StatusCode::NOT_FOUND, message),
-            Self::Conflict(message) => (StatusCode::CONFLICT, message),
-            Self::BadGateway(message) => (StatusCode::BAD_GATEWAY, message),
-            Self::TooManyRequests(message) => (StatusCode::TOO_MANY_REQUESTS, message),
-            Self::PayloadTooLarge(message) => (StatusCode::PAYLOAD_TOO_LARGE, message),
-            Self::PreconditionRequired(message) => (StatusCode::PRECONDITION_REQUIRED, message),
-            Self::ServiceUnavailable(message) => (StatusCode::SERVICE_UNAVAILABLE, message),
-            Self::Internal(message) => (StatusCode::INTERNAL_SERVER_ERROR, message),
-        };
-        (status, Json(json!({ "error": message }))).into_response()
+        let status = self.status();
+        let error_code = self.error_code();
+        let message = self.to_string();
+        let request_id = crate::api_contract::new_request_id();
+        // Backward compatible: `error` remains the plain message string;
+        // `error_code`/`status`/`request_id` are additive (see api_contract).
+        let body =
+            crate::api_contract::error_envelope(error_code, status.as_u16(), &message, &request_id);
+        let mut response = (status, Json(body)).into_response();
+        if let Ok(value) = HeaderValue::from_str(&request_id) {
+            response.headers_mut().insert("x-request-id", value);
+        }
+        response
     }
 }
 

@@ -11,6 +11,8 @@
 
 ## Unreleased
 
+- **M1 API 契约地基（首批，增量兼容）**：错误响应保留 `error` 文案字段不变，新增稳定 `error_code`、`status`、`request_id` 与 `x-request-id` 头；新增版本化不透明游标分页原语、新端点统一 `Idempotency-Key` 校验规则、Deprecation/Sunset/successor Link 头构造及基数有界的弃用调用计数指标 `csai_deprecated_api_calls_total`（M6 零调用删旧的证据源）。设计与取舍见 `docs/api-contract-m1.md`；不改现有路由与成功响应。
+
 - **界面多语言一致性彻底修复（#24）**：补齐剩余页面的国际化，覆盖 ASM 扫描、C2、WebShell、深度测评各标签页、项目凭据库、批量任务、工作流、信息收集与资产库；将状态/选项/校验/提示等模块级文案改为按当前语言动态解析，新增 `messages.js` 运行时翻译桥接，并补全 `en-US` / `ru-RU` / `ar-SA` 语言包缺失词条（四语键集合与变量占位完全一致）。扩展多语言浏览器回归与 `audit:i18n --strict` 全量校验，防止硬编码中文与词条缺口回流。
 - **深度测评探索图语言一致性（#23）**：支持任务级输出语言 `language`（`zh-CN` / `en-US` / `ru-RU` / `ar-SA`），可在创建和运行期间通过 Web、API 或 MCP 设置。节点类别和状态跟随界面语言，模型输出要求、系统进度提示及归档标题跟随任务语言。修复自动刷新重置未保存的语言选择、快速保存提交旧值，以及切换语言后归档标题和详情不一致的问题。
 - **深度测评串行依赖防死锁、前置重绑（`rebind`）与一键解除阻塞交互**：修复前置意图落入 `blocked/failed`（即使已落库事实）导致下游 `pending` 链永不满足 `Ready`、而规划器提交空增量使任务反复挂起在「等待新进展」的死锁问题；新增 `Proposal.Rebind` 原地重绑待执行意图前置、统一停滞诊断 `StallDiagnostic`、规划器 `ready/unmet_depends_on` 上下文透传与 `submit_plan` 空增量死锁拦截自愈，同步在 Web 工作台新增停滞诊断横幅与「一键解除阻塞并继续」、意图队列受阻标签及单意图「解除受阻前置 / 继续 / 重试 / 撤下」操作（同步支持 HTTP 控制与 `deep_assessment_steer` `resolve_deadlock`）。

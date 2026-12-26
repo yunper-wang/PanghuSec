@@ -3,6 +3,7 @@
 
 mod atomic_fs;
 
+pub mod api_contract;
 pub mod asm;
 pub mod access;
 pub mod asm_upstream;
