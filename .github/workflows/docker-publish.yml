@@ -1,3 +1,4 @@
+# Shadow PR (#872) merge resolution: main F1 build-only semantics (aa3dfae) + full-length SHA pinning.
 # F1 closed (#898): this workflow is build-only. Pushing to main, opening a
 # PR, or dispatching manually NEVER publishes an image: there is no tag
 # trigger, no registry login, no packages:write permission, and the build
@@ -55,14 +56,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Push/PR builds validate slim only (kali arm64 emulation takes
-        # hours); build kali via workflow_dispatch with build_kali=true.
-        # Nothing here is pushed to any registry, on any event.
         flavor: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.build_kali) && '["slim", "kali"]' || '["slim"]') }}
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Shell syntax check
         run: bash -n docker/entrypoint.sh docker/healthcheck.sh
@@ -71,10 +71,10 @@ jobs:
         run: docker compose config -q
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
 
       - name: Build Docker image (${{ matrix.flavor }}, never pushed)
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           file: ./Dockerfile

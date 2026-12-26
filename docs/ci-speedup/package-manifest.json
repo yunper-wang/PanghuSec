@@ -1,0 +1,313 @@
+{
+  "version": "1.0",
+  "issue": "#872 整包影子 PR(#885 B4 定版)",
+  "packs": [
+    "ci-parallel-816",
+    "flow-speedup-826",
+    "ci-speedup-874",
+    "flow-speedup-875",
+    "flow-speedup-876",
+    "flow-809",
+    "ci-security-2269",
+    "ci-backend-2377",
+    "ci-security-2378"
+  ],
+  "layoutNotes": [
+    "flow875 相对 import ../flow-speedup-826/speedup.mjs 靠 tools/ 下兄弟目录布局保持,不改代码",
+    "ci-fast.yml/docker-publish.yml 整包版已锁全长 SHA+钉 Rust 1.90.0;docker-publish publish 仍仅 tag/dispatch+environment 审批,影子 PR 不触发推送",
+    "README 入 docs/ci-speedup/ 避免覆盖仓库根 README",
+    "推送=按 shipped 条目一次批量提交开 PR 影子,不合 main/不发版/不推镜像;是否合入另请长官拍板",
+    "ci-security-2269 为显式安全批次(#2269 zip 2.6.1->9.10.1 CVE 修复):rust/Cargo.lock+csai-server Cargo.toml/plugin.rs/workflow_packages.rs 以 main f4e0646 为基准最小改动,随影子 PR 复检,不静默改锁,合入另请长官拍板",
+    "ci-backend-2377 为后端批次(#2377 clippy -D warnings nonminimal_bool):coordination.rs 以 PR#3 分支为基准仅改布尔式一行(真值表等价),随影子 PR 复检,合入另请长官拍板",
+    "ci-security-2378 为显式安全批次(#2378 cargo-audit 两 advisory 限期例外+可达性审计):rust/.cargo/audit.toml 只忽略 RUSTSEC-2026-0620/0459,review-by 2027-01-31,CODEOWNERS 覆盖 /rust/.cargo/;sqlx0.9/工具链迁移与 qqbot ed25519^3 为后续批次,移除条件见 docs/ci-speedup/SECURITY-cargo-audit-2378.md"
+  ],
+  "existingRepoPaths": [
+    "scripts/test-plugin-auth.sh",
+    "scripts/test_http_proxy_pool.py",
+    "scripts/check_f1.py"
+  ],
+  "entries": [
+    {
+      "source": "ci-parallel-816/.github/CODEOWNERS",
+      "target": ".github/CODEOWNERS",
+      "ship": false,
+      "supersededBy": "ci-speedup-874/.github/CODEOWNERS",
+      "identical": false,
+      "note": "874 合并版(816∪874)胜出,816 覆盖项 ci_metrics/latency/flow-809 已并入"
+    },
+    {
+      "source": "ci-parallel-816/.github/dependabot.yml",
+      "target": ".github/dependabot.yml",
+      "ship": false,
+      "supersededBy": "ci-speedup-874/.github/dependabot.yml",
+      "identical": false,
+      "note": "874 版胜出(同为 github-actions 周更,816 版仅多注释)"
+    },
+    {
+      "source": "ci-parallel-816/.github/flaky-quarantine.json",
+      "target": ".github/flaky-quarantine.json",
+      "ship": true
+    },
+    {
+      "source": "ci-parallel-816/.github/workflows/ci-fast.yml",
+      "target": ".github/workflows/ci-fast.yml",
+      "ship": true
+    },
+    {
+      "source": "ci-parallel-816/.github/workflows/docker-publish.yml",
+      "target": ".github/workflows/docker-publish.yml",
+      "ship": true
+    },
+    {
+      "source": "ci-parallel-816/README.md",
+      "target": "docs/ci-speedup/ci-parallel-816-README.md",
+      "ship": true
+    },
+    {
+      "source": "ci-parallel-816/scripts/changed_areas.py",
+      "target": "scripts/changed_areas.py",
+      "ship": false,
+      "supersededBy": "ci-speedup-874/scripts/changed_areas.py",
+      "identical": true,
+      "note": "逐字相同,874 版胜出"
+    },
+    {
+      "source": "ci-parallel-816/scripts/ci_metrics.py",
+      "target": "scripts/ci_metrics.py",
+      "ship": true
+    },
+    {
+      "source": "ci-parallel-816/scripts/flaky_gate.py",
+      "target": "scripts/flaky_gate.py",
+      "ship": true
+    },
+    {
+      "source": "ci-parallel-816/scripts/latency.py",
+      "target": "scripts/latency.py",
+      "ship": true
+    },
+    {
+      "source": "ci-parallel-816/scripts/pr_meta_check.py",
+      "target": "scripts/pr_meta_check.py",
+      "ship": true
+    },
+    {
+      "source": "ci-parallel-816/tests/test_ci_parallel.py",
+      "target": "tests/test_ci_parallel.py",
+      "ship": true
+    },
+    {
+      "source": "ci-speedup-874/.github/CODEOWNERS",
+      "target": ".github/CODEOWNERS",
+      "ship": true
+    },
+    {
+      "source": "ci-speedup-874/.github/ci-speedup.config.json",
+      "target": ".github/ci-speedup.config.json",
+      "ship": true
+    },
+    {
+      "source": "ci-speedup-874/.github/dependabot.yml",
+      "target": ".github/dependabot.yml",
+      "ship": true
+    },
+    {
+      "source": "ci-speedup-874/.github/workflows/ci-cache-warm.yml",
+      "target": ".github/workflows/ci-cache-warm.yml",
+      "ship": true
+    },
+    {
+      "source": "ci-speedup-874/.github/workflows/ci-incremental-shadow.yml",
+      "target": ".github/workflows/ci-incremental-shadow.yml",
+      "ship": true
+    },
+    {
+      "source": "ci-speedup-874/PACKAGE_MANIFEST.md",
+      "target": "docs/ci-speedup/PACKAGE_MANIFEST.md",
+      "ship": true
+    },
+    {
+      "source": "ci-speedup-874/README.md",
+      "target": "docs/ci-speedup/ci-speedup-874-README.md",
+      "ship": true
+    },
+    {
+      "source": "ci-speedup-874/package-manifest.json",
+      "target": "docs/ci-speedup/package-manifest.json",
+      "ship": true
+    },
+    {
+      "source": "ci-speedup-874/scripts/affected.py",
+      "target": "scripts/affected.py",
+      "ship": true
+    },
+    {
+      "source": "ci-speedup-874/scripts/changed_areas.py",
+      "target": "scripts/changed_areas.py",
+      "ship": true
+    },
+    {
+      "source": "ci-speedup-874/scripts/check_package_manifest.py",
+      "target": "scripts/check_package_manifest.py",
+      "ship": true
+    },
+    {
+      "source": "ci-speedup-874/scripts/rerun_failed.py",
+      "target": "scripts/rerun_failed.py",
+      "ship": true
+    },
+    {
+      "source": "ci-speedup-874/scripts/shadow_collect.py",
+      "target": "scripts/shadow_collect.py",
+      "ship": true
+    },
+    {
+      "source": "ci-speedup-874/scripts/shadow_compare.py",
+      "target": "scripts/shadow_compare.py",
+      "ship": true
+    },
+    {
+      "source": "ci-speedup-874/scripts/shadow_gate.py",
+      "target": "scripts/shadow_gate.py",
+      "ship": true
+    },
+    {
+      "source": "ci-speedup-874/tests/test_ci_speedup.py",
+      "target": "tests/test_ci_speedup.py",
+      "ship": true
+    },
+    {
+      "source": "flow-809/README.md",
+      "target": "flow-809/README.md",
+      "ship": true
+    },
+    {
+      "source": "flow-809/flow-config.json",
+      "target": "flow-809/flow-config.json",
+      "ship": true
+    },
+    {
+      "source": "flow-809/flow-engine.mjs",
+      "target": "flow-809/flow-engine.mjs",
+      "ship": true
+    },
+    {
+      "source": "flow-809/flow-engine.test.mjs",
+      "target": "flow-809/flow-engine.test.mjs",
+      "ship": true
+    },
+    {
+      "source": "flow-speedup-826/README.md",
+      "target": "docs/ci-speedup/flow-speedup-826-README.md",
+      "ship": true
+    },
+    {
+      "source": "flow-speedup-826/speedup.d.ts",
+      "target": "tools/flow-speedup-826/speedup.d.ts",
+      "ship": true
+    },
+    {
+      "source": "flow-speedup-826/speedup.mjs",
+      "target": "tools/flow-speedup-826/speedup.mjs",
+      "ship": true
+    },
+    {
+      "source": "flow-speedup-826/speedup.test.mjs",
+      "target": "tools/flow-speedup-826/speedup.test.mjs",
+      "ship": true
+    },
+    {
+      "source": "flow-speedup-875/README.md",
+      "target": "docs/ci-speedup/flow-speedup-875-README.md",
+      "ship": true
+    },
+    {
+      "source": "flow-speedup-875/flow875.d.ts",
+      "target": "tools/flow-speedup-875/flow875.d.ts",
+      "ship": true
+    },
+    {
+      "source": "flow-speedup-875/flow875.mjs",
+      "target": "tools/flow-speedup-875/flow875.mjs",
+      "ship": true
+    },
+    {
+      "source": "flow-speedup-875/flow875.test.mjs",
+      "target": "tools/flow-speedup-875/flow875.test.mjs",
+      "ship": true
+    },
+    {
+      "source": "flow-speedup-875/verify.mjs",
+      "target": "tools/flow-speedup-875/verify.mjs",
+      "ship": true
+    },
+    {
+      "source": "flow-speedup-876/METRICS_CONTRACT_v1.2.md",
+      "target": "tools/flow-speedup-876/METRICS_CONTRACT_v1.2.md",
+      "ship": true
+    },
+    {
+      "source": "flow-speedup-876/shadow_collection.csv",
+      "target": "tools/flow-speedup-876/shadow_collection.csv",
+      "ship": true
+    },
+    {
+      "source": "flow-speedup-876/tests/test_validate_collection.py",
+      "target": "tools/flow-speedup-876/tests/test_validate_collection.py",
+      "ship": true
+    },
+    {
+      "source": "flow-speedup-876/validate_collection.py",
+      "target": "tools/flow-speedup-876/validate_collection.py",
+      "ship": true
+    },
+    {
+      "source": "ci-security-2269/rust/Cargo.lock",
+      "target": "rust/Cargo.lock",
+      "ship": true,
+      "note": "#2269 安全批次 zip CVE 修复"
+    },
+    {
+      "source": "ci-security-2269/rust/crates/csai-server/Cargo.toml",
+      "target": "rust/crates/csai-server/Cargo.toml",
+      "ship": true,
+      "note": "#2269 安全批次 zip CVE 修复"
+    },
+    {
+      "source": "ci-security-2269/rust/crates/csai-server/src/plugin.rs",
+      "target": "rust/crates/csai-server/src/plugin.rs",
+      "ship": true,
+      "note": "#2269 安全批次 zip CVE 修复"
+    },
+    {
+      "source": "ci-security-2269/rust/crates/csai-server/src/workflow_packages.rs",
+      "target": "rust/crates/csai-server/src/workflow_packages.rs",
+      "ship": true,
+      "note": "#2269 安全批次 zip CVE 修复"
+    },
+    {
+      "source": "ci-security-2269/docs/ci-speedup/SECURITY-zip-cve-2269.md",
+      "target": "docs/ci-speedup/SECURITY-zip-cve-2269.md",
+      "ship": true,
+      "note": "#2269 安全批次 zip CVE 修复"
+    },
+    {
+      "source": "ci-backend-2377/rust/crates/agent-runtime/src/coordination.rs",
+      "target": "rust/crates/agent-runtime/src/coordination.rs",
+      "ship": true,
+      "note": "#2377 后端批次 clippy nonminimal_bool 修复(布尔等价改写)"
+    },
+    {
+      "source": "ci-security-2378/rust/.cargo/audit.toml",
+      "target": "rust/.cargo/audit.toml",
+      "ship": true,
+      "note": "#2378 安全批次 cargo-audit 限期例外"
+    },
+    {
+      "source": "ci-security-2378/docs/ci-speedup/SECURITY-cargo-audit-2378.md",
+      "target": "docs/ci-speedup/SECURITY-cargo-audit-2378.md",
+      "ship": true,
+      "note": "#2378 安全批次 cargo-audit 限期例外"
+    }
+  ]
+}

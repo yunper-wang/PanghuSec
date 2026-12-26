@@ -24,6 +24,19 @@ test('会话菜单排版规范与长文案不撑高', async ({ page }) => {
   await page.getByRole('button', { name: /会话操作/ }).first().click();
   const menu = page.locator('.ui-menu');
   await expect(menu).toBeVisible();
+  // 归属项目项随 /api/projects 异步到达后才进菜单（#2267：CI 负载下
+  // 打开菜单时该项可能尚未渲染，立即量测会找不到长文案项而误红）。
+  // 先等长文案项真正出现、菜单定位完成，再量测；断言强度不变。
+  await expect(menu.locator('.ui-menu-item', { hasText: '非常非常长' })).toBeVisible();
+  await expect(menu).toHaveAttribute('data-pos', 'true');
+  // 点击后光标可能正压在展开的菜单项上，:hover/ui-active 会把背景
+  // 染成 surface-hover（#2267 探针实测 rgb(240,239,233)），与
+  // 「默认背景透明」断言冲突。移开光标并等背景过渡结束再量测。
+  await page.mouse.move(5, 5);
+  await expect.poll(async () => menu.evaluate(el =>
+    [...el.querySelectorAll('.ui-menu-item')]
+      .every(it => /rgba\(0, 0, 0, 0\)|transparent/.test(getComputedStyle(it).backgroundColor))
+  )).toBe(true);
   const metrics = await menu.evaluate(el => {
     const items = [...el.querySelectorAll('.ui-menu-item')];
     return {

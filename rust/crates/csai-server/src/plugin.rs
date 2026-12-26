@@ -2580,6 +2580,10 @@ fn extract_release_archive(
                 .map_err(|_| "plugin_install_failed".to_owned())?;
             let mut archive =
                 zip::ZipArchive::new(file).map_err(|_| "plugin_install_failed".to_owned())?;
+            // CVE-2026-115905: zip>=9.0.5 头一致性校验 opt-in，插件包不可信必须开启。
+            archive
+                .validate_header_consistency()
+                .map_err(|_| "plugin_install_failed".to_owned())?;
             if archive.len() > 20_000 {
                 return Err("plugin_install_failed".into());
             }

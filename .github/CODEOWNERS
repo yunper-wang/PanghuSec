@@ -1,0 +1,21 @@
+# 门禁面变更须 owner 评审（#873 红线 4 / #885 B4 合并版：816∪874 不丢覆盖）；
+# 分支保护须开启 Require review from Code Owners + dismiss stale approvals，
+# required check 仅 CI fast gate / shadow-gate（设置项不在代码内，推送阶段确认）。
+/.github/ @yunper-wang
+/scripts/affected.py @yunper-wang
+/scripts/changed_areas.py @yunper-wang
+/scripts/shadow_gate.py @yunper-wang
+/scripts/shadow_collect.py @yunper-wang
+/scripts/shadow_compare.py @yunper-wang
+/scripts/rerun_failed.py @yunper-wang
+/scripts/check_package_manifest.py @yunper-wang
+/scripts/flaky_gate.py @yunper-wang
+/scripts/ci_metrics.py @yunper-wang
+/scripts/latency.py @yunper-wang
+/scripts/pr_meta_check.py @yunper-wang
+/flow-809/ @yunper-wang
+/tools/flow-speedup-826/ @yunper-wang
+/tools/flow-speedup-875/ @yunper-wang
+/tools/flow-speedup-876/ @yunper-wang
+/docs/ci-speedup/ @yunper-wang
+/rust/.cargo/ @yunper-wang

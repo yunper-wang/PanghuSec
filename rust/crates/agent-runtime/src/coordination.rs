@@ -2131,8 +2131,8 @@ pub fn validate_orchestration_tool_allowlist(
                     "orchestration mode '{mode}' requires role tools to allow '{SUBAGENT_TOOL_NAME}' or '{TASK_TOOL_NAME}'"
                 ));
             }
-            if !permits(WRITE_TODOS_TOOL_NAME)
-                && !(permits(TASK_CREATE_TOOL_NAME) && permits(TASK_UPDATE_TOOL_NAME))
+            if !(permits(WRITE_TODOS_TOOL_NAME)
+                || (permits(TASK_CREATE_TOOL_NAME) && permits(TASK_UPDATE_TOOL_NAME)))
             {
                 return Err(format!(
                     "orchestration mode '{mode}' requires role tools to allow '{WRITE_TODOS_TOOL_NAME}' or both '{TASK_CREATE_TOOL_NAME}' and '{TASK_UPDATE_TOOL_NAME}'"
