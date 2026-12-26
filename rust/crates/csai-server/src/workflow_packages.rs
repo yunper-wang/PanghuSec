@@ -13,7 +13,7 @@ use sha2::{Digest, Sha256};
 use sqlx::Row;
 use uuid::Uuid;
 use zip::write::SimpleFileOptions;
-use zip::{CompressionMethod, ZipArchive, ZipWriter};
+use zip::{CompressionMethod, ZipArchive, ZipReadOptions, ZipWriter};
 
 use crate::db::sqlite_time_now;
 use crate::server::{AppState, Authenticated};
@@ -236,10 +236,26 @@ fn inspect_archive(archive: &[u8]) -> Result<InspectedPackage, PackageError> {
     let mut entries = BTreeMap::<String, Vec<u8>>::new();
     let mut extracted = 0_u64;
     for index in 0..zip.len() {
-        let mut file = zip.by_index(index).map_err(|_| {
-            PackageError::unprocessable("WFPKG_INVALID_ARCHIVE", "无法读取工作流包文件")
-        })?;
-        let name = file.name().to_owned();
+        // zip >= 9.0.5: 双头（本地头/中央目录）一致性校验须显式开启，
+        // 默认 by_index 不校验、name() 的 Err 只覆盖编码问题（本地实测）。
+        // 开启后文件名等不一致在 by_index 即报错，fail-closed 拒绝不降级。
+        let mut file = zip
+            .by_index_with_options(
+                index,
+                ZipReadOptions::new().enforce_header_consistency(true),
+            )
+            .map_err(|_| {
+                PackageError::unprocessable(
+                    "WFPKG_INVALID_ARCHIVE",
+                    "工作流包包含不安全或不一致的文件头",
+                )
+            })?;
+        let name = file
+            .name()
+            .map_err(|_| {
+                PackageError::unprocessable("WFPKG_INVALID_ARCHIVE", "工作流包包含不安全文件路径")
+            })?
+            .into_owned();
         if !safe_archive_path(&name)
             || file.is_dir()
             || file
@@ -1131,4 +1147,64 @@ pub async fn get_import(
     Ok(Json(json!({
         "import": import_response_from_row(&row, workflow.as_ref())
     })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn archive_with_entry(name: &str, data: &[u8]) -> Vec<u8> {
+        let mut archive = ZipWriter::new(Cursor::new(Vec::new()));
+        archive.start_file(name, zip_options()).expect("start file");
+        archive.write_all(data).expect("write entry");
+        archive.finish().expect("finish archive").into_inner()
+    }
+
+    fn inspect_error(archive: &[u8]) -> PackageError {
+        match inspect_archive(archive) {
+            Ok(_) => panic!("archive must be rejected"),
+            Err(error) => error,
+        }
+    }
+
+    #[test]
+    fn inspect_archive_rejects_unsafe_entry_path() {
+        let archive = archive_with_entry("../evil.txt", b"payload");
+        let error = inspect_error(&archive);
+        assert_eq!(error.code, "WFPKG_INVALID_ARCHIVE");
+        assert!(
+            error.message.contains("不安全文件路径"),
+            "{}",
+            error.message
+        );
+    }
+
+    #[test]
+    fn inspect_archive_rejects_mismatched_local_and_central_names() {
+        // 本地头/中央目录文件名不一致必须被双头一致性校验拒绝（fail-closed），
+        // 不得降级采用任一侧文件名继续解析。
+        let mut archive = archive_with_entry("aaaa.txt", b"payload");
+        let central = archive
+            .windows(4)
+            .position(|window| window == b"PK\x01\x02")
+            .expect("central directory header");
+        let name_at = archive[central..]
+            .windows(8)
+            .position(|window| window == b"aaaa.txt")
+            .map(|offset| central + offset)
+            .expect("central directory file name");
+        archive[name_at..name_at + 8].copy_from_slice(b"bbbb.txt");
+        let error = inspect_error(&archive);
+        assert_eq!(error.code, "WFPKG_INVALID_ARCHIVE");
+        assert!(error.message.contains("不安全"), "{}", error.message);
+    }
+
+    #[test]
+    fn safe_archive_path_rejects_traversal_and_absolute_paths() {
+        assert!(safe_archive_path("workflows/demo.json"));
+        assert!(!safe_archive_path("../evil.txt"));
+        assert!(!safe_archive_path("/etc/passwd"));
+        assert!(!safe_archive_path("a\\b.txt"));
+        assert!(!safe_archive_path("a//b.txt"));
+    }
 }

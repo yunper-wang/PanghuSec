@@ -27,7 +27,10 @@ test('会话菜单排版规范与长文案不撑高', async ({ page }) => {
   const metrics = await menu.evaluate(el => {
     const items = [...el.querySelectorAll('.ui-menu-item')];
     return {
-      menuWidth: el.getBoundingClientRect().width,
+      // getBoundingClientRect 是亚像素浮点：设计值恰在阈值上时（如 min-height:38px
+      // 量出 38.000030517578125）会误红。按整像素取整再比阈值，与 palette-shots/
+      // polish 的 rowHeight 取整口径一致；真撑高到两行（>50px）仍会被拦。
+      menuWidth: Math.round(el.getBoundingClientRect().width),
       items: items.map(it => {
         const cs = getComputedStyle(it);
         const r = it.getBoundingClientRect();
@@ -36,7 +39,7 @@ test('会话菜单排版规范与长文案不撑高', async ({ page }) => {
           fontSize: parseFloat(cs.fontSize),
           textAlign: cs.textAlign,
           background: cs.backgroundColor,
-          height: r.height,
+          height: Math.round(r.height),
           labelScrollW: it.querySelector('.ui-menu-label')?.scrollWidth || 0,
           labelClientW: it.querySelector('.ui-menu-label')?.clientWidth || 0
         };
