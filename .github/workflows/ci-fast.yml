@@ -130,7 +130,7 @@ jobs:
         with:
           workspaces: rust -> target
           shared-key: panghusec-rust
-          cache-on-failure: false
+          cache-on-failure: true  # 失败也缓存编译产物，避免红后重跑冷编译（key 含 lockfile，不缓存测试结论）
       - working-directory: rust
         # 禁止重试蒙混：cargo test 原生无 retry；失败即红，flaky 走隔离登记流程。
         run: cargo test ${{ matrix.packages }} --locked
@@ -151,7 +151,7 @@ jobs:
         with:
           workspaces: rust -> target
           shared-key: panghusec-rust
-          cache-on-failure: false
+          cache-on-failure: true  # 失败也缓存编译产物，避免红后重跑冷编译（key 含 lockfile，不缓存测试结论）
       - name: Assert rust test shards cover all workspace crates
         working-directory: rust
         run: |
@@ -407,6 +407,7 @@ jobs:
           platforms: linux/amd64
           push: false
           cache-from: type=gha,scope=docker-slim-linux/amd64
+          cache-to: type=gha,mode=max,scope=docker-slim-linux/amd64  # 无此行 cache-from 永不命中；fork PR 缓存只读、自动降级
 
   # F1 守卫（#898/#931 f2 承接）：ci-quality.yml 删除后由快车道无条件承接。
   # 断言 docker-publish 在 push/PR 下只构建不推镜像；任何 publish 能力 job
@@ -438,6 +439,7 @@ jobs:
     needs: [changes, meta, flaky-registry, secret-scan, f1-guard, container-config, npm-audit, rust-test, rust-clippy, frontend-build, frontend-ui, proxy-pool, plugin-auth, security-scan, audit-api, flow-tests, docker-slim]
     runs-on: ubuntu-latest
     timeout-minutes: 3
+    permissions: {}  # gate 不 checkout、不调 API，零权限
     steps:
       - name: Verify required jobs (fail-closed, skipped only when changes proved path-irrelevant)
         env:
