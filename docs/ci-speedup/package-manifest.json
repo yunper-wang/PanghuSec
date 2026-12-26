@@ -7,13 +7,15 @@
     "ci-speedup-874",
     "flow-speedup-875",
     "flow-speedup-876",
-    "flow-809"
+    "flow-809",
+    "ci-security-2269"
   ],
   "layoutNotes": [
     "flow875 相对 import ../flow-speedup-826/speedup.mjs 靠 tools/ 下兄弟目录布局保持,不改代码",
     "ci-fast.yml/docker-publish.yml 整包版已锁全长 SHA+钉 Rust 1.90.0;docker-publish publish 仍仅 tag/dispatch+environment 审批,影子 PR 不触发推送",
     "README 入 docs/ci-speedup/ 避免覆盖仓库根 README",
-    "推送=按 shipped 条目一次批量提交开 PR 影子,不合 main/不发版/不推镜像;是否合入另请长官拍板"
+    "推送=按 shipped 条目一次批量提交开 PR 影子,不合 main/不发版/不推镜像;是否合入另请长官拍板",
+    "ci-security-2269 为显式安全批次(#2269 zip 2.6.1->9.10.1 CVE 修复):rust/Cargo.lock+csai-server Cargo.toml/plugin.rs/workflow_packages.rs 以 main f4e0646 为基准最小改动,随影子 PR 复检,不静默改锁,合入另请长官拍板"
   ],
   "existingRepoPaths": [
     "scripts/test-plugin-auth.sh",
@@ -253,6 +255,36 @@
       "source": "flow-speedup-876/validate_collection.py",
       "target": "tools/flow-speedup-876/validate_collection.py",
       "ship": true
+    },
+    {
+      "source": "ci-security-2269/rust/Cargo.lock",
+      "target": "rust/Cargo.lock",
+      "ship": true,
+      "note": "#2269 安全批次 zip CVE 修复"
+    },
+    {
+      "source": "ci-security-2269/rust/crates/csai-server/Cargo.toml",
+      "target": "rust/crates/csai-server/Cargo.toml",
+      "ship": true,
+      "note": "#2269 安全批次 zip CVE 修复"
+    },
+    {
+      "source": "ci-security-2269/rust/crates/csai-server/src/plugin.rs",
+      "target": "rust/crates/csai-server/src/plugin.rs",
+      "ship": true,
+      "note": "#2269 安全批次 zip CVE 修复"
+    },
+    {
+      "source": "ci-security-2269/rust/crates/csai-server/src/workflow_packages.rs",
+      "target": "rust/crates/csai-server/src/workflow_packages.rs",
+      "ship": true,
+      "note": "#2269 安全批次 zip CVE 修复"
+    },
+    {
+      "source": "ci-security-2269/docs/ci-speedup/SECURITY-zip-cve-2269.md",
+      "target": "docs/ci-speedup/SECURITY-zip-cve-2269.md",
+      "ship": true,
+      "note": "#2269 安全批次 zip CVE 修复"
     }
   ]
 }

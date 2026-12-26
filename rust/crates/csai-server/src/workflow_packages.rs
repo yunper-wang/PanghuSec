@@ -233,13 +233,24 @@ fn inspect_archive(archive: &[u8]) -> Result<InspectedPackage, PackageError> {
     let mut zip = ZipArchive::new(Cursor::new(archive)).map_err(|_| {
         PackageError::unprocessable("WFPKG_INVALID_ARCHIVE", "工作流包不是有效 ZIP 文件")
     })?;
+    // CVE-2026-115905: zip>=9.0.5 的头一致性校验是 opt-in，不可信包必须显式开启，
+    // 拒绝中央目录与本地头不一致（parser differential）的归档。
+    zip.validate_header_consistency().map_err(|_| {
+        PackageError::unprocessable("WFPKG_INVALID_ARCHIVE", "工作流包 ZIP 头不一致")
+    })?;
     let mut entries = BTreeMap::<String, Vec<u8>>::new();
     let mut extracted = 0_u64;
     for index in 0..zip.len() {
         let mut file = zip.by_index(index).map_err(|_| {
             PackageError::unprocessable("WFPKG_INVALID_ARCHIVE", "无法读取工作流包文件")
         })?;
-        let name = file.name().to_owned();
+        // zip 9: name() 变为 fallible（校验条目名编码），解码失败按无效归档拒绝。
+        let name = file
+            .name()
+            .map_err(|_| {
+                PackageError::unprocessable("WFPKG_INVALID_ARCHIVE", "无法读取工作流包文件")
+            })?
+            .into_owned();
         if !safe_archive_path(&name)
             || file.is_dir()
             || file

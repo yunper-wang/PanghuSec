@@ -220,7 +220,12 @@ def main():
         deps, workspace, dir_map = idx["deps"], idx["workspaceCrates"], idx["dirToCrate"]
     plan = decide(files, config, deps, a.event, a.ref, workspace, dir_map, base_available=(a.base_available == "true"))
     print(json.dumps(plan, ensure_ascii=False))
-    return 0 if plan["valid"] else 2
+    if not plan["valid"]:
+        # #2270: workflow 用 $(...) 捕获 stdout，错误只进 JSON 会被吞、CI 日志只剩 exit 2
+        for e in plan["errors"]:
+            print(f"::error::affected plan invalid: {e}", file=sys.stderr)
+        return 2
+    return 0
 
 if __name__ == "__main__":
     sys.exit(main())

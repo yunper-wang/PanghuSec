@@ -120,6 +120,11 @@ class PrMeta(unittest.TestCase):
         body = "为什么 x\n改了什么 y\n怎么验证 z\n关联需求 #809\n风险与回滚 w"
         self.assertEqual(pr_meta_check.check(body), [])
         self.assertTrue(pr_meta_check.check("随便写写"))
+    def test_what_section_synonym_zuole(self):  # #2271 影子 PR #3 实际段名
+        body = "为什么 x\n做了什么 y\n怎么验证 z\n关联需求 #872\n风险与回滚 w"
+        self.assertEqual(pr_meta_check.check(body, "feat(ci): shadow (#872)"), [])
+        no_what = "为什么 x\n怎么验证 z\n关联需求 #872\n风险与回滚 w"
+        self.assertTrue(any("what" in e for e in pr_meta_check.check(no_what)))
 
 
 

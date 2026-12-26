@@ -4,3 +4,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+  # #2269: Rust 依赖此前无自动更新通道,zip CVE 靠 CI 扫描事后发现;加 cargo 周更防复发
+  - package-ecosystem: cargo
+    directory: /rust
+    schedule:
+      interval: weekly

@@ -11,17 +11,17 @@ import re
 CFG = json.load(open(os.path.join(ROOT, ".github/ci-speedup.config.json")))
 DEPS = {"agent-core": [], "agent-provider": ["agent-core"],
         "agent-session": ["agent-core"], "agent-runtime": ["agent-session"],
-        "panghusec-server": ["agent-runtime", "agent-provider"]}
+        "csai-server": ["agent-runtime", "agent-provider"]}
 
 class Affected(unittest.TestCase):
     def test_reverse_closure(self):
         self.assertEqual(reverse_closure(["agent-core"], DEPS),
                          ["agent-core", "agent-provider", "agent-runtime",
-                          "agent-session", "panghusec-server"])
+                          "agent-session", "csai-server"])
     def test_crate_change_narrows(self):
         d = decide(["rust/crates/agent-session/src/lib.rs"], CFG, DEPS)
         self.assertFalse(d["fullRun"])
-        self.assertEqual(d["rustPackages"], ["agent-runtime", "agent-session", "panghusec-server"])
+        self.assertEqual(d["rustPackages"], ["agent-runtime", "agent-session", "csai-server"])
         self.assertEqual(set(d["rustShards"]), {"core", "runtime"})
     def test_no_metadata_conservative_all_crates(self):
         d = decide(["rust/crates/agent-core/src/lib.rs"], CFG, None)
@@ -153,7 +153,7 @@ if __name__ == "__main__":
 
 class GateAndCollect(unittest.TestCase):
     WS = ["agent-core","agent-provider","agent-session","agent-runtime","agent-host",
-          "panghusec-server","agent-tools","agent-builtin-tools","agent-tool-recipes"]
+          "csai-server","agent-tools","agent-builtin-tools","agent-tool-recipes"]
     def plan_for(self, files):
         return decide(files, CFG, DEPS, workspace_crates=self.WS)
     def results(self, plan, overrides=None):
@@ -265,3 +265,98 @@ class Rework918(unittest.TestCase):
         # 漏带文件必红:删一条 entry 应被检出
         broken = json.loads(json.dumps(manifest)); broken["entries"] = broken["entries"][1:]
         self.assertFalse(check(broken, workspace=ws)["pass"])
+
+class CiFailure2270(unittest.TestCase):
+    # 影子 PR #3 首跑实证:上游 main workspace 成员名是 csai-server,非 panghusec-server
+    REAL_WS = ["agent-core","agent-provider","agent-session","agent-runtime","agent-host",
+               "csai-server","agent-tools","agent-builtin-tools","agent-tool-recipes"]
+    def test_config_shards_match_real_workspace(self):  # 失败项 1/5/6 根因
+        shard_crates = sorted({c for cs in CFG["rustShards"].values() for c in cs})
+        self.assertEqual(shard_crates, sorted(self.REAL_WS))
+        self.assertIn("csai-server", CFG["rustShards"]["runtime"])
+        d = decide([".github/ci-speedup.config.json"], CFG, DEPS, workspace_crates=self.REAL_WS)
+        self.assertTrue(d["valid"], d["errors"])  # changes 不再 exit 2
+        self.assertEqual(sorted(d["rustPackages"]), sorted(self.REAL_WS))
+    @staticmethod
+    def _cargo_p_tokens(text):
+        # 只提取 cargo 包名执行位:matrix `packages:` 值 + 非注释行 cargo 命令的
+        # -p/--package token。注释行/行尾注释先剥离——注释里解释性提及旧名
+        # (panghusec-server 只是 [[bin]] 二进制名)是防复发说明,不算残留;
+        # python unittest 的 -p 'test_*.py' 不是 cargo 包名,不计。
+        tokens = []
+        for line in text.splitlines():
+            stripped = line.strip()
+            if not stripped or stripped.startswith("#"):
+                continue
+            if stripped.startswith("packages:"):
+                m = re.match(r"packages:\s*'([^']*)'", stripped) or \
+                    re.match(r'packages:\s*"([^"]*)"', stripped)
+                value = m.group(1) if m else re.split(r"\s#", stripped, maxsplit=1)[0]
+                tokens += re.findall(r"(?:-p|--package)[=\s]+([A-Za-z0-9_-]+)", value)
+                continue
+            code = re.split(r"\s#", line, maxsplit=1)[0]  # 剥行尾注释
+            if "cargo" in code:
+                tokens += re.findall(r"(?:-p|--package)[=\s]+([A-Za-z0-9_-]+)",
+                                     code.split("cargo", 1)[1])
+        return tokens
+
+    @staticmethod
+    def _coverage_sharded_set(text):
+        # ci-fast 覆盖断言清单 `sharded = {...}`(执行位集合,非注释文字)
+        m = re.search(r"sharded\s*=\s*\{([^}]*)\}", text, re.S)
+        if not m:
+            return None
+        return set(re.findall(r"[\"']([A-Za-z0-9_-]+)[\"']", m.group(1)))
+
+    def test_no_stale_crate_name_in_shipped_files(self):
+        # f1 结构化断言执行位,禁止全文子串:config _notes / workflow 注释中
+        # 解释性提及 panghusec-server 允许保留,只锁真正会执行的包名位置。
+        stale, real = "panghusec-server", set(self.REAL_WS)
+        with open(os.path.join(ROOT, ".github/ci-speedup.config.json")) as fh:
+            cfg = json.load(fh)  # 解析 JSON,只看 rustShards 分片值,不看 _notes
+        shards = cfg["rustShards"]
+        self.assertIsInstance(shards, dict)
+        all_crates = []
+        for shard, crates in shards.items():
+            self.assertIsInstance(crates, list, shard)
+            self.assertNotIn(stale, crates, shard)
+            all_crates += crates
+        self.assertEqual(set(all_crates), real)       # 并集 = 真实 9 crate
+        self.assertEqual(len(all_crates), len(real))  # 无重复分片掩盖缺失
+        self.assertIn("csai-server", shards["runtime"])
+        ws = os.path.abspath(os.path.join(ROOT, ".."))
+        # 整包布局(816 兄弟目录)与入仓布局(ROOT/.github)都锁 ci-fast 执行位
+        for ci_fast in (os.path.join(ws, "ci-parallel-816/.github/workflows/ci-fast.yml"),
+                        os.path.join(ROOT, ".github/workflows/ci-fast.yml")):
+            if os.path.exists(ci_fast):
+                with open(ci_fast) as fh:
+                    y = fh.read()
+                p_tokens = self._cargo_p_tokens(y)
+                self.assertNotIn(stale, p_tokens, ci_fast)
+                self.assertIn("csai-server", p_tokens, ci_fast)
+                self.assertEqual(set(p_tokens), real, ci_fast)
+                sharded = self._coverage_sharded_set(y)
+                self.assertIsNotNone(sharded, ci_fast)  # 覆盖断言清单不得消失
+                self.assertNotIn(stale, sharded, ci_fast)
+                self.assertIn("csai-server", sharded, ci_fast)
+                self.assertEqual(sharded, real, ci_fast)
+        # shadow/cache-warm 如有硬编码 cargo -p 位同样锁(现为动态 plan/--workspace)
+        for name in ("ci-incremental-shadow.yml", "ci-cache-warm.yml"):
+            with open(os.path.join(ROOT, ".github/workflows", name)) as fh:
+                tokens = self._cargo_p_tokens(fh.read())
+            self.assertNotIn(stale, tokens, name)
+            self.assertLessEqual(set(tokens), real, name)
+    def test_invalid_plan_errors_visible_on_stderr(self):  # 失败项 1:exit2 日志无错误行
+        import subprocess, tempfile
+        meta = {"workspace_members": ["x"], "packages": [
+            {"id": "x", "name": "csai-server", "dependencies": [],
+             "manifest_path": "/r/rust/crates/csai-server/Cargo.toml"}]}
+        with tempfile.TemporaryDirectory() as td:
+            mp = os.path.join(td, "meta.json"); json.dump(meta, open(mp, "w"))
+            r = subprocess.run([sys.executable, os.path.join(ROOT, "scripts/affected.py"),
+                                "--config", os.path.join(ROOT, ".github/ci-speedup.config.json"),
+                                "--metadata", mp], input="rust/Cargo.lock\n",
+                               capture_output=True, text=True)
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("分片并集 != workspace 全集", r.stderr)
+        self.assertTrue(json.loads(r.stdout)["errors"])  # stdout 仍是纯 JSON 供 workflow 捕获

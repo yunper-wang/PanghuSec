@@ -53,8 +53,9 @@
 - #873 设计文档在派单中 §3.2 表格后被截断（Docker 层缓存行以下、预热/只重跑/
   量化细节未随单下发）；本包按派单子任务内容与红线补齐实现，评审时请技术负责人
   核对与完整设计是否一致。
-- 本机旧克隆 crate 名为 csai-server、#816 分片名为 panghusec-server；本包按
-  #816/上游 main 名 panghusec-server 配置，影子 PR 首跑须核对 workspace 成员名。
+- ~~本机旧克隆 crate 名为 csai-server、#816 分片名为 panghusec-server~~
+  影子 PR #3 首跑已核实：上游 main workspace 成员名就是 `csai-server`（非
+  panghusec-server），分片清单已于 #2270 全量更正（见文末返工段）。
 
 ## #884 返工（#882/#883 阻塞 B1–B6）
 - B1 gate fail-open：新增 `scripts/shadow_gate.py` 纯函数逐区域核对 plan
@@ -83,7 +84,7 @@
 - 验证：`python3 -m unittest discover -s tests` 35/35 绿（含评审探针回归：
   后端/插件/脚本零检查、混合失败、runner 命名、缩分片、注入 crate 名）；
   两 workflow YAML 解析通过、uses 全 SHA 断言在测试内。
-- 影子首跑须核：workspace 成员名 panghusec-server、Rust 1.90.0 与
+- 影子首跑须核：workspace 成员名 csai-server（#2270 已更正）、Rust 1.90.0 与
   Cargo.lock 兼容、pr_meta_check/flaky_gate 等 #816 脚本随整包同批到位。
 
 ## #918 返工（#885 B1–B4 + Nit）
@@ -111,3 +112,46 @@
   pip-audit/PyYAML 未锁版为残余供应链风险（Action 本体已 SHA 锁版，Dependabot 周更）。
 - 验证：874 unittest 41/41、875+826 node 45/45、verify ALL PASS、876 validate OK+5/5、
   816 unittest 29/29；manifest 校验 pass（45 条/42 shipped）；四 workflow YAML 解析通过。
+
+## #2270 返工（影子 PR #3 首跑 CI 失败，数据线）
+- 根因（失败项 1/5/6 同源）：上游 main workspace 成员名实为 `csai-server`，
+  分片清单误写 `panghusec-server`。后果：changes 的 plan 因「分片并集 !=
+  workspace 全集」valid=false 以 exit 2 退出（增量 job 全 skipped、shadow
+  对照未产出，本 run 不计毕业样本）；ci-fast clippy 分片覆盖断言漏
+  csai-server 报红；runtime 分片 `cargo test -p panghusec-server` exit 101。
+- 修法：`ci-speedup.config.json` rustShards.runtime、ci-parallel-816
+  ci-fast.yml 的 runtime 分片与覆盖断言清单、874 测试夹具，全部更正为
+  `csai-server`；新增回归测试锁「分片并集 == 真实 9 crate 全集、shipped
+  文件无旧名、真实全集下 plan valid」。
+- 错误可见性（失败项 1 日志尾无错误行）：workflow 用 `$(...)` 捕获
+  affected.py 的 stdout，plan.errors 只进 JSON 被吞。affected.py 现将
+  invalid 原因逐条打到 stderr（`::error::`），stdout 保持纯 JSON，exit 2
+  不变（fail-closed 不放松）。
+- 连带项 3（shadow-gate）/9（CI fast gate）为 fail-closed 正确报红，
+  根因消除后随复检重跑确认，本线不改 gate 逻辑蒙混。
+- 项 2/4（meta PR 描述）发布线已补 PR 描述五段+Refs，待复检重跑，
+  数据线无代码可改；项 7（前端 menu-fix spec 1 failed）无同 SHA 间歇
+  证据，按 flaky 规范不得隔离/重跑洗绿，须前端线判定回归或 flaky 后
+  再登记；项 8（trivy zip CVE）为既有依赖漏洞，Cargo.lock 升级属
+  安全线/长官定夺，不在本包静默改锁。7/8 未修前 CI 仍红、只挡最终交付。
+
+## #2267 返工（影子 PR #3 首跑 CI 失败项 7，前端线）
+- 失败项：Frontend UI shard 3/4 `tests/menu-fix.spec.mjs:8` 会话菜单
+  排版规范 1 failed / 45 passed（其余前端面 build&unit、UI 1/2/4、
+  npm audit、audit:api 均绿）。本地单跑与分片 3/4（51 项）全绿，
+  非产品回归，是测试竞态（flaky 机制已探针证实，非重跑洗绿）：
+  ①「归属项目：<长名>」项随 `/api/projects` 异步到达才进菜单，
+  原测试打开菜单后立即量测，CI 负载下该项未渲染时长文案项找不到；
+  探针延迟该接口 1.2s 复现：打开时菜单只有 4 项、无长名项，
+  1.5s 后才出现第 5 项。②点击后光标压在菜单项上时
+  `:hover`/`ui-active` 把背景染成 surface-hover（探针实测
+  `rgb(240,239,233)`），与「默认背景透明」断言冲突。
+- 修法（仅测试文件，断言强度不变、不加 retry/隔离）：
+  `web/frontend/tests/menu-fix.spec.mjs` 量测前先等长文案菜单项
+  可见、`data-pos=true` 定位完成；移开光标并 `expect.poll` 等
+  全部菜单项背景回到透明后再量测。整包新增此文件（相对 main
+  的既有文件改动），发布线批量 snapshot 须带上
+  `web/frontend/tests/menu-fix.spec.mjs`。
+- 验证（2026-12-26 本机）：延迟 `/api/projects` 1.5s 的克隆探针
+  修复后通过；`menu-fix.spec.mjs --repeat-each=3` 6/6 绿；
+  分片 3/4 全量 51/51 绿（修复前同口径，供对照）。

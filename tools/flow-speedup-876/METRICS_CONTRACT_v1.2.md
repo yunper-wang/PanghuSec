@@ -68,3 +68,14 @@ fail-open，属 DevOps/全栈线并行返工；数据线提供其接线所需的
 ## 修订（#918，#885 B1）
 - base 不可用退化全量的 run：`baseAvailable=false`、`countsTowardShadowGraduation=false`，
   不计入影子毕业样本 n（增量==全量时漏跑=0 无证明力）；采集时按此字段过滤后再数 n≥30。
+
+## 修订（#2270，影子 PR #3 首跑失败的数据口径）
+- 首跑 run（changes exit 2、plan 未产出）：compare 未产出，leak_status 记
+  unmeasured、compare_valid=false，**不计入影子毕业样本 n**，不得以
+  「增量 job 全 skipped」冒充漏跑=0；采集表仍 0 数据行，不回填编造行。
+- 根因已定位为分片清单 crate 名错误（panghusec-server→csai-server，
+  #2270 已修+回归测试）；修复后首个 plan valid 且 baseAvailable=true 的
+  run 才开始计毕业样本。
+- 既有面失败（前端 menu-fix spec、trivy zip CVE）与本优化无关，采集时
+  按 job 结论如实记 failure 并标注既有面，不剔除、不重跑洗绿；flaky
+  隔离须同 SHA 间歇证据，无证据不登记 quarantine。

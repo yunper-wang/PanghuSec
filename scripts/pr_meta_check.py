@@ -11,7 +11,7 @@ import sys
 
 SECTIONS = {
     "why": ("为什么", "why"),
-    "what": ("改了什么", "what"),
+    "what": ("改了什么", "做了什么", "what"),  # #2271: 影子 PR #3 用「做了什么」，同义段名不得误红
     "verify": ("怎么验证", "verify", "验证"),
     "issue": ("关联需求", "issue", "关联"),
     "risk_rollback": ("风险", "回滚", "risk", "rollback"),
@@ -23,7 +23,7 @@ def check(body, title=""):
     text = f"{title}\n{body or ''}"
     for name, keywords in SECTIONS.items():
         if not any(k.lower() in text.lower() for k in keywords):
-            errors.append(f"PR 描述缺「{name}」段（为什么/改了什么/怎么验证/关联需求/风险与回滚）")
+            errors.append(f"PR 描述缺「{name}」段（为什么/改了什么或做了什么/怎么验证/关联需求/风险与回滚）")
     if not re.search(r"#\d+", text):
         errors.append("PR 描述缺关联需求号（#NNN）")
     return errors
