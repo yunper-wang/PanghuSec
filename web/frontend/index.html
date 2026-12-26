@@ -4,14 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="dark" />
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-uYWwJNu9p/NgmacEk5zyEU6iSo8QCrUysehbo1QazcU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-J5IsMA9Qs2rQh65NJmY4H1ID9p2xyjxI8zZ0+SIXgUA='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" />
     <title>PanghuSec 安全作业平台</title>
-    <!-- 主题防闪烁：首帧前按 panghusec-theme 偏好定 data-theme（默认跟随系统，
-         旧键 cyberstrike-theme 只读兜底）；运行时逻辑在 src/lib/theme.js -->
+    <!-- 主题防闪烁：首帧前按 panghusec-theme 偏好定 data-theme（默认跟随系统）；
+         运行时逻辑在 src/lib/theme.js -->
     <script>
       (function () {
         try {
-          var pref = localStorage.getItem('panghusec-theme') || localStorage.getItem('cyberstrike-theme');
+          var pref = localStorage.getItem('panghusec-theme');
           var dark = pref === 'dark'
             || ((pref !== 'light') && window.matchMedia('(prefers-color-scheme: dark)').matches);
           var theme = dark ? 'dark' : 'light';

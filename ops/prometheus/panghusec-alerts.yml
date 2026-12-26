@@ -1,0 +1,124 @@
+groups:
+  - name: panghusec-availability
+    rules:
+      - alert: PanghuSecDown
+        expr: up{job="panghusec"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: panghusec
+        annotations:
+          summary: PanghuSec target is unreachable
+          description: Prometheus has been unable to scrape PanghuSec for more than 2 minutes.
+
+      - alert: PanghuSecDatabaseUnavailable
+        expr: panghusec_db_up{job="panghusec"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: panghusec
+        annotations:
+          summary: PanghuSec database is unavailable
+          description: The readiness query against SQLite is failing.
+
+  - name: panghusec-traffic
+    rules:
+      - alert: PanghuSecHigh5xxRate
+        expr: |
+          (
+            sum(rate(panghusec_http_errors_total{job="panghusec"}[5m]))
+            /
+            clamp_min(sum(rate(panghusec_http_requests_total{job="panghusec"}[5m])), 1e-9)
+          ) > 0.05
+          and on()
+          sum(rate(panghusec_http_requests_total{job="panghusec"}[5m])) >= 0.1
+        for: 5m
+        labels:
+          severity: critical
+          service: panghusec
+        annotations:
+          summary: PanghuSec 5xx error rate exceeded 5%
+          description: Server-side HTTP failures have stayed above 5% for 5 minutes.
+
+      - alert: PanghuSecHighAverageLatency
+        expr: |
+          (
+            rate(panghusec_http_request_duration_seconds_sum{job="panghusec"}[5m])
+            /
+            clamp_min(rate(panghusec_http_request_duration_seconds_count{job="panghusec"}[5m]), 1e-9)
+          ) > 2
+          and on()
+          rate(panghusec_http_request_duration_seconds_count{job="panghusec"}[5m]) >= 0.1
+        for: 10m
+        labels:
+          severity: warning
+          service: panghusec
+        annotations:
+          summary: PanghuSec average request latency exceeded 2 seconds
+          description: Average HTTP latency has remained above 2 seconds for 10 minutes.
+
+      - alert: PanghuSecHighInFlightRequests
+        expr: panghusec_http_in_flight_requests{job="panghusec"} > 100
+        for: 10m
+        labels:
+          severity: warning
+          service: panghusec
+        annotations:
+          summary: PanghuSec has a sustained high number of in-flight requests
+          description: More than 100 requests have remained in flight for 10 minutes.
+
+  - name: panghusec-runtime
+    rules:
+      - alert: PanghuSecHighToolFailureRate
+        expr: |
+          (
+            sum(panghusec_tool_executions_failed_total{job="panghusec"})
+            /
+            clamp_min(sum(panghusec_tool_executions_total{job="panghusec"}), 1)
+          ) > 0.20
+          and on()
+          sum(panghusec_tool_executions_total{job="panghusec"}) >= 20
+        for: 10m
+        labels:
+          severity: warning
+          service: panghusec
+        annotations:
+          summary: PanghuSec tool failure rate exceeded 20%
+          description: At least 20 persisted tool executions exist and more than 20% failed.
+
+      - alert: PanghuSecToolExecutionsStuck
+        expr: panghusec_tool_executions_running{job="panghusec"} > 20
+        for: 15m
+        labels:
+          severity: warning
+          service: panghusec
+        annotations:
+          summary: PanghuSec has many persisted running tool executions
+          description: More than 20 tool executions have remained in running state for 15 minutes.
+
+      - alert: PanghuSecInterruptedRunsDetected
+        expr: panghusec_runtime_runs_interrupted_total{job="panghusec"} > 0
+        for: 5m
+        labels:
+          severity: warning
+          service: panghusec
+        annotations:
+          summary: PanghuSec detected interrupted runtime runs
+          description: Restart recovery marked one or more async runs as interrupted.
+
+      - alert: PanghuSecHighRunFailureRate
+        expr: |
+          (
+            sum(panghusec_runtime_runs_failed_total{job="panghusec"})
+            /
+            clamp_min(sum(panghusec_runtime_runs_total{job="panghusec"}), 1)
+          ) > 0.20
+          and on()
+          sum(panghusec_runtime_runs_total{job="panghusec"}) >= 10
+        for: 10m
+        labels:
+          severity: warning
+          service: panghusec
+        annotations:
+          summary: PanghuSec async run failure rate exceeded 20%
+          description: At least 10 persisted async runs exist and more than 20% failed.

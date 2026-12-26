@@ -24,5 +24,5 @@
 - 上下文压缩：`rust/crates/agent-runtime/src/context.rs`
 - Run 事件：`rust/crates/agent-core/src/event.rs`
 - 会话存储：`rust/crates/agent-session/src`
-- Run 持久化与回放：`rust/crates/csai-server/src/db.rs`、`runtime.rs`
-- 保留的项目记忆键：`rust/crates/csai-server/src/server.rs`
+- Run 持久化与回放：`rust/crates/panghusec-server/src/db.rs`、`runtime.rs`
+- 保留的项目记忆键：`rust/crates/panghusec-server/src/server.rs`

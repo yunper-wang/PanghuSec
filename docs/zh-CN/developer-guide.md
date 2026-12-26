@@ -35,14 +35,14 @@ bash run.sh --http
 也可以直接运行：
 
 ```bash
-cargo run --locked --manifest-path rust/Cargo.toml -p csai-server -- --config config.yaml --http
+cargo run --locked --manifest-path rust/Cargo.toml -p panghusec-server -- --config config.yaml --http
 ```
 
 `run.sh` 会检查 Rust、构建 release 二进制、准备 Python 工具环境并启动 `panghusec-server`。`--https` 为默认行为，`--http` 强制明文 HTTP，`--reset-admin-password` 重置管理员密码。`--engine go` 已删除。
 
 ## 请求与业务模块
 
-路由集中在 `rust/crates/csai-server/src/server.rs`，各领域按能力拆分为独立模块：
+路由集中在 `rust/crates/panghusec-server/src/server.rs`，各领域按能力拆分为独立模块：
 
 - 认证与权限：`auth.rs`、`rbac.rs`
 - 业务与 Runtime：`server.rs`、`runtime.rs`、`runtime_tools.rs`、`batch.rs`
@@ -106,7 +106,7 @@ Web API 与 `upgrade.sh` 都采用 Rust 更新链路：
 
 ## 配置与数据库
 
-`AppConfig` 位于 `rust/crates/csai-server/src/config.rs`，同时保留原始 YAML 文档以支持脱敏、原子保存和未知字段保留。配置接口在 `compat.rs` 与 `server.rs` 中实现。
+`AppConfig` 位于 `rust/crates/panghusec-server/src/config.rs`，同时保留原始 YAML 文档以支持脱敏、原子保存和未知字段保留。配置接口在 `compat.rs` 与 `server.rs` 中实现。
 
 SQLite 初始化与幂等迁移位于 `db.rs`。变更 schema 时：
 
@@ -125,7 +125,7 @@ node --test web/frontend/tests/*.test.mjs
 
 构建产物必须同步到 `web/static/app/`（`vite.config.mjs` 的 `outDir` 即 `../static/app`，`base=/static/app/`）。后端从 `server.static_dir` 托管静态资源并提供 SPA fallback。改完前端源码后必须重新 `npm run build` 并把 `web/static/app/` 的产物变更一并提交，否则线上仍是旧 UI；Docker 镜像默认使用仓库内预构建产物，只有 `--build-arg BUILD_FRONTEND=true` 时才在镜像内重编前端。
 
-i18n 语言包在 `web/static/i18n/{zh-CN,en-US,ru-RU,ar-SA}.json`，前端经 `/static/i18n/` 加载（`web/frontend/src/lib/i18n.js`，语言存 `localStorage cyberstrike-language`，缺省按浏览器语言）。当前接入面为侧栏导航与登录页文案，页面内部文案仍以中文硬编码为主，逐页用 `t('section.key', fallback)` 迁移；缺键回退中文。
+i18n 语言包在 `web/static/i18n/{zh-CN,en-US,ru-RU,ar-SA}.json`，前端经 `/static/i18n/` 加载（`web/frontend/src/lib/i18n.js`，语言存 `localStorage panghusec-language`，缺省按浏览器语言）。当前接入面为侧栏导航与登录页文案，页面内部文案仍以中文硬编码为主，逐页用 `t('section.key', fallback)` 迁移；缺键回退中文。
 
 移动端校验脚本：`node scripts/mobile-shot.mjs --state=login|plain|drawer|chat` 与 `node scripts/mobile-tap-audit.mjs`（凭据经 `PANGHU_AUDIT_USER/PANGHU_AUDIT_PASS` 或 `--cookie`，Chrome 经 `CHROME_PATH` 或 Playwright 缓存发现）。两者针对当前 React UI，指向旧构建会以退出码 3 报 INCOMPATIBLE UI，不会假通过。
 

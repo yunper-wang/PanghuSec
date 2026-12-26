@@ -850,7 +850,7 @@ mod tests {
     #[test]
     fn skips_hidden_and_appledouble_recipe_files() {
         let directory = std::env::temp_dir().join(format!(
-            "csai-recipe-hidden-test-{}",
+            "panghusec-recipe-hidden-test-{}",
             std::process::id()
         ));
         let _ = std::fs::remove_dir_all(&directory);

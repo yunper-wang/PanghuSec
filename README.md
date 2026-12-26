@@ -11,34 +11,16 @@ PanghuSec is a self-hosted, high-performance security Agent platform: a Rust-nat
 
 - **Lightweight**: ~33 MB idle memory for the Rust server; no JVM/Node runtime in production.
 - **Skill system**: packaged Skills, roles, YAML tool recipes and sub-agents you can extend from the Web UI.
-- **One-command Docker deployment**: `docker compose up -d` with `slim` (default) and `kali-kali` (full tooling) images for amd64/arm64: `ghcr.io/yunper-wang/panghusec:slim` / `:kali-kali`.
-- **Battle-tested**: ten rounds of full-stack live testing (Rust workspace tests, frontend unit tests, API contract audit, production acceptance) gate every release.
+- **One-command Docker deployment**: `docker compose up -d` pulls the published `slim` image for amd64/arm64 (`ghcr.io/yunper-wang/panghusec:slim`); the `kali` full-tooling flavor is built locally (`PANGHU_DOCKER_TARGET=kali docker compose up -d --build`) until its prebuilt image is published.
+- **Tested in CI**: Rust workspace tests, frontend unit tests, an API contract audit (`audit:api`), and plugin-auth checks run in GitHub Actions workflows in this repository.
 
-PanghuSec is a Rust rewrite and derivative of [CyberStrikeAI](https://github.com/AIPentest/CyberStrikeAI) (Apache 2.0); see [NOTICE](NOTICE).
-
-> **Breaking change (environment variables):** only `PANGHU_*` environment variables are honored. Variables using the pre-rename legacy prefixes are no longer read at all — rename every legacy variable in your `.env`, systemd unit, or shell profile to its `PANGHU_*` counterpart (e.g. image, port, bind host, data directory, HTTP/HTTPS mode, admin password, secret key) before upgrading. Otherwise the old value is silently ignored and the default applies, which can change the listening port, data directory, or protocol mode without any error. Old `.csai-backup` backups can still be restored. In particular, set `PANGHU_ADMIN_PASSWORD` before upgrading: if only the legacy admin-password variable is set, a random admin password is generated and printed to stdout (container logs) on first start — if that happens, rotate it immediately and purge the logs.
+PanghuSec（胖虎安全）is an independent Rust security-operations platform maintained by the PanghuSec team. Configuration uses `PANGHU_*` environment variables; encrypted backups use the `.panghu-backup` format.
 
 ## Screenshots
 
-| Dashboard | Deep Assessments |
+| Dashboard | Dashboard (dark) |
 | :---: | :---: |
-| ![Dashboard](images/dashboard.png) | ![Deep Assessments](images/dark.png) |
-
-| Exploration Graph | Chat Console |
-| :---: | :---: |
-| ![Exploration Graph](images/deep-assessment-graph.png) | ![Chat Console](images/web-console.png) |
-
-| Vulnerability Management | MCP Management |
-| :---: | :---: |
-| ![Vulnerability Management](images/vulnerability-management.png) | ![MCP Management](images/mcp-management.png) |
-
-| Task Management | Attack Chain |
-| :---: | :---: |
-| ![Task Management](images/task-management.png) | ![Attack Chain](images/attack-chain.png) |
-
-| Plugin Hub | Knowledge Base |
-| :---: | :---: |
-| ![Plugin Hub](images/plugins.png) | ![Knowledge Base](images/knowledge-base.png) |
+| ![Dashboard](images/dashboard.png) | ![Dashboard (dark)](images/dark.png) |
 
 ## Highlights
 
@@ -69,14 +51,14 @@ PanghuSec is a Rust rewrite and derivative of [CyberStrikeAI](https://github.com
 | Plugin Hub | Plugin catalog, manifest validation, install/upgrade/start/stop/uninstall, runtime lease, data snapshot rollback, health checks, Embed proxy, and LLM gateway |
 | Bots | Single-use bind codes, WeChat iLink, WeCom, Telegram, Slack Socket Mode, Discord Gateway, DingTalk Stream, Feishu Long Connection, and QQ official bot Gateway |
 | Notifications | Aggregate HITL, vulnerability, failed tool execution, and C2 online events; filter by permission and resource scope; persist read state |
-| Backup and Updates | `CSAIBKP1` encrypted backup, manifest and per-file SHA-256 checks; Git update, Rust release build, atomic replacement, and rollback |
+| Backup and Updates | `PANGHUB1` encrypted backup, manifest and per-file SHA-256 checks; Git update, Rust release build, atomic replacement, and rollback |
 | RBAC and Audit | Users, roles, resource assignments, per-permission scopes, login failure limits, session revocation, audit logs, token usage, and Prometheus metrics |
 
 ## Architecture
 
 | Component | Responsibility |
 | --- | --- |
-| `rust/crates/csai-server` | HTTP/SSE/NDJSON APIs, SQLite schema and migrations, RBAC, runtime execution, scheduler workers, Plugin Hub, C2/ASM/WebShell, updates, backup, and static frontend serving |
+| `rust/crates/panghusec-server` | HTTP/SSE/NDJSON APIs, SQLite schema and migrations, RBAC, runtime execution, scheduler workers, Plugin Hub, C2/ASM/WebShell, updates, backup, and static frontend serving |
 | `rust/crates/agent-runtime` | Run state machine, tool loop, compaction, steering, evidence ledger, missions, subagents, coordination state machines, and workflows |
 | `rust/crates/agent-provider` | OpenAI-compatible, DeepSeek, Anthropic, and echo providers with streaming events, retries, and failover |
 | `rust/crates/agent-tools`, `agent-builtin-tools`, `agent-tool-recipes` | Tool registry, workspace-bounded built-ins, YAML security tool recipes, HITL, and execution receipts |
@@ -141,9 +123,11 @@ bash run.sh --http
 Manual build:
 
 ```bash
-cargo build --release --manifest-path rust/Cargo.toml -p csai-server
+cargo build --release --manifest-path rust/Cargo.toml -p panghusec-server
 ./rust/target/release/panghusec-server --config config.yaml --http
 ```
+
+Note the defaults differ by entry point: `run.sh` and Docker (via `config.example.yaml`) enable HTTPS with a persistent self-signed certificate, but the bare binary defaults to plain HTTP unless you pass `--https`, set `PANGHU_HTTPS=true`, or enable `tls_enabled`/`tls_auto_self_sign` (or a certificate pair) in the config. Plain HTTP on a non-loopback address prints a startup warning because the admin password and session tokens would cross the network in clear text.
 
 Frontend rebuild:
 
@@ -163,7 +147,7 @@ docker compose up -d --build
 docker compose logs -f panghusec
 ```
 
-The compose file supports a local `slim` build and a `kali` target with additional security tools. To use a prebuilt image (`ghcr.io/yunper-wang/panghusec:slim` or `:kali-kali`), set `PANGHU_IMAGE` in `.env` and run `docker compose pull && docker compose up -d`. Persistent data is stored under `./docker-data/` by default. Set `PANGHU_HTTP=true` when TLS is terminated by a reverse proxy.
+The compose file defaults to the published `slim` image (`ghcr.io/yunper-wang/panghusec:slim`); `docker compose up -d --build` builds locally instead, and `PANGHU_DOCKER_TARGET=kali` selects the full-tooling local build (no prebuilt kali image is published yet). To use a different prebuilt image, set `PANGHU_IMAGE` in `.env` and run `docker compose pull && docker compose up -d`. Persistent data is stored under `./docker-data/` by default. Set `PANGHU_HTTP=true` when TLS is terminated by a reverse proxy.
 
 ## Configuration
 
@@ -250,8 +234,8 @@ Two ignored C2 tests compile and run a real native beacon:
 
 ```bash
 cd rust
-cargo test -p csai-server --lib c2::tests::native_beacon_template_compiles_for_the_host --locked -- --ignored --nocapture
-cargo test -p csai-server --test server_api native_rust_beacon_runs_real_encrypted_http_task --locked -- --ignored --nocapture
+cargo test -p panghusec-server --lib c2::tests::native_beacon_template_compiles_for_the_host --locked -- --ignored --nocapture
+cargo test -p panghusec-server --test server_api native_rust_beacon_runs_real_encrypted_http_task --locked -- --ignored --nocapture
 ```
 
 `scripts/run-production-acceptance.sh` wraps the local acceptance checks and supports a `--live` mode for a deployed instance.
@@ -261,7 +245,7 @@ cargo test -p csai-server --test server_api native_rust_beacon_runs_real_encrypt
 - **Self-signed HTTPS**: browser certificate warnings are expected for a local self-signed certificate. Use a trusted certificate or terminate TLS at a reverse proxy in production.
 - **Model request failures**: `provider transport error` and `error decoding response body` usually indicate an unreachable model gateway, proxy issue, malformed response, or timeout. Check Base URL, API key, model name, and connectivity under **Settings → Model Channels and Connection Tests**.
 - **System updates**: the updater pulls the Git repository configured in `update.repo`, builds a Rust release binary, atomically replaces the running binary, and keeps the previous binary for rollback. It does not manage systemd, supervisor, or container orchestration.
-- **Backup restore**: `CSAIBKP1` export and manifest checks are online; restoration is offline. Stop the service, preserve `data/` and the secret key, and restore according to the archive manifest.
+- **Backup restore**: `PANGHUB1` export and manifest checks are online; restoration is offline. Stop the service, preserve `data/` and the secret key, and restore according to the archive manifest.
 - **Storage cleanup**: preview and confirm cleanup in the UI; deletion scope and permissions are validated by the backend.
 
 ## Runtime Boundaries
@@ -274,11 +258,11 @@ cargo test -p csai-server --test server_api native_rust_beacon_runs_real_encrypt
 
 ## Browser and Proxy Extensions
 
-- Burp Suite extension: [`plugins/burp-suite/cyberstrikeai-burp-extension`](plugins/burp-suite/cyberstrikeai-burp-extension)
-- Chrome / Edge extension: [`plugins/browser-extension/cyberstrikeai-browser-extension`](plugins/browser-extension/cyberstrikeai-browser-extension)
+- Burp Suite extension: [`plugins/burp-suite/panghusec-burp-extension`](plugins/burp-suite/panghusec-burp-extension)
+- Chrome / Edge extension: [`plugins/browser-extension/panghusec-browser-extension`](plugins/browser-extension/panghusec-browser-extension)
 
 ## License
 
-Licensed under the [Apache License 2.0](LICENSE); see [NOTICE](NOTICE) for attribution to the upstream CyberStrikeAI project. Report security issues according to [SECURITY.md](SECURITY.md).
+Licensed under the [Apache License 2.0](LICENSE); see [NOTICE](NOTICE) for attribution notices. Report security issues according to [SECURITY.md](SECURITY.md).
 
 > **Authorized use only.** PanghuSec is provided for education, research, and authorized security testing. Only use it against systems you own or have explicit written permission to test, within the agreed scope and applicable law. You are responsible for your own actions.

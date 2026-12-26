@@ -22,7 +22,6 @@ import LineagePanel from './lineage.jsx';
 
 const enc = encodeURIComponent;
 const RETEST_AUTOSEND_KEY = 'panghusec-retest-autosend';
-const LEGACY_RETEST_AUTOSEND_KEY = 'csai-retest-autosend'; // 旧键只读兜底，写入清旧键
 
 function Narrative({ title, content, code }) {
   if (!content) return null;
@@ -228,7 +227,6 @@ export function RetestDrawer({ vuln, onClose }) {
                     localStorage.setItem(RETEST_AUTOSEND_KEY, JSON.stringify({
                       conversationId, prompt: result.prompt || prompt.trim()
                     }));
-                    localStorage.removeItem(LEGACY_RETEST_AUTOSEND_KEY);
                   } catch { /* 本地存储不可用时仍跳转对话 */ }
                   toast.success('复测分支已创建，正在打开对话');
                   navigate('chat', { conversation: conversationId });

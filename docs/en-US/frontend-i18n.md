@@ -17,7 +17,7 @@ web/frontend/src/lib/i18n.jsx
 
 ## Runtime behavior
 
-- Preference is stored in `localStorage['csai_lang']`; otherwise it follows `navigator.language`, defaulting to `zh-CN`.
+- Preference is stored in `localStorage['panghusec-language']`; otherwise it follows `navigator.language`, defaulting to `zh-CN`.
 - The provider loads the active language plus `zh-CN` and `en-US` fallbacks; lookups fall back `active → zh-CN → en-US → caller default`.
 - Switching language updates `<html lang>`, sets `dir="rtl"` for Arabic, and swaps Semi's `ConfigProvider` locale.
 - No page reload is required; `useT()` re-renders consumers.

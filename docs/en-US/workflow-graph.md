@@ -575,10 +575,10 @@ On save, the system checks:
 
 | Module | Path |
 |--------|------|
-| Workflow persistence, validation and HTTP API | `rust/crates/csai-server/src/workflows.rs`, `workflow_packages.rs` |
+| Workflow persistence, validation and HTTP API | `rust/crates/panghusec-server/src/workflows.rs`, `workflow_packages.rs` |
 | Agent step execution | `rust/crates/agent-runtime/src/workflow.rs` |
 | Runtime orchestration | `rust/crates/agent-runtime/src/runtime.rs` |
-| Run persistence and replay data | `rust/crates/csai-server/src/runtime.rs`, `db.rs` |
+| Run persistence and replay data | `rust/crates/panghusec-server/src/runtime.rs`, `db.rs` |
 | Canvas UI | `web/frontend/src/pages/workflows/` |
-| Workflow API | `rust/crates/csai-server/src/server.rs` |
-| Role binding | `rust/crates/csai-server/src/config.rs` (`workflow_id` field) |
+| Workflow API | `rust/crates/panghusec-server/src/server.rs` |
+| Role binding | `rust/crates/panghusec-server/src/config.rs` (`workflow_id` field) |

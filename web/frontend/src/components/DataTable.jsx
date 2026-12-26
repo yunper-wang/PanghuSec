@@ -39,8 +39,8 @@ import { Icon } from './icons.jsx';
  * 粘性首列/操作列与横滚照常工作。
  */
 
-const DENSITY_KEY = 'cs-table-density';
-const COLS_PREFIX = 'cs-table-cols:';
+const DENSITY_KEY = 'panghusec-table-density';
+const COLS_PREFIX = 'panghusec-table-cols:';
 
 function readStore(key, fallback) {
   try {
@@ -182,9 +182,9 @@ let dtStyleInjected = false;
 function ensureDtStyle() {
   if (dtStyleInjected || typeof document === 'undefined') return;
   dtStyleInjected = true;
-  if (document.getElementById('cs-datatable-v2')) return;
+  if (document.getElementById('panghusec-datatable')) return;
   const el = document.createElement('style');
-  el.id = 'cs-datatable-v2';
+  el.id = 'panghusec-datatable';
   el.textContent = DT_CSS;
   document.head.appendChild(el);
 }

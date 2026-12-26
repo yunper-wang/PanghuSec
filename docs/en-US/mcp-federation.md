@@ -79,7 +79,7 @@ Before connecting an external MCP, ask:
 
 ## Source Anchors
 
-- External MCP manager and recovery: `rust/crates/csai-server/src/external_mcp.rs`
-- Tool adapter and execution: `rust/crates/csai-server/src/runtime_tools.rs`
-- HTTP handler: `rust/crates/csai-server/src/server.rs`
-- Persistence: `rust/crates/csai-server/src/db.rs`
+- External MCP manager and recovery: `rust/crates/panghusec-server/src/external_mcp.rs`
+- Tool adapter and execution: `rust/crates/panghusec-server/src/runtime_tools.rs`
+- HTTP handler: `rust/crates/panghusec-server/src/server.rs`
+- Persistence: `rust/crates/panghusec-server/src/db.rs`

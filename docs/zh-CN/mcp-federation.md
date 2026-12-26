@@ -182,7 +182,7 @@ cloud_list_public_buckets
 
 ## 源码锚点
 
-- 外部 MCP Manager 与连接恢复：`rust/crates/csai-server/src/external_mcp.rs`
-- 工具适配与执行：`rust/crates/csai-server/src/runtime_tools.rs`
-- HTTP Handler：`rust/crates/csai-server/src/server.rs`
-- 持久化：`rust/crates/csai-server/src/db.rs`
+- 外部 MCP Manager 与连接恢复：`rust/crates/panghusec-server/src/external_mcp.rs`
+- 工具适配与执行：`rust/crates/panghusec-server/src/runtime_tools.rs`
+- HTTP Handler：`rust/crates/panghusec-server/src/server.rs`
+- 持久化：`rust/crates/panghusec-server/src/db.rs`

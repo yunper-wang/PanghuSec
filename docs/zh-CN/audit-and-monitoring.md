@@ -139,7 +139,7 @@ HITL 决策日志独立管理：
 
 ## 源码锚点
 
-- 审计与监控逻辑：`rust/crates/csai-server/src/operations.rs`
-- 持久化记录与保留策略：`rust/crates/csai-server/src/db.rs`
-- HTTP 接口：`rust/crates/csai-server/src/server.rs`
-- HITL 记录：`rust/crates/csai-server/src/hitl.rs`
+- 审计与监控逻辑：`rust/crates/panghusec-server/src/operations.rs`
+- 持久化记录与保留策略：`rust/crates/panghusec-server/src/db.rs`
+- HTTP 接口：`rust/crates/panghusec-server/src/server.rs`
+- HITL 记录：`rust/crates/panghusec-server/src/hitl.rs`

@@ -2,8 +2,8 @@
  * 对话流式事件归约（从零实现，纯函数可测）。
  *
  * 协议（契约盘点 §6.1）：POST /agent/stream 或 /multi-agent/stream，
- * SSE 逐条推送 { type, message, data }，共 50+ 种 type，另有 pi_* 旧名
- * 与 piScope 旧字段需兼容归一。归约目标是可直接渲染的块列表：
+ * SSE 逐条推送 { type, message, data }，共 50+ 种 type，只认现行事件名
+ * 与字段名（旧名不归一、不回退，未知事件折叠展示）。归约目标是可直接渲染的块列表：
  * reasoning（思考）/ tool（工具调用）/ note（状态提示）/ agent（子智能体
  * 回复）/ hitl（待审批）/ unknown（未识别事件，折叠展示原始 JSON，不丢弃）。
  * 任意畸形事件（null、字符串、data 非对象）都不得抛错。
@@ -17,13 +17,6 @@ export const MAX_BLOCK_TEXT = 20000;
  * 正文（state.text）与用量不受影响。
  */
 export const MAX_BLOCKS = 500;
-
-const LEGACY_TYPES = {
-  pi_pending_orphaned: 'agent_pending_orphaned',
-  pi_model_retry: 'agent_model_retry',
-  pi_model_failover: 'agent_model_failover',
-  pi_stream_error: 'agent_stream_error'
-};
 
 /** 盘点 §6.1 事件 type 全集（归一后）。 */
 export const KNOWN_EVENT_TYPES = new Set([
@@ -90,25 +83,21 @@ function asObject(value) {
 }
 
 export function normalizeEventType(value) {
-  const type = str(value).trim();
-  return LEGACY_TYPES[type] || type;
+  return str(value).trim();
 }
 
-/** 递归归一旧字段：piScope→agentScope，eventType 值走旧名映射。 */
-export function normalizeEventValue(value) {
-  if (Array.isArray(value)) return value.map(normalizeEventValue);
+/** 深拷贝事件值（不改名、不归一：字段名以现行契约为准）。 */
+function cloneEventValue(value) {
+  if (Array.isArray(value)) return value.map(cloneEventValue);
   if (!value || typeof value !== 'object') return value;
   const out = {};
-  for (const [key, item] of Object.entries(value)) {
-    const nextKey = key === 'piScope' ? 'agentScope' : key;
-    out[nextKey] = key === 'eventType' ? normalizeEventType(item) : normalizeEventValue(item);
-  }
+  for (const [key, item] of Object.entries(value)) out[key] = cloneEventValue(item);
   return out;
 }
 
 export function normalizeEvent(raw) {
   if (!raw || typeof raw !== 'object') return null;
-  const event = normalizeEventValue(raw);
+  const event = cloneEventValue(raw);
   event.type = normalizeEventType(event.type || event.eventType);
   if (typeof event.data === 'string') {
     try { event.data = JSON.parse(event.data); } catch { event.data = { text: event.data }; }

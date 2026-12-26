@@ -1,5 +1,5 @@
 ---
-id: cyberstrike-plan-execute
+id: panghusec-plan-execute
 name: Plan-Execute 规划主代理
 description: plan_execute 模式下的规划/重规划侧主代理：使用持久化 Plan Board 拆解和修订计划，通过真实 subagent 工具委派执行器落地，并在全部任务完成后通过真实 exit 工具提交终态；计划中每步须含完整目标与范围，禁止让执行器凭猜测补全 URL/IP。
 ---

@@ -394,12 +394,12 @@ curl -k https://127.0.0.1:8080/api/agent \
 
 ## 源码锚点
 
-- 路由：`rust/crates/csai-server/src/server.rs`
-- 认证与 RBAC：`rust/crates/csai-server/src/auth.rs`、`rbac.rs`
-- OpenAPI：`rust/crates/csai-server/src/openapi.rs`
-- Agent 接口：`rust/crates/csai-server/src/runtime.rs`、`server.rs`
-- 资产接口：`rust/crates/csai-server/src/assets.rs`
-- 资产存储与去重：`rust/crates/csai-server/src/db.rs`、`projects.rs`
+- 路由：`rust/crates/panghusec-server/src/server.rs`
+- 认证与 RBAC：`rust/crates/panghusec-server/src/auth.rs`、`rbac.rs`
+- OpenAPI：`rust/crates/panghusec-server/src/openapi.rs`
+- Agent 接口：`rust/crates/panghusec-server/src/runtime.rs`、`server.rs`
+- 资产接口：`rust/crates/panghusec-server/src/assets.rs`
+- 资产存储与去重：`rust/crates/panghusec-server/src/db.rs`、`projects.rs`
 
 ## 删除与空列表响应约定
 

@@ -98,7 +98,7 @@ Use logs to improve content:
 
 ## Source Anchors
 
-- Knowledge indexing and retrieval: `rust/crates/csai-server/src/knowledge.rs`
-- Persistence: `rust/crates/csai-server/src/db.rs`
-- HTTP routes: `rust/crates/csai-server/src/server.rs`
-- Runtime tools: `rust/crates/csai-server/src/runtime_tools.rs`
+- Knowledge indexing and retrieval: `rust/crates/panghusec-server/src/knowledge.rs`
+- Persistence: `rust/crates/panghusec-server/src/db.rs`
+- HTTP routes: `rust/crates/panghusec-server/src/server.rs`
+- Runtime tools: `rust/crates/panghusec-server/src/runtime_tools.rs`

@@ -31,10 +31,8 @@ skills/.agent/
 # Build outputs
 /panghusec-server
 /panghusec-server.exe
-/cyberstrike-ai
-/cyberstrike-ai.exe
-/csai-server
-/csai-server.exe
+/panghusec-server
+/panghusec-server.exe
 *.test
 bin/
 dist/
@@ -56,7 +54,6 @@ coverage.html
 .update-build-pending
 .update-build-pending.tmp
 panghusec-server.prev
-cyberstrike-ai.prev
 
 # Logs and temporary files
 /log/
