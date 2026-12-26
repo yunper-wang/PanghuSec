@@ -38,3 +38,31 @@ jobs:
       - name: Audit production dependencies
         working-directory: ${{ matrix.directory }}
         run: npm audit --omit=dev --audit-level=high
+
+  audit-api:
+    name: API contract audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.19.0'
+      - name: Audit API contract (strict)
+        working-directory: web/frontend
+        run: npm run audit:api
+
+  f1-guard:
+    name: F1 publish guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run F1 guard, its counterexample tests, and M0 validator
+        run: |
+          python3 scripts/check_f1.py --workflows .github/workflows
+          python3 -m unittest discover -s scripts -p 'test_check_f1.py'
+          python3 scripts/validate_m0.py
