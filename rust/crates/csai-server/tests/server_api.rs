@@ -347,10 +347,10 @@ async fn boots_complete_schema_and_serves_health_and_auth() {
             .and_then(|value| value.to_str().ok())
             .is_some_and(|value| value.starts_with("text/plain"))
     );
-    assert!(metrics.contains("csai_up 1"));
-    assert!(metrics.contains("csai_db_up 1"));
-    assert!(metrics.contains("csai_http_requests_total "));
-    assert!(metrics.contains("csai_tool_executions_total "));
+    assert!(metrics.contains("panghusec_up 1"));
+    assert!(metrics.contains("panghusec_db_up 1"));
+    assert!(metrics.contains("panghusec_http_requests_total "));
+    assert!(metrics.contains("panghusec_tool_executions_total "));
 
     let table_count: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'",
@@ -4351,7 +4351,7 @@ async fn hitl_script_review_pins_reviewed_bytes_and_rejects_tampering() {
     let pinned_command = stored["payload"]["effectiveArguments"]["command"]
         .as_str()
         .expect("pinned command");
-    assert!(pinned_command.contains(".csai-approved-"));
+    assert!(pinned_command.contains(".panghu-approved-"));
     let pinned_path = pinned_command
         .strip_prefix("sh '")
         .and_then(|value| value.strip_suffix('\''))
@@ -6704,6 +6704,10 @@ async fn workflow_package_exports_inspects_and_imports_idempotently() {
     let response = app.router.clone().oneshot(request).await.unwrap();
     assert_eq!(response.status(), StatusCode::OK);
     assert_eq!(response.headers()[header::CONTENT_TYPE], "application/zip");
+    assert_eq!(
+        response.headers()[header::CONTENT_DISPOSITION],
+        "attachment; filename=\"package-roundtrip.panghusec-workflow.zip\""
+    );
     assert!(response.headers().contains_key("x-workflow-package-sha256"));
     let archive = to_bytes(response.into_body(), 2 * 1024 * 1024)
         .await
@@ -6724,7 +6728,7 @@ async fn workflow_package_exports_inspects_and_imports_idempotently() {
     let mut multipart = Vec::new();
     multipart.extend_from_slice(
         format!(
-            "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"workflow.csapkg.zip\"\r\nContent-Type: application/zip\r\n\r\n"
+            "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"workflow.panghusec-workflow.zip\"\r\nContent-Type: application/zip\r\n\r\n"
         )
         .as_bytes(),
     );
@@ -8591,7 +8595,7 @@ async fn http_beacon_encrypted_protocol_identity_files_and_profile_headers_work(
     let download_task_id = download_task["task"]["id"]
         .as_str()
         .expect("download task id");
-    let boundary = "----csai-c2-upload";
+    let boundary = "----panghu-c2-upload";
     let mut upload_body = Vec::new();
     upload_body.extend_from_slice(
         format!(
@@ -8972,7 +8976,7 @@ async fn plugin_hub_manages_catalog_logs_embed_proxy_gateway_and_llm_bindings() 
             .and_then(|value| value.to_str().ok())
             .is_some_and(|value| value.starts_with("application/schema+json"))
     );
-    assert!(schema.contains("plugins.csai.io/v1"));
+    assert!(schema.contains("plugins.panghusec.io/v1"));
 
     let plugin_listener = tokio::net::TcpListener::bind("127.0.0.1:0")
         .await
@@ -9046,7 +9050,7 @@ async fn plugin_hub_manages_catalog_logs_embed_proxy_gateway_and_llm_bindings() 
         .user
         .id;
     let manifest = json!({
-        "apiVersion": "plugins.csai.io/v1",
+        "apiVersion": "plugins.panghusec.io/v1",
         "kind": "WebPlugin",
         "metadata": {
             "id": "demo-plugin",
@@ -10248,7 +10252,7 @@ async fn backup_api_exports_and_inspects_encrypted_archives_without_secret_keys(
     )
     .await;
     assert_eq!(status, StatusCode::OK);
-    assert_eq!(&backup[..8], b"CSAIBKP1");
+    assert_eq!(&backup[..8], b"PANGHUB1");
     assert!(
         headers
             .get(header::CONTENT_DISPOSITION)
@@ -10338,7 +10342,7 @@ async fn backup_api_exports_and_inspects_encrypted_archives_without_secret_keys(
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
 
-    let backup_path = app._temp.path().join("offline-restore.csai-backup");
+    let backup_path = app._temp.path().join("offline-restore.panghu-backup");
     std::fs::write(&backup_path, &backup).expect("write backup for restore");
     let restore_dir = app._temp.path().join("offline-restore");
     let restored = csai_server::backup::restore_backup_file(&backup_path, passphrase, &restore_dir)
@@ -14708,7 +14712,7 @@ async fn engagement_lab_review_poc_routes_marker_and_cost_budget() {
     assert_eq!(status, StatusCode::BAD_REQUEST, "{refused}");
     let (status, marked) = call(&app, Method::PUT,
         "/api/projects/p1/engagement-lab/marker", Some(&token),
-        Some(json!({ "enabled": true, "marker_value": "csai-engagement-p1-test" }))).await;
+        Some(json!({ "enabled": true, "marker_value": "panghusec-engagement-p1-test" }))).await;
     assert_eq!(status, StatusCode::OK, "{marked}");
     assert_eq!(marked["marker"]["enabled"], true);
 
@@ -14740,7 +14744,7 @@ async fn engagement_lab_review_poc_routes_marker_and_cost_budget() {
     assert_eq!(status, StatusCode::OK, "{sent}");
     assert_eq!(sent["engagement_marker_applied"], true);
     let captured = capture.await.unwrap().to_ascii_lowercase();
-    assert!(captured.contains("x-panghusec-engagement: csai-engagement-p1-test"),
+    assert!(captured.contains("x-panghusec-engagement: panghusec-engagement-p1-test"),
         "{captured}");
     assert!(!captured.contains("forged-value"), "{captured}");
     let (status, blocked) = call(&app, Method::POST, "/api/evidence/request",
@@ -15743,7 +15747,7 @@ async fn plugin_duplicate_install_returns_409_not_500() {
     .expect("insert existing install");
     // 新安装计划（不同 install_id、同 source+plugin）
     let manifest = json!({
-        "apiVersion": "plugins.csai.io/v1",
+        "apiVersion": "plugins.panghusec.io/v1",
         "kind": "WebPlugin",
         "metadata": {
             "id": "demo-plugin",

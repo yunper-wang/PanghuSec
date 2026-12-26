@@ -23,6 +23,7 @@ pub mod deep_assessment;
 pub mod deep_assessment_runtime;
 pub mod evidence;
 pub mod engagement_lab;
+pub mod env_guard;
 pub mod evidence_graph;
 pub mod external_mcp;
 pub mod external_mcp_manager;

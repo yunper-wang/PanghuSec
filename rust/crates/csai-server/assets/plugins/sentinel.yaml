@@ -1,9 +1,9 @@
-apiVersion: plugins.csai.io/v1
+apiVersion: plugins.panghusec.io/v1
 kind: WebPlugin
 metadata:
   id: full-chain-sentinel
   title: 全链哨兵 (Full-Chain-Sentinel)
-  summary: 知攻善防实验室出品的渗透测试 Agent 平台（覆盖 Web、小程序、Android/iOS 安全测试、流量重放与开源漏洞监测），支持自动复用 CSAI 模型设置。
+  summary: 知攻善防实验室出品的渗透测试 Agent 平台（覆盖 Web、小程序、Android/iOS 安全测试、流量重放与开源漏洞监测），支持自动复用 PanghuSec 模型设置。
   version: "2.3.7"
   repository: https://github.com/zgsfsec/Full-Chain-Sentinel-System
   license: MIT
@@ -82,7 +82,7 @@ llm:
         merge: true
         format: json
         defaults:
-          /providers/zg-endpoint/name: CSAI 模型网关
+          /providers/zg-endpoint/name: PanghuSec 模型网关
           /providers/zg-endpoint/models/0/input:
             - text
             - image
@@ -103,7 +103,7 @@ llm:
         merge: true
         format: json
         defaults:
-          /providers/zg-endpoint/name: CSAI 模型网关
+          /providers/zg-endpoint/name: PanghuSec 模型网关
           /providers/zg-endpoint/models/0/input:
             - text
             - image

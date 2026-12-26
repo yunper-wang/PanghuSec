@@ -114,7 +114,7 @@ export const shortHash = (value, size = 12) => {
 export const PACKAGE_ERROR_TEXT = {
   WFPKG_FILE_REQUIRED: '请选择本地工作流包后再预检。',
   WFPKG_FILE_TOO_LARGE: '文件超过 10 MiB 限制，请选择更小的本地包。',
-  WFPKG_UNSUPPORTED_FORMAT: '不支持的包格式，仅支持 .csapkg.zip。',
+  WFPKG_UNSUPPORTED_FORMAT: '不支持的包格式，仅支持 .panghusec-workflow.zip。',
   WFPKG_INVALID_ARCHIVE: '包文件不是有效的压缩归档。',
   WFPKG_INVALID_MANIFEST: '包清单（manifest）无效。',
   WFPKG_CHECKSUM_MISMATCH: '包校验和不匹配，文件可能已损坏。',

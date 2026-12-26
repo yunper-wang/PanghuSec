@@ -28,7 +28,7 @@ use tempfile::NamedTempFile;
 
 use crate::server::{ApiError, AppState, Authenticated, ensure_permission as require};
 
-const MAGIC: &[u8; 8] = b"CSAIBKP1";
+const MAGIC: &[u8; 8] = b"PANGHUB1";
 const HEADER_BYTES: usize = 45;
 const SALT_BYTES: usize = 16;
 const NONCE_PREFIX_BYTES: usize = 8;
@@ -218,7 +218,7 @@ pub(crate) async fn inspect_backup(
         }
     }
     let uploaded = uploaded
-        .ok_or_else(|| ApiError::BadRequest("请选择已加密的 .panghu-backup 备份文件（兼容旧 .csai-backup）".into()))?;
+        .ok_or_else(|| ApiError::BadRequest("请选择已加密的 .panghu-backup 备份文件".into()))?;
     if passphrase.trim().is_empty() {
         return Err(ApiError::BadRequest("请输入备份解密口令".into()));
     }
@@ -1024,7 +1024,7 @@ fn inspect_backup_file(path: &Path, passphrase: &str) -> Result<BackupManifest, 
         .map_err(|error| ApiError::BadRequest(error.to_string()))?;
     if read != head.len() || &head != MAGIC {
         return Err(ApiError::BadRequest(
-            "仅支持通过控制台检验已加密的 .panghu-backup 备份文件（兼容旧 .csai-backup；旧版明文 tar.gz 请直接在命令行离线恢复）".into(),
+            "仅支持通过控制台检验已加密的 .panghu-backup 备份文件（旧版明文 tar.gz 请直接在命令行离线恢复）".into(),
         ));
     }
     let temporary = tempfile::tempdir().map_err(|error| ApiError::Internal(error.to_string()))?;
@@ -1046,7 +1046,7 @@ pub fn restore_backup_file(
         .map_err(|error| ApiError::BadRequest(format!("无法读取备份头: {error}")))?;
     if read != head.len() || &head != MAGIC {
         return Err(ApiError::BadRequest(
-            "恢复仅支持已加密的 .panghu-backup 文件（兼容旧 .csai-backup）".into(),
+            "恢复仅支持已加密的 .panghu-backup 文件".into(),
         ));
     }
 
@@ -1072,7 +1072,7 @@ pub fn restore_backup_file(
     fs::create_dir_all(parent)
         .map_err(|error| ApiError::BadRequest(format!("无法创建恢复目录父级: {error}")))?;
     let staging = tempfile::Builder::new()
-        .prefix(".csai-restore-")
+        .prefix(".panghu-restore-")
         .tempdir_in(parent)
         .map_err(|error| {
             ApiError::Internal(format!(

@@ -1,13 +1,24 @@
 # Changelog
 
+## Unreleased · M1 品牌旧键直删（破坏性变更 / 迁移说明）
+
+本批直删旧品牌键、不留兼容垫片。升级前请逐条处理以下六项；未处理项会静默失效或拒绝启动，无自动迁移。本节与 PR #12 正文 “Breaking changes / migration” 六条一一对应，并取代下方 2026-12-25 篇目中与之矛盾的旧兼容表述（该篇目相应句子已同步更正；更早历史篇目描述的是当时版本行为，不代表现行兼容承诺）。
+
+1. **旧备份不可恢复，须重导出**：备份魔数由 `CSAIBKP1` 改为 `PANGHUB1`，且不再接受旧 `.csai-backup` 后缀；旧备份文件在本版本无法检验/恢复。升级前须在旧版本完成数据导出，升级后用新版本重新导出为 `.panghu-backup`，不要指望旧备份跨版本恢复。
+2. **旧插件须按新协议重打包**：插件协议改为 `apiVersion: plugins.panghusec.io/v1`，清单文件改为 `panghusec-plugin.yaml`，模型目录改为 `.panghu-model`，旧就绪头 `X-CSAI-Plugin-Ready` 不再接受（只认 `X-Panghu-Plugin-Ready`）。旧插件包须按 `plugins.panghusec.io/v1` 重打包后再安装，旧包不会被自动识别。
+3. **Prometheus 指标改名**：指标名由 `csai_*` 改为 `panghusec_*`（如 `panghusec_up`、`panghusec_db_up`、`panghusec_http_requests_total`），告警文件改为 `ops/prometheus/panghusec-alerts.yml`。须同步更新 Prometheus 查询、告警规则与看板中的旧指标名，否则告警/看板会静默无数据。
+4. **前端偏好与登录态重置**：前端存储/事件键已换新键名（登录态、主题、语言、会话同步、保存视图等），旧键不再读取（旧登录键仅做清除、永不采用）。升级后登录态与前端偏好会重置，须重新登录并重新设置主题/语言等偏好。
+5. **旧环境变量名拒绝启动，须改 `PANGHU_*`**：只要检测到非空的 `CSAI_*` / `CYBERSTRIKE_*` 旧环境变量名，服务（及 Docker 入口）即拒绝启动（fail-closed，只报变量名、不读不打印其值），不再忽略并回退默认值。升级前须把 `.env`、systemd unit、shell 配置中的旧变量逐一改名为对应的 `PANGHU_*`。
+6. **工作流包格式变更**：工作流包格式标识由 `cyberstrikeai.workflow-package` 改为 `panghusec.workflow-package`，导出文件后缀改为 `.panghusec-workflow.zip`。旧格式工作流包不再被识别，须在新版本重新导出后再导入/分发。
+
 ## 2026-12-25 · PanghuSec v1.0.0 独立孵化与改名
 
 - **项目独立孵化**：CyberStrikeAI 的 Rust 重写版正式孵化为独立项目 **PanghuSec（胖虎安全）**，版本号重置为 v1.0.0；新增 `NOTICE` 致谢上游 CyberStrikeAI（Sycun / AIPentest）并保留原始版权与 Apache 2.0 许可。以下历史篇目为改名前记录，保留原名不改。
-- **二进制改名**：`csai-server` → `panghusec-server`（`run.sh`、`upgrade.sh`、Docker 入口同步；Docker 内保留 `cyberstrike-ai` 兼容软链）。内部 crate 名保留 `csai-server`（非对外接口，避免无谓 churn）。
-- **环境变量改名（破坏性变更）**：`CSAI_*` / `CYBERSTRIKE_*` → `PANGHU_*`（如 `PANGHU_ADMIN_PASSWORD`、`PANGHU_HTTP`、`PANGHU_IMAGE`）；全新产品发布不保留旧名兼容，只认 `PANGHU_*`，旧前缀变量一律忽略并回退默认值。升级前须把 `.env`、systemd unit、shell 配置中的旧变量逐一改名为对应的 `PANGHU_*`，否则端口、数据目录、镜像与 HTTP/HTTPS 模式等可能静默失效。插件就绪头同时接受 `X-Panghu-Plugin-Ready` 与旧 `X-CSAI-Plugin-Ready`（非环境变量，不在本次移除范围）。
+- **二进制改名**：`csai-server` → `panghusec-server`（`run.sh`、`upgrade.sh`、Docker 入口同步；Docker 入口不再接受旧二进制名）。内部 crate 名保留 `csai-server`（非对外接口，避免无谓 churn）。
+- **环境变量改名（破坏性变更）**：`CSAI_*` / `CYBERSTRIKE_*` → `PANGHU_*`（如 `PANGHU_ADMIN_PASSWORD`、`PANGHU_HTTP`、`PANGHU_IMAGE`）；全新产品发布不保留旧名兼容，只认 `PANGHU_*`，检测到非空旧前缀变量即拒绝启动（fail-closed，见上方 M1 迁移说明第 5 条）。升级前须把 `.env`、systemd unit、shell 配置中的旧变量逐一改名为对应的 `PANGHU_*`。插件就绪头只接受 `X-Panghu-Plugin-Ready`，旧 `X-CSAI-Plugin-Ready` 已移除（见上方第 2 条）。
 - **Docker 镜像改名**：`ghcr.io/yunper-wang/panghusec:slim` / `:kali-kali`，compose 服务名与容器名改为 `panghusec`；compose 与 `.env.example` 只认 `PANGHU_*`，不再做旧变量嵌套回退。
-- **备份后缀改名**：新导出为 `.panghu-backup`，恢复/检验兼容旧 `.csai-backup`（加密格式不变）。
-- **品牌与文档**：UI 标题、OpenAPI 标题、README 中英文、SECURITY.md 与全量文档更新为 PanghuSec；清理 sycun 上游镜像/仓库残留引用（历史致谢与上游链接保留）。内部协议标识（指标名 `csai_*`、数据包络 `CSAI_DATA`、localStorage 键、agent/skill id、插件目录名）为存量兼容保留。
+- **备份格式改名（破坏性变更）**：新导出为 `.panghu-backup`（魔数 `PANGHUB1`）；旧 `.csai-backup` 备份不可恢复，须按上方 M1 迁移说明第 1 条重导出。
+- **品牌与文档**：UI 标题、OpenAPI 标题、README 中英文、SECURITY.md 与全量文档更新为 PanghuSec；清理 sycun 上游镜像/仓库残留引用（历史致谢与上游链接保留）。内部协议标识已随 M1 品牌旧键直删换新且不留兼容：指标名 `panghusec_*`、数据包络 `PANGHU_DATA`、前端存储键、插件协议 `plugins.panghusec.io/v1`（详见上方迁移说明）；agent/skill id 与内部 crate 名不在本批范围。
 
 ## Unreleased
 

@@ -126,7 +126,7 @@ pub async fn build_release_binary(repository_root: &Path) -> Result<(PathBuf, St
             .arg("--manifest-path")
             .arg(&manifest)
             .arg("-p")
-            .arg("csai-server")
+            .arg("panghusec-server")
             .env("CARGO_TERM_COLOR", "never")
             .output(),
     )

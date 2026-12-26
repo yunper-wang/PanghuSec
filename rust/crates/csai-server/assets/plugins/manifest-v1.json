@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://schemas.cyberstrikeai.local/plugin/manifest/v1",
+  "$id": "https://schemas.panghusec.local/plugin/manifest/v1",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -14,7 +14,7 @@
   ],
   "properties": {
     "apiVersion": {
-      "const": "plugins.csai.io/v1"
+      "const": "plugins.panghusec.io/v1"
     },
     "kind": {
       "const": "WebPlugin"
@@ -154,7 +154,7 @@
         "readyHeaderCheck": {
           "type": "boolean",
           "default": false,
-          "description": "Require native plugins to echo PANGHU_PLUGIN_READY_TOKEN in X-Panghu-Plugin-Ready (legacy X-CSAI-Plugin-Ready accepted)."
+          "description": "Require native plugins to echo PANGHU_PLUGIN_READY_TOKEN in X-Panghu-Plugin-Ready."
         },
         "allowHealthRedirect": {
           "type": "boolean",

@@ -1,9 +1,9 @@
-apiVersion: plugins.csai.io/v1
+apiVersion: plugins.panghusec.io/v1
 kind: WebPlugin
 metadata:
   id: artex
   title: ARTEX
-  summary: AI 自主渗透测试平台（Go 后端 + Next.js 前端 + PostgreSQL），支持直接复用 CSAI 模型通道。
+  summary: AI 自主渗透测试平台（Go 后端 + Next.js 前端 + PostgreSQL），支持直接复用 PanghuSec 模型通道。
   version: "0.7.1"
   repository: https://github.com/BaaRai/ARTEX
   license: AGPL-3.0

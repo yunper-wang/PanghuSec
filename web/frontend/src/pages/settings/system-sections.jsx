@@ -9,7 +9,7 @@ import {
 import { PermissionGate, SectionState, focusFirstInvalid, numOr0, useDirtyGuard, useLoader } from './helpers.jsx';
 import { THEME_OPTIONS, useTheme } from '../../lib/theme.js';
 import {
-  LANGUAGE_CHANGE_EVENT, LANGUAGE_STORAGE_KEY, LEGACY_LANGUAGE_STORAGE_KEYS
+  LANGUAGE_CHANGE_EVENT, LANGUAGE_STORAGE_KEY
 } from '../../lib/i18n.js';
 
 /** Token 用量 / 存储清理 / 机器人告警 / 外观分区。 */
@@ -605,7 +605,6 @@ function applyLanguage(lang) {
   const valid = LANGUAGES.some(l => l.value === lang) ? lang : 'zh-CN';
   try {
     localStorage.setItem(LANGUAGE_STORAGE_KEY, valid);
-    for (const k of LEGACY_LANGUAGE_STORAGE_KEYS) localStorage.removeItem(k);
   } catch { /* ignore */ }
   document.documentElement.lang = valid;
   document.dir = 'ltr';
@@ -617,9 +616,7 @@ export function AppearanceSection() {
   const { preference: theme, setPreference: setTheme } = useTheme();
   const [lang, setLang] = useState(() => {
     try {
-      const stored = localStorage.getItem(LANGUAGE_STORAGE_KEY)
-        || LEGACY_LANGUAGE_STORAGE_KEYS.map(k => localStorage.getItem(k)).find(Boolean)
-        || 'zh-CN';
+      const stored = localStorage.getItem(LANGUAGE_STORAGE_KEY) || 'zh-CN';
       return LANGUAGES.some(l => l.value === stored) ? stored : 'zh-CN'; // BUG-31 旧值校验
     } catch { return 'zh-CN'; }
   });

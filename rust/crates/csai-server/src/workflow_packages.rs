@@ -18,7 +18,7 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter};
 use crate::db::sqlite_time_now;
 use crate::server::{AppState, Authenticated};
 
-const PACKAGE_FORMAT: &str = "cyberstrikeai.workflow-package";
+const PACKAGE_FORMAT: &str = "panghusec.workflow-package";
 const FORMAT_VERSION: &str = "1.0";
 const MAX_ARCHIVE_BYTES: usize = 10 * 1024 * 1024;
 const MAX_EXTRACTED_BYTES: u64 = 20 * 1024 * 1024;
@@ -511,10 +511,10 @@ pub async fn export_package(
     response.headers_mut().insert(
         header::CONTENT_DISPOSITION,
         HeaderValue::from_str(&format!(
-            "attachment; filename=\"{workflow_id}.csapkg.zip\""
+            "attachment; filename=\"{workflow_id}.panghusec-workflow.zip\""
         ))
         .unwrap_or_else(|_| {
-            HeaderValue::from_static("attachment; filename=\"workflow.csapkg.zip\"")
+            HeaderValue::from_static("attachment; filename=\"workflow.panghusec-workflow.zip\"")
         }),
     );
     response.headers_mut().insert(

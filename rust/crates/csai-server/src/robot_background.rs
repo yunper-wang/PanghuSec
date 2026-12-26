@@ -748,7 +748,7 @@ async fn run_discord_session(state: AppState) -> Result<(), String> {
                 "d": {
                     "token": token,
                     "intents": (1 << 0) | (1 << 9) | (1 << 12) | (1 << 15),
-                    "properties": {"os": "linux", "browser": "cyberstrikeai", "device": "cyberstrikeai"}
+                    "properties": {"os": "linux", "browser": "panghusec", "device": "panghusec"}
                 }
             })
             .to_string(),

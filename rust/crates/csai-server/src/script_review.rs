@@ -213,7 +213,7 @@ pub fn pin(snapshot: &ScriptSnapshot, command: &str) -> Result<String, String> {
         .and_then(|value| value.to_str())
         .map(|value| format!(".{value}"))
         .unwrap_or_default();
-    let pinned = directory.join(format!(".csai-approved-{}{}", Uuid::new_v4(), extension));
+    let pinned = directory.join(format!(".panghu-approved-{}{}", Uuid::new_v4(), extension));
     let mut options = OpenOptions::new();
     options.create_new(true).write(true);
     #[cfg(unix)]
@@ -250,7 +250,7 @@ fn prune_pinned_scripts(directory: &Path) {
     for entry in entries.flatten() {
         let name = entry.file_name();
         let name = name.to_string_lossy();
-        if !name.starts_with(".csai-approved-") {
+        if !name.starts_with(".panghu-approved-") {
             continue;
         }
         let Ok(metadata) = entry.metadata() else {
@@ -348,7 +348,7 @@ mod tests {
 
     #[test]
     fn captures_simple_script_and_rejects_complex_shell() {
-        let directory = std::env::temp_dir().join(format!("csai-script-review-{}", Uuid::new_v4()));
+        let directory = std::env::temp_dir().join(format!("panghusec-script-review-{}", Uuid::new_v4()));
         fs::create_dir_all(&directory).unwrap();
         let script = directory.join("probe.py");
         fs::write(&script, "print('ok')\n").unwrap();
@@ -368,14 +368,14 @@ mod tests {
 
     #[test]
     fn pins_reviewed_bytes_and_rejects_changed_script() {
-        let directory = std::env::temp_dir().join(format!("csai-script-pin-{}", Uuid::new_v4()));
+        let directory = std::env::temp_dir().join(format!("panghusec-script-pin-{}", Uuid::new_v4()));
         fs::create_dir_all(&directory).unwrap();
         let script = directory.join("probe.sh");
         fs::write(&script, "printf ok\n").unwrap();
         let snapshot = capture("sh probe.sh", "", &directory);
         assert!(snapshot.complete);
         let pinned_command = pin(&snapshot, "sh probe.sh").unwrap();
-        assert!(pinned_command.contains(".csai-approved-"));
+        assert!(pinned_command.contains(".panghu-approved-"));
         let pinned_path = pinned_command
             .strip_prefix("sh '")
             .and_then(|value| value.strip_suffix('\''))

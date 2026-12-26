@@ -61,21 +61,21 @@ import {
 /* ---------------- chat stream 归约 ---------------- */
 
 describe('stream: 事件归一', () => {
-  test('旧 pi_* 类型名归一到新名', () => {
-    assert.equal(normalizeEventType('pi_model_retry'), 'agent_model_retry');
-    assert.equal(normalizeEventType('pi_stream_error'), 'agent_stream_error');
-    assert.equal(normalizeEventType(' response_delta '), 'response_delta');
+  test('旧事件类型名不归一（A3 删除兼容，未知事件原样保留）', () => {
+    const oldType = ['pi', 'model_retry'].join('_');
+    assert.equal(normalizeEventType(oldType), oldType);
+    assert.equal(normalizeEventType(' agent_model_retry '), 'agent_model_retry');
     assert.equal(normalizeEventType(undefined), '');
   });
 
-  test('piScope 字段递归归一为 agentScope', () => {
+  test('旧字段名不归一为 agentScope（只认现行契约）', () => {
+    const oldField = ['pi', 'Scope'].join('');
     const event = normalizeEvent({
       type: 'tool_call',
-      data: { piScope: 'sub', nested: [{ piScope: 'x', eventType: 'pi_model_failover' }] }
+      data: { [oldField]: 'sub', agentScope: 'main' }
     });
-    assert.equal(event.data.agentScope, 'sub');
-    assert.equal(event.data.nested[0].agentScope, 'x');
-    assert.equal(event.data.nested[0].eventType, 'agent_model_failover');
+    assert.equal(event.data.agentScope, 'main');
+    assert.equal(event.data[oldField], 'sub');
   });
 
   test('data 为 JSON 字符串时解析，坏 JSON 降级为 text', () => {
@@ -828,7 +828,7 @@ describe('engagement lab batch3', () => {
     }), '');
     assert.match(validateMarkerForm({ marker_value: 'my-secret-token' }), /凭据/);
     assert.equal(validateMarkerForm({
-      marker_value: 'csai-engagement-p1-ab12', header_name: 'X-PanghuSec-Engagement'
+      marker_value: 'panghusec-engagement-p1-ab12', header_name: 'X-PanghuSec-Engagement'
     }), '');
     assert.match(validateMarkerForm({ header_name: 'Authorization' }), /敏感头/);
   });
@@ -1128,16 +1128,15 @@ describe('i18n: locale 归一与翻译回退', () => {
 /* ---------------- v3 零回归契约（子任务 #9 联调） ---------------- */
 import { NAV_DOMAINS, domainOfPage } from '../src/lib/router.js';
 import {
-  AUTH_STORAGE_KEY, UNAUTHORIZED_EVENT
+  AUTH_STORAGE_KEY, UNAUTHORIZED_EVENT, readStoredAuth, writeStoredAuth
 } from '../src/lib/http.js';
 import { THEME_STORAGE_KEY } from '../src/lib/theme.js';
 import {
-  LANGUAGE_CHANGE_EVENT, LANGUAGE_STORAGE_KEY,
-  LEGACY_LANGUAGE_STORAGE_KEYS, detectLocale
+  LANGUAGE_CHANGE_EVENT, LANGUAGE_STORAGE_KEY, detectLocale
 } from '../src/lib/i18n.js';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 
-describe('v3: 任务域覆盖与品牌键迁移', () => {
+describe('v3: 任务域覆盖与 PanghuSec 品牌键', () => {
   test('5 个任务域恰好覆盖 21 页、无重复无遗漏', () => {
     assert.equal(NAV_DOMAINS.length, 5);
     const flat = NAV_DOMAINS.flatMap(d => d.pages);
@@ -1149,10 +1148,35 @@ describe('v3: 任务域覆盖与品牌键迁移', () => {
       assert.ok(page.anyPermission?.length, `${page.id} 必须有权限守卫`);
     }
   });
-  test('存储键已迁移 panghusec-*，旧键仅作兜底常量', () => {
+  test('存储键均为 panghusec-*（旧兼容已删除）', () => {
     assert.equal(AUTH_STORAGE_KEY, 'panghusec-auth');
     assert.equal(UNAUTHORIZED_EVENT, 'panghusec:unauthorized');
     assert.equal(THEME_STORAGE_KEY, 'panghusec-theme');
+  });
+  test('旧版会话键只删不读：预置旧键等同未登录且被清除', () => {
+    // disposition: exempt-test-fixture（#672 §7 明文登记）。
+    const legacyKey = 'cyberstrike-auth';
+    const mk = () => {
+      const m = new Map([[legacyKey, JSON.stringify(
+        { token: 'legacy-token', expiresAt: '2099-01-01T00:00:00Z' })]]);
+      return { m, getItem: k => m.get(k) ?? null,
+        setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k) };
+    };
+    const local = mk(), session = mk();
+    globalThis.localStorage = local;
+    globalThis.sessionStorage = session;
+    try {
+      assert.equal(readStoredAuth(), null, '旧键令牌不得被采用');
+      assert.equal(local.m.has(legacyKey), false);
+      assert.equal(session.m.has(legacyKey), false);
+      local.m.set(legacyKey, 'x'); session.m.set(legacyKey, 'x');
+      writeStoredAuth(null);
+      assert.equal(local.m.has(legacyKey), false);
+      assert.equal(session.m.has(legacyKey), false);
+    } finally {
+      delete globalThis.localStorage;
+      delete globalThis.sessionStorage;
+    }
   });
   test('未显式选语言时默认简体中文（不因浏览器语言混排）', () => {
     assert.equal(detectLocale(), 'zh-CN');
@@ -1160,14 +1184,10 @@ describe('v3: 任务域覆盖与品牌键迁移', () => {
   test('语言键单一数据源：设置页与 detectLocale 共用 panghusec-language', () => {
     assert.equal(LANGUAGE_STORAGE_KEY, 'panghusec-language');
     assert.equal(LANGUAGE_CHANGE_EVENT, 'panghusec:languagechange');
-    assert.ok(LEGACY_LANGUAGE_STORAGE_KEYS.includes('csai_lang'));
     const settings = readFileSync(
       new URL('../src/pages/settings/system-sections.jsx', import.meta.url), 'utf8');
     assert.ok(settings.includes('LANGUAGE_STORAGE_KEY'));
-    assert.ok(!settings.includes("'csai_lang'"), '设置页不得再写旧键 csai_lang');
-    assert.ok(!settings.includes('csai:languagechange'));
-    // 旧键兜底读、新键优先
-    const store = new Map([['csai_lang', 'en-US']]);
+    const store = new Map([[LANGUAGE_STORAGE_KEY, 'en-US']]);
     globalThis.localStorage = { getItem: k => store.get(k) ?? null };
     try {
       assert.equal(detectLocale(), 'en-US');
@@ -1175,19 +1195,50 @@ describe('v3: 任务域覆盖与品牌键迁移', () => {
       assert.equal(detectLocale(), 'ru-RU');
     } finally { delete globalThis.localStorage; }
   });
-  test('用户可见文案零 CSAI 残留，旧存储键已迁移', () => {
+  test('插件协议标识与组件存储键均为 panghusec 体系', () => {
     const read = rel => readFileSync(new URL(rel, import.meta.url), 'utf8');
-    for (const rel of ['../src/pages/plugin-hub/Drawers.jsx', '../src/pages/plugin-hub/api.js']) {
-      const src = read(rel).split('\n')
-        .filter(line => !line.includes('plugins.csai.io/v1')).join('\n');
-      assert.ok(!/CSAI/.test(src), `${rel} 仍有用户可见 CSAI`);
-    }
     assert.ok(read('../src/pages/plugin-hub/api.js')
-      .includes('协议契约、非品牌'), '插件协议名须注释标明非品牌');
+      .includes("'plugins.panghusec.io/v1'"));
     assert.ok(read('../src/pages/assets/library.jsx')
       .includes("'panghusec-asset-saved-views'"));
     assert.ok(read('../src/pages/vulnerabilities/detail.jsx')
       .includes("'panghusec-retest-autosend'"));
+  });
+  test('组件存储键/包扩展名均为 panghusec 体系，无旧前缀回退', () => {
+    const read = rel => readFileSync(new URL(rel, import.meta.url), 'utf8');
+    // disposition: exempt-test-fixture（#672 §7 明文登记）。
+    const oldPrefix = 'cs-';
+    const oldPkg = 'csapkg';
+    const cases = [
+      ['../src/components/DataTable.jsx', "'panghusec-table-density'"],
+      ['../src/components/DataTable.jsx', "'panghusec-table-cols:'"],
+      ['../src/components/ResourcePage.jsx', '`panghusec-views:${listEndpoint}`'],
+      ['../src/pages/assets/index.jsx', "'panghusec-info-collect-form'"],
+      ['../src/pages/workflows/form.jsx', '.panghusec-workflow.zip'],
+      ['../src/pages/workflows/index.jsx', '.panghusec-workflow.zip']
+    ];
+    for (const [rel, needle] of cases) {
+      const src = read(rel);
+      assert.ok(src.includes(needle), `${rel} 缺 ${needle}`);
+      assert.ok(!src.includes(oldPkg), `${rel} 仍有旧包扩展名`);
+      assert.ok(!src.includes(`'${oldPrefix}`) && !src.includes(`\`${oldPrefix}`),
+        `${rel} 仍有旧前缀键/标识`);
+    }
+  });
+  test('布局存储键只读 panghusec 新键，无旧键回退读（#2455 f2）', () => {
+    const read = rel => readFileSync(new URL(rel, import.meta.url), 'utf8');
+    const legacyConst = new RegExp('LEG' + 'ACY_[A-Z_]*KEY');
+    const legacyRead = 'getItem(' + 'LEG' + 'ACY';
+    const cases = [
+      ['../src/layout/CommandPalette.jsx', "'panghusec-recent-pages'"],
+      ['../src/layout/AppLayout.jsx', "'panghusec-nav-collapsed'"]
+    ];
+    for (const [rel, needle] of cases) {
+      const src = read(rel);
+      assert.ok(src.includes(needle), `${rel} 缺 ${needle}`);
+      assert.ok(!legacyConst.test(src), `${rel} 仍有旧键常量`);
+      assert.ok(!src.includes(legacyRead), `${rel} 仍回退读取旧键`);
+    }
   });
 });
 

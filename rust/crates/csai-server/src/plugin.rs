@@ -242,7 +242,7 @@ fn builtin_catalog() -> Vec<Value> {
             "title": "全链哨兵 (Full-Chain-Sentinel)",
             "repository": "https://github.com/zgsfsec/Full-Chain-Sentinel-System",
             "revision": "",
-            "summary": "知攻善防实验室出品的渗透测试 Agent 平台，支持复用 CSAI 模型设置。",
+            "summary": "知攻善防实验室出品的渗透测试 Agent 平台，支持复用 PanghuSec 模型设置。",
             "availability": "plan_available",
             "builtin": true
         }),
@@ -251,7 +251,7 @@ fn builtin_catalog() -> Vec<Value> {
             "title": "ARTEX",
             "repository": "https://github.com/RuoJi6/ARTEX",
             "revision": "",
-            "summary": "AI 自主渗透测试平台（Go 后端 + Next.js 前端 + PostgreSQL），支持复用 CSAI 模型通道。",
+            "summary": "AI 自主渗透测试平台（Go 后端 + Next.js 前端 + PostgreSQL），支持复用 PanghuSec 模型通道。",
             "availability": "plan_available",
             "builtin": true
         }),
@@ -1028,7 +1028,7 @@ async fn inspect_repository(
     let (resolved_ref, commit) = resolve_github_commit(&state, &repository, &revision).await?;
     let (owner, repo) = github_owner_repo(&repository)?;
     let raw_manifest_url =
-        format!("https://raw.githubusercontent.com/{owner}/{repo}/{commit}/csai-plugin.yaml");
+        format!("https://raw.githubusercontent.com/{owner}/{repo}/{commit}/panghusec-plugin.yaml");
     let mut manifest = github_json(&state, &raw_manifest_url, true)
         .await
         .ok()
@@ -1066,7 +1066,7 @@ async fn inspect_repository(
         for entry in entries {
             let path = text(entry, "path");
             let lower = path.to_ascii_lowercase();
-            if lower == "csai-plugin.yaml"
+            if lower == "panghusec-plugin.yaml"
                 || lower == "dockerfile"
                 || lower == "docker-compose.yml"
                 || lower == "docker-compose.yaml"
@@ -3066,7 +3066,7 @@ fn apply_config_template(
     let base = if target_dir == "data" {
         data_dir.to_path_buf()
     } else {
-        version_dir.join(".csai-model")
+        version_dir.join(".panghu-model")
     };
     let target = base.join(relative_path);
     let merge = template
@@ -3345,10 +3345,10 @@ async fn prepare_gateway_env(
         }
     }
     if rendered_version_template {
-        let model_config_dir = version_dir.join(".csai-model").display().to_string();
+        let model_config_dir = version_dir.join(".panghu-model").display().to_string();
         environment.insert(
             "PANGHU_PLUGIN_MODEL_CONFIG_DIR".into(),
-            model_config_dir,
+            model_config_dir.clone(),
         );
     }
     Ok(environment)
@@ -3416,7 +3416,6 @@ async fn health_check_url(url: &str, ready_header_check: bool, ready_token: Opti
         let headers = response.headers();
         return headers
             .get("x-panghu-plugin-ready")
-            .or_else(|| headers.get("x-csai-plugin-ready"))
             .and_then(|value| value.to_str().ok())
             == Some(expected);
     }
@@ -4660,7 +4659,7 @@ async fn start_container_plugin(
         compose_services.insert(name, Value::Object(compose_service));
     }
     let compose = json!({
-        "name": format!("csai-plugin-{install_id}"),
+        "name": format!("panghusec-plugin-{install_id}"),
         "services": Value::Object(compose_services),
     });
     let compose_path = version_dir.join("compose.yaml");
@@ -4711,7 +4710,7 @@ fn opaque_token() -> String {
 }
 
 fn embed_cookie_name(install_id: &str) -> String {
-    format!("csai_plugin_embed_{install_id}")
+    format!("panghusec_plugin_embed_{install_id}")
 }
 
 fn request_origin(state: &AppState, headers: &HeaderMap) -> String {
@@ -4983,7 +4982,7 @@ fn filter_forward_cookies(headers: &HeaderMap) -> Option<String> {
             let Some((name, _)) = pair.split_once('=') else {
                 continue;
             };
-            if name.starts_with("csai_plugin_embed_") || name.starts_with("__Host-csai_plugin_") {
+            if name.starts_with("panghusec_plugin_embed_") || name.starts_with("__Host-panghusec_plugin_") {
                 continue;
             }
             if !pair.is_empty() {
@@ -5060,7 +5059,7 @@ async fn proxy_inner(
     let path = upstream_path.trim_start_matches('/').to_owned();
     if path
         .split('/')
-        .any(|segment| segment == ".." || segment.starts_with("_csai_plugin"))
+        .any(|segment| segment == ".." || segment.starts_with("_panghusec_plugin"))
         || path.contains("%2e%2e")
         || path.contains("%2E%2E")
     {
@@ -5804,7 +5803,7 @@ mod tests {
             "merge": true,
             "format": "json",
             "defaults": {
-                "/providers/zg-endpoint/name": "CSAI",
+                "/providers/zg-endpoint/name": "PanghuSec",
                 "/providers/zg-endpoint/models/0/input": ["text", "image"]
             },
             "values": {
@@ -5835,7 +5834,7 @@ mod tests {
             &std::fs::read(data_dir.join("models.json")).expect("models json"),
         )
         .expect("parse models json");
-        assert_eq!(rendered["providers"]["zg-endpoint"]["name"], "CSAI");
+        assert_eq!(rendered["providers"]["zg-endpoint"]["name"], "PanghuSec");
         assert_eq!(
             rendered["providers"]["zg-endpoint"]["baseUrl"],
             "http://127.0.0.1:8080/api/plugins/gateway/demo/v1"
@@ -5865,7 +5864,7 @@ mod tests {
             Ok(true)
         );
         let env =
-            std::fs::read_to_string(version_dir.join(".csai-model/.env")).expect("rendered env");
+            std::fs::read_to_string(version_dir.join(".panghu-model/.env")).expect("rendered env");
         assert!(env.contains("PLUGIN_MODE=gateway"));
         assert!(env.contains("API_KEY=abc123"));
 

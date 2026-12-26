@@ -12,7 +12,7 @@ groups:
           description: Prometheus has been unable to scrape PanghuSec for more than 2 minutes.
 
       - alert: PanghuSecDatabaseUnavailable
-        expr: csai_db_up{job="panghusec"} == 0
+        expr: panghusec_db_up{job="panghusec"} == 0
         for: 1m
         labels:
           severity: critical
@@ -26,12 +26,12 @@ groups:
       - alert: PanghuSecHigh5xxRate
         expr: |
           (
-            sum(rate(csai_http_errors_total{job="panghusec"}[5m]))
+            sum(rate(panghusec_http_errors_total{job="panghusec"}[5m]))
             /
-            clamp_min(sum(rate(csai_http_requests_total{job="panghusec"}[5m])), 1e-9)
+            clamp_min(sum(rate(panghusec_http_requests_total{job="panghusec"}[5m])), 1e-9)
           ) > 0.05
           and on()
-          sum(rate(csai_http_requests_total{job="panghusec"}[5m])) >= 0.1
+          sum(rate(panghusec_http_requests_total{job="panghusec"}[5m])) >= 0.1
         for: 5m
         labels:
           severity: critical
@@ -43,12 +43,12 @@ groups:
       - alert: PanghuSecHighAverageLatency
         expr: |
           (
-            rate(csai_http_request_duration_seconds_sum{job="panghusec"}[5m])
+            rate(panghusec_http_request_duration_seconds_sum{job="panghusec"}[5m])
             /
-            clamp_min(rate(csai_http_request_duration_seconds_count{job="panghusec"}[5m]), 1e-9)
+            clamp_min(rate(panghusec_http_request_duration_seconds_count{job="panghusec"}[5m]), 1e-9)
           ) > 2
           and on()
-          rate(csai_http_request_duration_seconds_count{job="panghusec"}[5m]) >= 0.1
+          rate(panghusec_http_request_duration_seconds_count{job="panghusec"}[5m]) >= 0.1
         for: 10m
         labels:
           severity: warning
@@ -58,7 +58,7 @@ groups:
           description: Average HTTP latency has remained above 2 seconds for 10 minutes.
 
       - alert: PanghuSecHighInFlightRequests
-        expr: csai_http_in_flight_requests{job="panghusec"} > 100
+        expr: panghusec_http_in_flight_requests{job="panghusec"} > 100
         for: 10m
         labels:
           severity: warning
@@ -72,12 +72,12 @@ groups:
       - alert: PanghuSecHighToolFailureRate
         expr: |
           (
-            sum(csai_tool_executions_failed_total{job="panghusec"})
+            sum(panghusec_tool_executions_failed_total{job="panghusec"})
             /
-            clamp_min(sum(csai_tool_executions_total{job="panghusec"}), 1)
+            clamp_min(sum(panghusec_tool_executions_total{job="panghusec"}), 1)
           ) > 0.20
           and on()
-          sum(csai_tool_executions_total{job="panghusec"}) >= 20
+          sum(panghusec_tool_executions_total{job="panghusec"}) >= 20
         for: 10m
         labels:
           severity: warning
@@ -87,7 +87,7 @@ groups:
           description: At least 20 persisted tool executions exist and more than 20% failed.
 
       - alert: PanghuSecToolExecutionsStuck
-        expr: csai_tool_executions_running{job="panghusec"} > 20
+        expr: panghusec_tool_executions_running{job="panghusec"} > 20
         for: 15m
         labels:
           severity: warning
@@ -97,7 +97,7 @@ groups:
           description: More than 20 tool executions have remained in running state for 15 minutes.
 
       - alert: PanghuSecInterruptedRunsDetected
-        expr: csai_runtime_runs_interrupted_total{job="panghusec"} > 0
+        expr: panghusec_runtime_runs_interrupted_total{job="panghusec"} > 0
         for: 5m
         labels:
           severity: warning
@@ -109,12 +109,12 @@ groups:
       - alert: PanghuSecHighRunFailureRate
         expr: |
           (
-            sum(csai_runtime_runs_failed_total{job="panghusec"})
+            sum(panghusec_runtime_runs_failed_total{job="panghusec"})
             /
-            clamp_min(sum(csai_runtime_runs_total{job="panghusec"}), 1)
+            clamp_min(sum(panghusec_runtime_runs_total{job="panghusec"}), 1)
           ) > 0.20
           and on()
-          sum(csai_runtime_runs_total{job="panghusec"}) >= 10
+          sum(panghusec_runtime_runs_total{job="panghusec"}) >= 10
         for: 10m
         labels:
           severity: warning
