@@ -37,8 +37,8 @@ export const DEFAULT_CONFIG = Object.freeze({
       { id: 'L4-docker-slim', budgetMin: 8, dependsOn: [] },
     ],
   },
-  // flaky 单一定版（#818 B7 / #819 B5）：cap=10、期限 7 天、续期仅一次且安全+测试双确认
-  flaky: { maxRetries: 1, quarantineCap: 10, fixDeadlineDays: 7, maxRenewals: 1, fixedMinConsecutivePasses: 20,
+  // flaky 统一定版（#933 设计 2.6，#2392 f4 对齐）：cap=5、期限 7 天、续期仅一次且安全+测试双确认、退出连续 50 次或全绿满 3 天
+  flaky: { maxRetries: 1, quarantineCap: 5, fixDeadlineDays: 7, maxRenewals: 1, fixedMinConsecutivePasses: 50, fixedMinGreenDays: 3,
            // 封闭枚举（#835 R4）：归一化小写后不在表内直接拒绝，同义词/改写法不得绕安全类禁隔离
            categories: ['general', 'security', 'auth', 'ui', 'integration', 'unit', 'performance'],
            forbiddenCategories: ['security', 'auth'] },
@@ -509,7 +509,7 @@ export class IntegrationQueue {
   }
 }
 
-// ---------- 5. flaky 隔离（定版：cap10 / 7天 / 续期一次双确认 / 证据必填 / 安全类禁隔离） ----------
+// ---------- 5. flaky 隔离（定版：cap5 / 7天 / 续期一次双确认 / 证据必填 / 安全类禁隔离 / 退出50次或全绿3天） ----------
 export class FlakyRegistry {
   constructor(config = DEFAULT_CONFIG) { this.config = config.flaky; this.entries = new Map(); this.passedOnRetry = 0; this.history = []; }
   register(testId, { owner, issue: issueRef, evidenceUrl, category = 'general', securityApprovedBy, now = Date.now() } = {}) {
@@ -540,15 +540,21 @@ export class FlakyRegistry {
     this.history.push({ testId, type: 'renewed', ts: now, approvedBySecurity, approvedByTest, reason });
     return { ok: true, entry: e };
   }
-  resolve(testId, { outcome, evidenceUrl, consecutivePasses = 0, now = Date.now() } = {}) {
+  resolve(testId, { outcome, evidenceUrl, consecutivePasses = 0, greenDays = 0,
+                    failuresInWindow = 0, now = Date.now() } = {}) {
     const e = this.entries.get(testId);
     if (!e) return { ok: false, reason: '未登记' };
     if (!['fixed', 'deleted'].includes(outcome) || !nonEmpty(evidenceUrl))
       return { ok: false, reason: '出口只有 fixed/deleted 且须证据链接' };
-    if (outcome === 'fixed' && consecutivePasses < this.config.fixedMinConsecutivePasses)
-      return { ok: false, reason: `修好回岗须连续 ${this.config.fixedMinConsecutivePasses} 次通过证据（现 ${consecutivePasses}）` };
+    if (!isNonNegInt(consecutivePasses) || !isNonNegInt(greenDays) || !isNonNegInt(failuresInWindow))
+      return { ok: false, reason: 'consecutivePasses/greenDays/failuresInWindow 须非负整数' };
+    // 退出机械校验（#933 2.6）：连续 50 次或全绿满 3 天，窗口内有失败清零；20 次不退出
+    if (outcome === 'fixed' && (failuresInWindow > 0 ||
+        (consecutivePasses < this.config.fixedMinConsecutivePasses &&
+         greenDays < this.config.fixedMinGreenDays)))
+      return { ok: false, reason: `修好回岗须连续 ${this.config.fixedMinConsecutivePasses} 次通过或全绿满 ${this.config.fixedMinGreenDays} 天且窗口零失败（现 ${consecutivePasses} 次/${greenDays} 天/失败 ${failuresInWindow}）` };
     this.entries.delete(testId);
-    this.history.push({ testId, type: outcome, ts: now, evidenceUrl, consecutivePasses });
+    this.history.push({ testId, type: outcome, ts: now, evidenceUrl, consecutivePasses, greenDays, failuresInWindow });
     return { ok: true, outcome };
   }
   recordRun(testId, { passed, retriesUsed = 0 } = {}) {

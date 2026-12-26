@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
 """Flaky 隔离登记门禁（#816，返工 #834 与 flow-engine 定版统一）。
 
-单一定版口径（#818 B7 / #819 B5）：存量 cap<=10、隔离期 <=7 天、续期仅一次
-（renewals<=1 且须安全+测试双确认字段）、since<=today<expires、登记须附同 SHA
-间歇失败证据（evidence_url + intermittent=true，100% 稳定失败是回归不许隔离）、
-安全/认证类测试禁止隔离（或须 security_approved_by）、到期未处置 CI 直接红
-（恢复阻塞，不是只展示）。回门禁 = 修复 PR 同批删登记 + 连续 20 次通过证据；
+统一定版口径（#933 设计 2.6，#2392 f4 对齐）：存量 cap<=5、隔离期 <=7 天、
+续期仅一次（renewals<=1 且须安全+测试双确认字段）、since<=today<expires、
+登记须附同 SHA 间歇失败证据（evidence_url + intermittent=true，100% 稳定失败
+是回归不许隔离）、安全/认证类测试禁止隔离（或须 security_approved_by）、
+到期未处置 CI 直接红（恢复阻塞，不是只展示）。回门禁 = 修复 PR 同批删登记
++ 退出证据机械校验（validate_exit / exit-check）：连续 50 次通过，或全绿
+满 3 天（green_until - green_since >= 3 天且窗口内失败数 = 0）；20 次不退出。
 command 不得是 true/echo 等假跑命令。
 主车道移出（#931 返工，代码评审阻塞 4）：登记不等于隔离——每条登记必须
 main_lane_removed=true 且 main_lane_removal_ref 指向移出主车道的提交/PR
 （skip/排除/分片移除均可，须可查），否则 registry 门禁红。只登记不移出
 主车道时 flaky 仍挡门禁，禁止以登记冒充隔离。移出动作与登记同 PR 落地，
 负责人=登记 owner，期限=expires（<=7 天）；退出隔离=根因修复后同批恢复
-主车道 + 删登记 + 连续 20 次通过证据。
+主车道 + 删登记 + 退出证据（连续 50 次通过或全绿满 3 天，validate_exit 机械校验）。
 登记文件：.github/flaky-quarantine.json，格式 {"entries": [ {...}, ... ]}
+退出证据文件同格式，条目含 id、consecutive_passes 和/或
+green_since/green_until、failures_in_window。
 """
 import json
 import subprocess
@@ -21,8 +25,10 @@ import sys
 from datetime import date
 
 MAX_QUARANTINE_DAYS = 7
-QUARANTINE_CAP = 10
+QUARANTINE_CAP = 5
 MAX_RENEWALS = 1
+EXIT_CONSECUTIVE_PASSES = 50
+EXIT_GREEN_DAYS = 3
 REQUIRED = ("id", "owner", "issue", "since", "expires", "reason", "command",
             "evidence_url", "category")
 TRIVIAL_COMMANDS = {"true", "echo", "exit", ":"}
@@ -53,6 +59,39 @@ def load(path):
     return entries
 
 
+def validate_exit(evidence):
+    """退出隔离机械校验（#933 2.6）：连续 50 次通过，或全绿满 3 天。
+
+    evidence: {id, consecutive_passes?, green_since?, green_until?,
+               failures_in_window?}。窗口内有失败、类型造假（bool 冒充
+    int）、日期倒置一律拒绝；两条路径都不满足（含旧口径 20 次）拒绝。
+    返回错误列表，空 = 可退出。
+    """
+    eid = evidence.get("id", "<missing id>")
+    failures = evidence.get("failures_in_window", 0)
+    if isinstance(failures, bool) or not isinstance(failures, int) or failures < 0:
+        return [f"{eid}: failures_in_window 必须是非负整数"]
+    if failures > 0:
+        return [f"{eid}: 全绿窗口内有 {failures} 次失败，连续计数清零，不得退出隔离"]
+    passes = evidence.get("consecutive_passes", 0)
+    if isinstance(passes, bool) or not isinstance(passes, int) or passes < 0:
+        return [f"{eid}: consecutive_passes 必须是非负整数"]
+    if passes >= EXIT_CONSECUTIVE_PASSES:
+        return []
+    since, until = evidence.get("green_since"), evidence.get("green_until")
+    if since or until:
+        try:
+            green_days = (date.fromisoformat(until) - date.fromisoformat(since)).days
+        except (ValueError, TypeError):
+            return [f"{eid}: green_since/green_until 必须是 YYYY-MM-DD"]
+        if green_days >= EXIT_GREEN_DAYS:
+            return []
+        return [f"{eid}: 全绿 {green_days} 天未满 {EXIT_GREEN_DAYS} 天"
+                f"（连续通过 {passes}/{EXIT_CONSECUTIVE_PASSES}），不得退出隔离"]
+    return [f"{eid}: 连续通过 {passes} 次未满 {EXIT_CONSECUTIVE_PASSES} 次"
+            f"且无满 {EXIT_GREEN_DAYS} 天全绿证据，不得退出隔离"]
+
+
 def validate(entries, today=None):
     today = today or date.today()
     errors, seen = [], set()
@@ -66,6 +105,8 @@ def validate(entries, today=None):
         if eid in seen:
             errors.append(f"{eid}: id 重复")
         seen.add(eid)
+        if e.get("exit_requested") is True:
+            errors.extend(validate_exit(e))
         if e.get("intermittent") is not True:
             errors.append(f"{eid}: 须 intermittent=true 并附同 SHA 间歇失败证据（稳定失败是回归，不许隔离）")
         # 只登记不移出主车道 = 假隔离：flaky 仍在主车道挡门禁（#931 评审阻塞 4）
@@ -109,10 +150,20 @@ def validate(entries, today=None):
 
 
 def main(argv):
-    if len(argv) != 3 or argv[1] not in ("check", "run"):
+    if len(argv) != 3 or argv[1] not in ("check", "run", "exit-check"):
         print(__doc__)
         return 2
     entries = load(argv[2])
+    if argv[1] == "exit-check":
+        errors = [err for e in entries for err in validate_exit(e)]
+        if errors:
+            print("flaky 退出隔离不合格（gate 红）：")
+            for err in errors:
+                print(f"  - {err}")
+            return 1
+        print(f"flaky 退出隔离合格：{len(entries)} 条"
+              f"（连续 {EXIT_CONSECUTIVE_PASSES} 次或全绿满 {EXIT_GREEN_DAYS} 天）")
+        return 0
     errors = validate(entries)
     if errors:
         print("flaky 隔离登记不合格（到期/超期恢复阻塞，gate 红）：")

@@ -100,9 +100,10 @@
     "fixDeadlineDays": 7,
     "maxRetries": 1,
     "passedOnRetryMustReport": true,
-    "quarantineCap": 10,
+    "quarantineCap": 5,
     "maxRenewals": 1,
-    "fixedMinConsecutivePasses": 20,
+    "fixedMinConsecutivePasses": 50,
+    "fixedMinGreenDays": 3,
     "evidenceRequired": true,
     "securityCategoryForbiddenWithoutApproval": true,
     "categories": [

@@ -166,9 +166,15 @@ test('flaky(#818 B7/#819 B5): 重登记拒绝、续期一次双确认、出口AP
   assert.equal(f.renew('t1', { approvedBySecurity: 's', approvedByTest: 't', reason: 'r', now: NOW }).ok, true);
   assert.equal(f.renew('t1', { approvedBySecurity: 's', approvedByTest: 't', reason: 'r', now: NOW }).ok, false); // 仅一次
   assert.equal(f.resolve('t1', { outcome: 'fixed', evidenceUrl: 'e', consecutivePasses: 5 }).ok, false);
-  assert.equal(f.resolve('t1', { outcome: 'fixed', evidenceUrl: 'e', consecutivePasses: 20 }).ok, true);
-  for (let i = 2; i <= 11; i++) f.register(`t${i}`, reg);
-  assert.equal(f.register('t12', reg).ok, false); // cap=10
+  assert.equal(f.resolve('t1', { outcome: 'fixed', evidenceUrl: 'e', consecutivePasses: 20 }).ok, false); // #2392 f4 旧口径拒绝
+  assert.equal(f.resolve('t1', { outcome: 'fixed', evidenceUrl: 'e', consecutivePasses: 49 }).ok, false);
+  assert.equal(f.resolve('t1', { outcome: 'fixed', evidenceUrl: 'e', greenDays: 2 }).ok, false);
+  assert.equal(f.resolve('t1', { outcome: 'fixed', evidenceUrl: 'e', consecutivePasses: 50, failuresInWindow: 1 }).ok, false);
+  assert.equal(f.resolve('t1', { outcome: 'fixed', evidenceUrl: 'e', greenDays: 3 }).ok, true); // 全绿满3天可退出
+  assert.equal(f.register('t1', reg).ok, true);
+  assert.equal(f.resolve('t1', { outcome: 'fixed', evidenceUrl: 'e', consecutivePasses: 50 }).ok, true);
+  for (let i = 2; i <= 6; i++) f.register(`t${i}`, reg);
+  assert.equal(f.register('t7', reg).ok, false); // cap=5，第6项拒绝
   assert.equal(f.gateStatus(NOW + 8 * 86400000).blocking, true); // 到期恢复阻塞
   assert.equal(f.recordRun('t2', { passed: true, retriesUsed: 2 }).ok, false);
   assert.equal(f.recordRun('t2', { passed: true, retriesUsed: 1 }).passedOnRetryTotal, 1);
@@ -207,7 +213,8 @@ test('配置一致性: JSON与引擎默认同口径（车道/flaky/时延/红线
   assert.equal(config.version, 4);
   assert.deepEqual(config.ci.lanes.map(l => [l.id, l.budgetMin]),
     [['L0-meta', 1], ['L1-frontend', 3], ['L2-rust', 6], ['L3-security', 3], ['L4-docker-slim', 8]]);
-  assert.equal(config.flaky.fixDeadlineDays, 7); assert.equal(config.flaky.quarantineCap, 10);
+  assert.equal(config.flaky.fixDeadlineDays, 7); assert.equal(config.flaky.quarantineCap, 5);
+  assert.equal(config.flaky.fixedMinConsecutivePasses, 50); assert.equal(config.flaky.fixedMinGreenDays, 3);
   assert.equal(config.latency.contractVersion, 'latency-v1.0');
   assert.equal(config.redlines.length, 6);
   assert.equal(config.featureFlag.default, false);
@@ -418,7 +425,7 @@ test('snapshot/toViewModel 补测(#820 Nit-3/#857): 单源视图与队列快照�
   assert.equal(vm.generatedAt, new Date(NOW).toISOString());
   assert.equal(vm.queue.length, 2);
   assert.equal(vm.latency.targetMet, null); // 样本不足不冒充达标
-  assert.deepEqual([vm.flaky.blocking, vm.flaky.quarantined, vm.flaky.cap], [false, 0, 10]);
+  assert.deepEqual([vm.flaky.blocking, vm.flaky.quarantined, vm.flaky.cap], [false, 0, 5]);
   assert.deepEqual(toViewModel({ now: NOW }), { generatedAt: new Date(NOW).toISOString(),
     queue: [], latency: null, flaky: null });
 });

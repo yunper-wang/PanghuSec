@@ -21,7 +21,7 @@
 5. **状态与时延实时展示**（`deriveStatus`/`toViewModel`/`latencyReport`）：状态单源派生（待命/排队集成/集成中/可合·待长官批/未触发…），阻塞必带原因，禁止手填已绿；时延分段（检查/评审/排队/PR→可合/批准等待），P50/P90 与基线对比、目标 -30%，基线样本 <10 时明确标注不得宣称达标；`classifyCheckRun` 把未触发/排队/运行/真失败分开，未触发绝不派返工（K1，#696/#753 空转根源）。
 
 ## flaky 隔离（`FlakyRegistry`）
-登记必须有负责人，移入 quarantine 非阻塞车道继续跑，7 天期限、存量上限 10 超限冻结新增；重试 ≤1 次，passed-on-retry 计数且 >0 必上报，禁止重试到绿掩盖。
+登记必须有负责人，移入 quarantine 非阻塞车道继续跑，7 天期限、存量上限 5 超限冻结新增（第 6 项拒绝）；重试 ≤1 次，passed-on-retry 计数且 >0 必上报，禁止重试到绿掩盖。退出隔离须连续 50 次通过或全绿满 3 天且窗口零失败（20 次拒绝），`flaky_gate.py validate_exit/exit-check` 与本引擎 `resolve` 同口径机械校验（#933 设计 2.6，#2392 f4）。
 
 ## 接入空间的接线点（下一步集成，非本包范围）
 - 派单时：`validateSmallPR` 作 presubmit 校验，block 回作者不进评审；`IntegrationQueue.enqueue` 去重。
@@ -47,7 +47,7 @@
 - 小 PR：服务端 diff provenance 必填；例外须文件构成 ≥80% 达标+评审确认、计入行 ≤200、且不豁免同批测试（豁免须 testWaiver）；负数/NaN/缺字段/未知类别全 block。
 - 红线闸默认拒绝：未知动作拒绝，merge/release/deploy 别名归红线；批准记录校验见上。
 - 检查分类与 ci-fast gate 共用口径：skipped 仅路径无关已留痕才绿，neutral/stale/cancelled/timed_out/action_required/未知非绿不派返工，failure 才派返工；`deriveStatus` 中 CI 红覆盖「可合」标签。
-- flaky 定版 cap10/7天/续期一次双确认/证据必填/安全类禁隔离/到期恢复阻塞（gateStatus），与 ci-parallel-816 flaky_gate.py 同口径。
+- flaky 定版 cap5/7天/续期一次双确认/证据必填/安全类禁隔离/到期恢复阻塞（gateStatus）/退出连续50次或全绿满3天，与 flaky_gate.py 同口径（#2392 f4 对齐 #933 设计 2.6，统一口径）。
 - 时延唯一口径 #817 v1.0：ready_at→delivered_at、percentile_cont 插值、分段可重叠、样本门槛、样本不足 targetMet=null；Python 规范实现 `ci-parallel-816/scripts/latency.py`，本引擎为 JS 镜像同向量。
 - 验证：`node --test flow-engine.test.mjs` 13/13（含每条绕过用例负例）。
 - 本包行数超自家 400 行解释线说明：引擎+测试为单 concern「流程门禁 fail-closed」不可拆分交付，拆开会使门禁口径跨包漂移；按自家规则以此段作不可拆理由，单次评审确认。

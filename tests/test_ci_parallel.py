@@ -40,9 +40,37 @@ class FlakyGate(unittest.TestCase):
         errs = flaky_gate.validate([entry(since="2099-01-01", expires="2099-01-08")], TODAY)
         self.assertTrue(any("未来" in e for e in errs))
 
-    def test_cap_10(self):
-        errs = flaky_gate.validate([entry(id=f"t{i}") for i in range(100)], TODAY)
-        self.assertTrue(any("超上限 10" in e for e in errs))
+    def test_cap_5_boundary(self):  # #933 2.6 / #2392 f4：cap<=5
+        self.assertEqual(flaky_gate.QUARANTINE_CAP, 5)
+        self.assertEqual(
+            flaky_gate.validate([entry(id=f"t{i}") for i in range(5)], TODAY), [])
+        errs = flaky_gate.validate([entry(id=f"t{i}") for i in range(6)], TODAY)
+        self.assertTrue(any("超上限 5" in e for e in errs))
+
+    def test_exit_50_or_3_green_days(self):  # #2392 f4：20 次退出拒绝
+        self.assertEqual(flaky_gate.EXIT_CONSECUTIVE_PASSES, 50)
+        self.assertEqual(flaky_gate.EXIT_GREEN_DAYS, 3)
+        self.assertTrue(flaky_gate.validate_exit(
+            {"id": "t", "consecutive_passes": 20}))
+        self.assertTrue(flaky_gate.validate_exit(
+            {"id": "t", "consecutive_passes": 49}))
+        self.assertEqual(flaky_gate.validate_exit(
+            {"id": "t", "consecutive_passes": 50}), [])
+        self.assertTrue(flaky_gate.validate_exit(
+            {"id": "t", "green_since": "2026-12-23",
+             "green_until": "2026-12-25", "failures_in_window": 0}))
+        self.assertEqual(flaky_gate.validate_exit(
+            {"id": "t", "green_since": "2026-12-23",
+             "green_until": "2026-12-26", "failures_in_window": 0}), [])
+        self.assertTrue(flaky_gate.validate_exit(
+            {"id": "t", "consecutive_passes": 50, "failures_in_window": 1}))
+        self.assertTrue(flaky_gate.validate_exit(
+            {"id": "t", "consecutive_passes": True}))
+        # 登记表内申请退出同样机械校验，不靠描述取严
+        self.assertTrue(flaky_gate.validate(
+            [entry(exit_requested=True, consecutive_passes=20)], TODAY))
+        self.assertEqual(flaky_gate.validate(
+            [entry(exit_requested=True, consecutive_passes=50)], TODAY), [])
 
     def test_missing_evidence_and_trivial_command(self):
         self.assertTrue(flaky_gate.validate([entry(evidence_url="")], TODAY))
