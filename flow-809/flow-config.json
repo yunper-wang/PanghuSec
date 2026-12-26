@@ -1,0 +1,256 @@
+{
+  "ci": {
+    "cancelSupersededPrRunsOnly": true,
+    "lanes": [
+      {
+        "budgetMin": 1,
+        "checks": [
+          "pr-description",
+          "pr-size",
+          "issue-link",
+          "secret-scan"
+        ],
+        "dependsOn": [],
+        "id": "L0-meta"
+      },
+      {
+        "budgetMin": 3,
+        "checks": [
+          "lint",
+          "typecheck",
+          "frontend-build"
+        ],
+        "dependsOn": [],
+        "id": "L1-frontend"
+      },
+      {
+        "budgetMin": 6,
+        "checks": [
+          "fmt",
+          "clippy",
+          "unit-tests"
+        ],
+        "dependsOn": [],
+        "id": "L2-rust"
+      },
+      {
+        "budgetMin": 3,
+        "checks": [
+          "dependency-scan",
+          "static-scan",
+          "audit-api"
+        ],
+        "dependsOn": [],
+        "id": "L3-security"
+      },
+      {
+        "budgetMin": 8,
+        "checks": [
+          "docker-build-no-push"
+        ],
+        "dependsOn": [],
+        "id": "L4-docker-slim"
+      }
+    ],
+    "neverCancel": [
+      "main",
+      "integration-queue"
+    ],
+    "queueBudgetMin": 1,
+    "summaryBudgetMin": 0.5,
+    "wallClockP50BudgetMin": 10,
+    "wallClockP90BudgetMin": 15,
+    "requiredLaneIds": [
+      "L0-meta",
+      "L1-frontend",
+      "L2-rust",
+      "L3-security",
+      "L4-docker-slim"
+    ],
+    "requiredCheckNames": [
+      "L0-meta",
+      "L1-frontend",
+      "L2-rust",
+      "L3-security",
+      "L4-docker-slim"
+    ],
+    "requiredCheckBinding": "finish逐名齐备+required不得降级+每项绑headSha/combinationSha，缺名/重名/未知留槽（#835 R1/#836 S1）；无条件车道L0-meta必须success、skipped永不绿，条件车道skipped须证明对象{source:changed_areas,area与车道相符,changesEvidenceUrl,headSha绑定}，裸布尔不算（#842/#843 T1）；非终态检查留槽等待不移出；接线时checks由系统按SHA从GitHub check-runs拉取、证明由changes判定记录签发，禁止作者侧组装",
+    "unconditionalCheckNames": [
+      "L0-meta"
+    ],
+    "conditionalCheckNames": [
+      "L1-frontend",
+      "L2-rust",
+      "L3-security",
+      "L4-docker-slim"
+    ],
+    "checkAreaMap": {
+      "L1-frontend": "frontend",
+      "L2-rust": "rust",
+      "L3-security": "security",
+      "L4-docker-slim": "container"
+    }
+  },
+  "featureFlag": {
+    "default": false,
+    "name": "flow809_new_process",
+    "rollback": "关开关即回旧串行流程；队列中已入队项保留状态不丢，人工按旧门禁处理"
+  },
+  "flaky": {
+    "fixDeadlineDays": 7,
+    "maxRetries": 1,
+    "passedOnRetryMustReport": true,
+    "quarantineCap": 5,
+    "maxRenewals": 1,
+    "fixedMinConsecutivePasses": 50,
+    "fixedMinGreenDays": 3,
+    "evidenceRequired": true,
+    "securityCategoryForbiddenWithoutApproval": true,
+    "categories": [
+      "general",
+      "security",
+      "auth",
+      "ui",
+      "integration",
+      "unit",
+      "performance"
+    ],
+    "forbiddenCategories": [
+      "security",
+      "auth"
+    ]
+  },
+  "redlines": [
+    "未经长官确认不推送/不合并main/不发布/不打tag/不推镜像",
+    "未经长官确认不花钱/不绑卡/不写回Mac或设备",
+    "CI红只挡最终交付不挡并行实现，红未清不得标记交付完成",
+    "代码/安全评审与测试门禁不跳过，安全阻塞未清不得集成",
+    "密钥不进代码/日志/PR描述，许可证与归属不删",
+    "状态证据真实，模拟/注入不冒充真跑/真送达"
+  ],
+  "requirement": 809,
+  "review": {
+    "aiReviewAdvisoryOnly": true,
+    "combinedReviewLanes": [
+      "code",
+      "security"
+    ],
+    "humanOnly": [
+      "design-tradeoff",
+      "business-correctness",
+      "security-boundary",
+      "test-adequacy"
+    ],
+    "mechanicalChecks": [
+      "format",
+      "lint",
+      "typecheck",
+      "unit-tests",
+      "coverage",
+      "static-scan",
+      "secret-scan",
+      "dependency-scan",
+      "pr-description",
+      "pr-size",
+      "issue-link"
+    ],
+    "nitBlocksIntegration": false,
+    "requiredLanes": [
+      "codeReview",
+      "securityReview",
+      "tests",
+      "autoChecks"
+    ],
+    "gateRoleSourcesBlock": [
+      "code-gate",
+      "security-gate"
+    ],
+    "downgradeRule": "block->nit only by security role with reason; secret-scan nit without security downgrade counts as block",
+    "coverageGate": "not-gating until baseline exists (declared downgrade, human test-adequacy retained)",
+    "aiBlockDisposition": "AI block/critical不限kind一律待code/security-gate处置（dismissed+理由才解除，confirmed转阻塞）；AI nit仅advisory（#836 S3）",
+    "findingsInput": "findings必须显式数组（空数组=已评审无阻塞）；null/undefined/非数组=评审结论缺失，canIntegrate=false（#843 T4）"
+  },
+  "smallPr": {
+    "branchAgeHardDays": 2,
+    "branchAgeTargetDays": 1,
+    "exceptionCategories": [
+      "generated_bundle",
+      "mechanical_rename",
+      "deletion_only"
+    ],
+    "explainUpToLines": 400,
+    "requiredDescriptionSections": [
+      "why",
+      "what",
+      "verify",
+      "issue",
+      "risk_rollback"
+    ],
+    "targetEffectiveLines": 200,
+    "targetFiles": 10,
+    "exceptionMinShare": 0.8,
+    "diffProvenanceRequired": "server-diff+headSha"
+  },
+  "version": 4,
+  "redline": {
+    "actions": [
+      "push",
+      "merge_main",
+      "publish",
+      "tag",
+      "push_image",
+      "spend",
+      "bind_card",
+      "writeback_device"
+    ],
+    "aliases": {
+      "merge": "merge_main",
+      "release": "publish",
+      "deploy": "publish"
+    },
+    "safeActions": [
+      "run_checks",
+      "read",
+      "plan",
+      "enqueue",
+      "review",
+      "comment"
+    ],
+    "unknownAction": "deny",
+    "approvalBinding": "actor=commander + scope{action,prId,headSha} + expiry + evidenceUrl; boolean self-report invalid",
+    "dockerPublish": "main push build-only; push only tag/dispatch + environment production-approval"
+  },
+  "latency": {
+    "contractVersion": "latency-v1.0",
+    "timezone": "Asia/Shanghai",
+    "metric": "ready_at->delivered_at",
+    "percentile": "percentile_cont linear interpolation rank=p*(n-1)",
+    "sampleThresholds": "n<5 raw only; 5<=n<20 P50 only; n>=20 P50/P90; target needs current+baseline n>=10 else targetMet=null",
+    "segmentsOverlap": true,
+    "canonicalImpl": "ci-parallel-816/scripts/latency.py (JS mirror in flow-engine.mjs)",
+    "monotonic": "partial order: ready<=checks_start<=checks_passed, ready<=approved, max(checks_passed,approved)<=merged<=delivered; approved可早于checks_passed（#835 R5）"
+  },
+  "checkClassification": {
+    "green": "required set success on exact head+combination SHA; unconditional L0-meta skipped never green; conditional skipped only with proof object {source:changed_areas,area,changesEvidenceUrl,headSha} (bare boolean invalid)",
+    "nonGreen": [
+      "failure",
+      "cancelled",
+      "timed_out",
+      "action_required",
+      "stale",
+      "neutral",
+      "skipped-unproven",
+      "not_triggered",
+      "unknown",
+      "queued",
+      "running"
+    ],
+    "dispatchReworkOnly": [
+      "failure"
+    ]
+  },
+  "integrationQueue": {
+    "combinationFingerprint": "main+ahead(prId@headSha)+prId@headSha，前方invalidate使后方integrating/mergeable/queued全回队重测（#835 R2）",
+    "statusDerivation": "最新checkRun非绿（含queued/running/not_triggered）一律覆盖可合标签并blocking，未触发不派返工（#843 T3）"
+  }
+}

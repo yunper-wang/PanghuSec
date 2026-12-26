@@ -1,0 +1,12 @@
+# 门禁自改防护（#819 B2）：改 workflow/门禁脚本/流程配置必须经 code owner 批准。
+# 落地时分支保护须开启：require code-owner review + dismiss stale approvals +
+# required check 仅 `CI fast gate`（设置项不在代码内，见 README 落地清单）。
+/.github/ @yunper-wang
+/scripts/flaky_gate.py @yunper-wang
+/scripts/ci_metrics.py @yunper-wang
+/scripts/latency.py @yunper-wang
+/scripts/pr_meta_check.py @yunper-wang
+/flow-809/ @yunper-wang
+/scripts/changed_areas.py @yunper-wang
+/scripts/check_f1.py @yunper-wang
+/scripts/test_check_f1.py @yunper-wang

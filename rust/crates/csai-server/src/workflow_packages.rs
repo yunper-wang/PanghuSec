@@ -239,7 +239,14 @@ fn inspect_archive(archive: &[u8]) -> Result<InspectedPackage, PackageError> {
         let mut file = zip.by_index(index).map_err(|_| {
             PackageError::unprocessable("WFPKG_INVALID_ARCHIVE", "无法读取工作流包文件")
         })?;
-        let name = file.name().to_owned();
+        // zip 9: name() 返回 Result（双头不一致即报错，CVE-2026-115905 修复面）；
+        // 校验失败按不安全路径同等拒绝，不降级放行。
+        let name = file
+            .name()
+            .map_err(|_| {
+                PackageError::unprocessable("WFPKG_INVALID_ARCHIVE", "工作流包包含不安全文件路径")
+            })?
+            .into_owned();
         if !safe_archive_path(&name)
             || file.is_dir()
             || file

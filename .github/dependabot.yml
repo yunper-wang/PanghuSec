@@ -1,0 +1,8 @@
+# Action 供应链（#819 Nit）：每周跟进 workflow 依赖；落地时把 Action 锁全长 SHA，
+# 由 Dependabot 提 PR 更新、code owner 批准后合入，不静默漂移。
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
