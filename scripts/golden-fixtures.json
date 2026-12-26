@@ -1,0 +1,597 @@
+{
+    "_meta": {
+        "purpose": "#928 \u963b\u585e1+#954 \u963b\u585eB \u51bb\u7ed3\u8bed\u4e49\uff1aTS failure-guard \u4e0e Python ci_status \u5171\u7528\u540c\u4e00\u6279\u6837\u672c\uff0c\u4efb\u4e00\u5305\u6539\u5224\u5b9a\u5fc5\u987b\u5148\u6539\u672c\u8868\u5e76\u540c\u6b65\u53e6\u4e00\u5305\u526f\u672c\uff08\u4e24\u526f\u672c sha256 \u5fc5\u987b\u4e00\u81f4\uff09\u3002",
+        "run_url": "https://github.com/yunper-wang/PanghuSec/actions/runs/51901101880",
+        "semantics": {
+            "cancelled(\u672asuperseded)/action_required/stale/\u672a\u77e5\u7ed3\u8bba": "-> unknown / ci_unknown\uff0c\u4e0d\u6d3e\u8fd4\u5de5\uff1bcancelled \u987b\u6ce8\u660e\u539f\u56e0\uff0c\u88ab\u53d6\u4ee3\u6807 superseded \u540e\u4ee5\u65b0 run \u5224\u5b9a",
+            "failure/timed_out/startup_failure": "\u771f\u5931\u8d25 -> failed / ci_failed\uff0c\u8bc1\u636e\u9f50\u624d\u6d3e\u8fd4\u5de5",
+            "required\u7f3a\u5931\u4e14\u5176\u4f59\u5df2\u5b8c\u6210\u901a\u8fc7": "-> not_triggered / ci_not_triggered\uff08\u89e6\u53d1/\u53ef\u89c1\u6027\u95ee\u9898\uff0c\u6d3e DevOps \u4e0d\u6d3e\u4e1a\u52a1\u8fd4\u5de5\uff09",
+            "required\u7f3a\u5931\u4e14\u5176\u4f59\u672a\u5b8c\u6210": "-> pending",
+            "status/conclusion\u89c4\u8303\u5316": "strip+lower \u540e\u5224\u5b9a\uff1aSUCCESS/Failure/Cancelled/\u5e26\u7a7a\u767d\u4e0e\u5c0f\u5199\u540c\u7ed3\u8bba\uff0c\u4e24\u5305\u4e00\u81f4\uff08#954 \u963b\u585eB\uff09",
+            "success/skipped/neutral": "\u901a\u8fc7\u5206\u91cf\uff1b\u5168\u90e8\u4e3a\u6b64\u7c7b\u4e14 required \u9f50\u5907 -> passed\uff08\u5168 skipped/neutral \u65f6\u6587\u6848\u4e0d\u5f97\u79f0 success \u5168\u7eff\uff09",
+            "superseded": "\u8fc7\u6ee4\uff0c\u4e0d\u8ba1\u4efb\u4f55\u7ed3\u8bba",
+            "\u4f18\u5148\u7ea7": "failed > \u65e0check\u5224\u5b9a > pending(\u672a\u5b8c\u6210) > unknown(\u53d6\u6d88/\u5f85\u4eba\u5de5/\u8fc7\u671f/\u672a\u77e5\u7ed3\u8bba) > not_triggered(required\u7f3a\u5931) > passed",
+            "\u65e0check\u4e14\u65e0\u8bc1\u660e": "-> unknown",
+            "\u65e0check\u4e14\u6709\u89e6\u53d1\u4e0d\u5339\u914d\u8bc1\u660e": "-> not_triggered",
+            "\u672a\u5b8c\u6210(queued/in_progress\u7b49)": "-> pending / ci_unknown\uff0c\u4e0d\u4e0b\u7ec8\u6001",
+            "\u8bc1\u636e\u4fe1\u4efb\u6839": "allowed_repo \u53ea\u8ba4\u5bbf\u4e3b\u53c2\u6570/CLI \u53ef\u4fe1\u53c2\u6570\uff0c\u8bc1\u636e\u5185\u81ea\u5e26 allowed_repo \u4e00\u5f8b\u5ffd\u7565\uff1bTS \u6f0f\u4f20\u56de\u9000\u9ed8\u8ba4 yunper-wang/PanghuSec\uff08#954 \u963b\u585eA\uff09"
+        },
+        "sha": "bb30bb60a0192c7f3457f0b5e8bd8fe2d87dccf4",
+        "version": "2019.1"
+    },
+    "ci_cases": [
+        {
+            "expected_ci_status": "passed",
+            "expected_dispatch": false,
+            "expected_failure_class": null,
+            "id": "success",
+            "required": [
+                "build"
+            ],
+            "runs": [
+                {
+                    "conclusion": "success",
+                    "name": "build",
+                    "status": "completed"
+                }
+            ]
+        },
+        {
+            "expected_ci_status": "passed",
+            "expected_dispatch": false,
+            "expected_failure_class": null,
+            "id": "skipped_satisfies_required",
+            "required": [
+                "build"
+            ],
+            "runs": [
+                {
+                    "conclusion": "skipped",
+                    "name": "build",
+                    "status": "completed"
+                }
+            ]
+        },
+        {
+            "expected_ci_status": "passed",
+            "expected_dispatch": false,
+            "expected_failure_class": null,
+            "id": "neutral",
+            "required": [
+                "build"
+            ],
+            "runs": [
+                {
+                    "conclusion": "neutral",
+                    "name": "build",
+                    "status": "completed"
+                }
+            ]
+        },
+        {
+            "expected_ci_status": "failed",
+            "expected_dispatch": true,
+            "expected_failure_class": "ci_failed",
+            "id": "failure",
+            "required": [
+                "build"
+            ],
+            "runs": [
+                {
+                    "conclusion": "failure",
+                    "name": "build",
+                    "status": "completed"
+                }
+            ]
+        },
+        {
+            "expected_ci_status": "failed",
+            "expected_dispatch": true,
+            "expected_failure_class": "ci_failed",
+            "id": "timed_out",
+            "required": [],
+            "runs": [
+                {
+                    "conclusion": "timed_out",
+                    "name": "build",
+                    "status": "completed"
+                }
+            ]
+        },
+        {
+            "expected_ci_status": "failed",
+            "expected_dispatch": true,
+            "expected_failure_class": "ci_failed",
+            "id": "startup_failure",
+            "required": [],
+            "runs": [
+                {
+                    "conclusion": "startup_failure",
+                    "name": "build",
+                    "status": "completed"
+                }
+            ]
+        },
+        {
+            "expected_ci_status": "unknown",
+            "expected_dispatch": false,
+            "expected_failure_class": "ci_unknown",
+            "id": "cancelled_not_superseded",
+            "required": [],
+            "runs": [
+                {
+                    "conclusion": "cancelled",
+                    "name": "build",
+                    "status": "completed"
+                }
+            ]
+        },
+        {
+            "expected_ci_status": "passed",
+            "expected_dispatch": false,
+            "expected_failure_class": null,
+            "id": "cancelled_superseded_then_success",
+            "required": [
+                "build"
+            ],
+            "runs": [
+                {
+                    "conclusion": "cancelled",
+                    "name": "build",
+                    "status": "completed",
+                    "superseded": true
+                },
+                {
+                    "conclusion": "success",
+                    "name": "build",
+                    "status": "completed"
+                }
+            ]
+        },
+        {
+            "expected_ci_status": "unknown",
+            "expected_dispatch": false,
+            "expected_failure_class": "ci_unknown",
+            "id": "action_required",
+            "required": [],
+            "runs": [
+                {
+                    "conclusion": "action_required",
+                    "name": "build",
+                    "status": "completed"
+                }
+            ]
+        },
+        {
+            "expected_ci_status": "unknown",
+            "expected_dispatch": false,
+            "expected_failure_class": "ci_unknown",
+            "id": "stale",
+            "required": [],
+            "runs": [
+                {
+                    "conclusion": "stale",
+                    "name": "build",
+                    "status": "completed"
+                }
+            ]
+        },
+        {
+            "expected_ci_status": "unknown",
+            "expected_dispatch": false,
+            "expected_failure_class": "ci_unknown",
+            "id": "unknown_conclusion",
+            "required": [],
+            "runs": [
+                {
+                    "conclusion": "weird",
+                    "name": "build",
+                    "status": "completed"
+                }
+            ]
+        },
+        {
+            "expected_ci_status": "pending",
+            "expected_dispatch": false,
+            "expected_failure_class": "ci_unknown",
+            "id": "in_progress",
+            "required": [
+                "build"
+            ],
+            "runs": [
+                {
+                    "conclusion": null,
+                    "name": "build",
+                    "status": "in_progress"
+                }
+            ]
+        },
+        {
+            "expected_ci_status": "pending",
+            "expected_dispatch": false,
+            "expected_failure_class": "ci_unknown",
+            "id": "queued",
+            "required": [],
+            "runs": [
+                {
+                    "conclusion": null,
+                    "name": "build",
+                    "status": "queued"
+                }
+            ]
+        },
+        {
+            "expected_ci_status": "pending",
+            "expected_dispatch": false,
+            "expected_failure_class": "ci_unknown",
+            "id": "missing_required_others_unfinished",
+            "required": [
+                "build",
+                "auth"
+            ],
+            "runs": [
+                {
+                    "conclusion": null,
+                    "name": "build",
+                    "status": "in_progress"
+                }
+            ]
+        },
+        {
+            "expected_ci_status": "not_triggered",
+            "expected_dispatch": false,
+            "expected_failure_class": "ci_not_triggered",
+            "id": "missing_required_others_passed",
+            "required": [
+                "build",
+                "auth"
+            ],
+            "runs": [
+                {
+                    "conclusion": "success",
+                    "name": "build",
+                    "status": "completed"
+                }
+            ]
+        },
+        {
+            "expected_ci_status": "unknown",
+            "expected_dispatch": false,
+            "expected_failure_class": "ci_unknown",
+            "id": "missing_required_with_cancelled",
+            "required": [
+                "build",
+                "auth"
+            ],
+            "runs": [
+                {
+                    "conclusion": "cancelled",
+                    "name": "build",
+                    "status": "completed"
+                }
+            ]
+        },
+        {
+            "expected_ci_status": "failed",
+            "expected_dispatch": true,
+            "expected_failure_class": "ci_failed",
+            "id": "failure_beats_missing_required",
+            "required": [
+                "build",
+                "auth"
+            ],
+            "runs": [
+                {
+                    "conclusion": "failure",
+                    "name": "build",
+                    "status": "completed"
+                }
+            ]
+        },
+        {
+            "expected_ci_status": "not_triggered",
+            "expected_dispatch": false,
+            "expected_failure_class": "ci_not_triggered",
+            "id": "no_runs_skip_ci_proof",
+            "required": [],
+            "runs": [],
+            "trigger_proof": "skip_ci"
+        },
+        {
+            "expected_ci_status": "not_triggered",
+            "expected_dispatch": false,
+            "expected_failure_class": "ci_not_triggered",
+            "id": "no_runs_paths_proof",
+            "required": [],
+            "runs": [],
+            "trigger_proof": "paths_filter"
+        },
+        {
+            "expected_ci_status": "not_triggered",
+            "expected_dispatch": false,
+            "expected_failure_class": "ci_not_triggered",
+            "id": "no_runs_branches_proof",
+            "required": [],
+            "runs": [],
+            "trigger_proof": "branches_filter"
+        },
+        {
+            "expected_ci_status": "not_triggered",
+            "expected_dispatch": false,
+            "expected_failure_class": "ci_not_triggered",
+            "id": "no_runs_workflow_disabled_proof",
+            "required": [],
+            "runs": [],
+            "trigger_proof": "workflow_disabled"
+        },
+        {
+            "expected_ci_status": "not_triggered",
+            "expected_dispatch": false,
+            "expected_failure_class": "ci_not_triggered",
+            "id": "no_runs_event_mismatch_proof",
+            "required": [],
+            "runs": [],
+            "trigger_proof": "event_mismatch"
+        },
+        {
+            "expected_ci_status": "unknown",
+            "expected_dispatch": false,
+            "expected_failure_class": "ci_unknown",
+            "id": "no_runs_no_proof",
+            "required": [],
+            "runs": []
+        },
+        {
+            "expected_ci_status": "passed",
+            "expected_dispatch": false,
+            "expected_failure_class": null,
+            "id": "success_uppercase",
+            "required": [
+                "build"
+            ],
+            "runs": [
+                {
+                    "conclusion": "SUCCESS",
+                    "name": "build",
+                    "status": "completed"
+                }
+            ]
+        },
+        {
+            "expected_ci_status": "failed",
+            "expected_dispatch": true,
+            "expected_failure_class": "ci_failed",
+            "id": "failure_mixed_case",
+            "required": [],
+            "runs": [
+                {
+                    "conclusion": "Failure",
+                    "name": "build",
+                    "status": "Completed"
+                }
+            ]
+        },
+        {
+            "expected_ci_status": "unknown",
+            "expected_dispatch": false,
+            "expected_failure_class": "ci_unknown",
+            "id": "cancelled_uppercase",
+            "required": [],
+            "runs": [
+                {
+                    "conclusion": "CANCELLED",
+                    "name": "build",
+                    "status": "completed"
+                }
+            ]
+        },
+        {
+            "expected_ci_status": "passed",
+            "expected_dispatch": false,
+            "expected_failure_class": null,
+            "id": "success_whitespace_case",
+            "required": [
+                "build"
+            ],
+            "runs": [
+                {
+                    "conclusion": " Success ",
+                    "name": "build",
+                    "status": " completed "
+                }
+            ]
+        }
+    ],
+    "retry_cases": [
+        {
+            "attempt": 0,
+            "blocker_cleared": false,
+            "expected_allow": true,
+            "failure_class": "exec_interrupted",
+            "has_new_diff": false,
+            "has_new_evidence": false,
+            "id": "exec_interrupted_first_no_change"
+        },
+        {
+            "attempt": 1,
+            "blocker_cleared": false,
+            "expected_allow": true,
+            "failure_class": "exec_interrupted",
+            "has_new_diff": false,
+            "has_new_evidence": false,
+            "id": "exec_interrupted_second_no_change"
+        },
+        {
+            "attempt": 2,
+            "blocker_cleared": false,
+            "expected_allow": false,
+            "failure_class": "exec_interrupted",
+            "has_new_diff": true,
+            "has_new_evidence": true,
+            "id": "exec_interrupted_budget_exhausted"
+        },
+        {
+            "attempt": 0,
+            "blocker_cleared": true,
+            "expected_allow": false,
+            "failure_class": "review_nit",
+            "has_new_diff": true,
+            "has_new_evidence": true,
+            "id": "review_nit_cleared_never_dispatch"
+        },
+        {
+            "attempt": 0,
+            "blocker_cleared": true,
+            "expected_allow": false,
+            "failure_class": "misjudged",
+            "has_new_diff": true,
+            "has_new_evidence": true,
+            "id": "misjudged_cleared_never_dispatch"
+        },
+        {
+            "attempt": 0,
+            "blocker_cleared": true,
+            "expected_allow": false,
+            "failure_class": "ci_not_triggered",
+            "has_new_diff": true,
+            "has_new_evidence": true,
+            "id": "ci_not_triggered_cleared_never_dispatch"
+        },
+        {
+            "attempt": 0,
+            "blocker_cleared": true,
+            "expected_allow": false,
+            "failure_class": "ci_unknown",
+            "has_new_diff": true,
+            "has_new_evidence": true,
+            "id": "ci_unknown_cleared_never_dispatch"
+        },
+        {
+            "attempt": 0,
+            "blocker_cleared": true,
+            "expected_allow": false,
+            "failure_class": "flaky_suspected",
+            "has_new_diff": true,
+            "has_new_evidence": true,
+            "id": "flaky_cleared_never_dispatch"
+        },
+        {
+            "attempt": 0,
+            "blocker_cleared": false,
+            "expected_allow": false,
+            "failure_class": "blocked_permission",
+            "has_new_diff": true,
+            "has_new_evidence": false,
+            "id": "blocked_permission_new_diff_only"
+        },
+        {
+            "attempt": 5,
+            "blocker_cleared": true,
+            "expected_allow": true,
+            "failure_class": "blocked_permission",
+            "has_new_diff": false,
+            "has_new_evidence": false,
+            "id": "blocked_permission_cleared"
+        },
+        {
+            "attempt": 3,
+            "blocker_cleared": false,
+            "expected_allow": false,
+            "failure_class": "blocked_frozen",
+            "has_new_diff": true,
+            "has_new_evidence": true,
+            "id": "blocked_frozen_not_cleared"
+        },
+        {
+            "attempt": 3,
+            "blocker_cleared": true,
+            "expected_allow": true,
+            "failure_class": "blocked_frozen",
+            "has_new_diff": false,
+            "has_new_evidence": false,
+            "id": "blocked_frozen_cleared"
+        },
+        {
+            "attempt": 0,
+            "blocker_cleared": false,
+            "expected_allow": false,
+            "failure_class": "ci_failed",
+            "has_new_diff": false,
+            "has_new_evidence": false,
+            "id": "ci_failed_no_change"
+        },
+        {
+            "attempt": 0,
+            "blocker_cleared": false,
+            "expected_allow": true,
+            "failure_class": "ci_failed",
+            "has_new_diff": true,
+            "has_new_evidence": false,
+            "id": "ci_failed_new_diff"
+        },
+        {
+            "attempt": 99,
+            "blocker_cleared": false,
+            "expected_allow": false,
+            "failure_class": "ci_failed",
+            "has_new_diff": true,
+            "has_new_evidence": true,
+            "id": "ci_failed_budget_exhausted"
+        },
+        {
+            "attempt": 1,
+            "blocker_cleared": false,
+            "expected_allow": false,
+            "failure_class": "gate_rejected",
+            "has_new_diff": false,
+            "has_new_evidence": false,
+            "id": "gate_rejected_no_change"
+        },
+        {
+            "attempt": 1,
+            "blocker_cleared": false,
+            "expected_allow": true,
+            "failure_class": "gate_rejected",
+            "has_new_diff": false,
+            "has_new_evidence": true,
+            "id": "gate_rejected_new_evidence"
+        },
+        {
+            "attempt": 3,
+            "blocker_cleared": false,
+            "expected_allow": false,
+            "failure_class": "gate_rejected",
+            "has_new_diff": true,
+            "has_new_evidence": false,
+            "id": "gate_rejected_budget_exhausted"
+        },
+        {
+            "attempt": 0,
+            "blocker_cleared": true,
+            "expected_allow": false,
+            "failure_class": "garbage",
+            "has_new_diff": true,
+            "has_new_evidence": true,
+            "id": "garbage_class_fail_closed"
+        },
+        {
+            "attempt": -1,
+            "blocker_cleared": false,
+            "expected_allow": false,
+            "failure_class": "ci_failed",
+            "has_new_diff": true,
+            "has_new_evidence": false,
+            "id": "negative_attempt_fail_closed"
+        },
+        {
+            "attempt": 0,
+            "blocker_cleared": false,
+            "budget": 0,
+            "expected_allow": false,
+            "failure_class": "ci_failed",
+            "has_new_diff": true,
+            "has_new_evidence": false,
+            "id": "ci_failed_budget_zero_exhausted"
+        }
+    ]
+}
