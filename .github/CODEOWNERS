@@ -8,3 +8,5 @@
 /scripts/pr_meta_check.py @yunper-wang
 /flow-809/ @yunper-wang
 /scripts/changed_areas.py @yunper-wang
+/scripts/check_f1.py @yunper-wang
+/scripts/test_check_f1.py @yunper-wang
