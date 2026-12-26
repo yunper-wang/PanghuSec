@@ -408,11 +408,34 @@ jobs:
           push: false
           cache-from: type=gha,scope=docker-slim-linux/amd64
 
+  # F1 守卫（#898/#931 f2 承接）：ci-quality.yml 删除后由快车道无条件承接。
+  # 断言 docker-publish 在 push/PR 下只构建不推镜像；任何 publish 能力 job
+  # 必须 workflow_dispatch-only + environment 审批。脚本自检自身接线
+  # （本 job 存在、无 if/continue-on-error、gate needs 含 f1-guard），
+  # 删/软化守卫即红。release.yml 的 tag 发版不在本守卫范围（上游定不动）。
+  f1-guard:
+    name: F1 guard (no auto-publish)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.11'
+      - name: Install YAML parser for structural checks (pinned)
+        run: python3 -m pip install --quiet pyyaml==6.0.1
+      - name: Check workflows for automatic image publish (F1)
+        run: python3 scripts/check_f1.py --workflows .github/workflows
+      - name: F1 guard unit tests
+        run: python3 -m unittest discover -s scripts -p 'test_check_f1.py' -v
+
   # 唯一 required check：paths 未命中显示 skipped 也能聚合判定，消灭「看不到 check ≠ 通过」陷阱。
   gate:
     name: CI fast gate
     if: always()
-    needs: [changes, meta, flaky-registry, secret-scan, container-config, npm-audit, rust-test, rust-clippy, frontend-build, frontend-ui, proxy-pool, plugin-auth, security-scan, audit-api, flow-tests, docker-slim]
+    needs: [changes, meta, flaky-registry, secret-scan, f1-guard, container-config, npm-audit, rust-test, rust-clippy, frontend-build, frontend-ui, proxy-pool, plugin-auth, security-scan, audit-api, flow-tests, docker-slim]
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
@@ -422,6 +445,7 @@ jobs:
           R_META: ${{ needs.meta.result }}
           R_FLAKY: ${{ needs.flaky-registry.result }}
           R_SECRET: ${{ needs.secret-scan.result }}
+          R_F1_GUARD: ${{ needs.f1-guard.result }}
           R_CONTAINER: ${{ needs.container-config.result }}
           R_NPM_AUDIT: ${{ needs.npm-audit.result }}
           R_RUST_TEST: ${{ needs.rust-test.result }}
@@ -445,7 +469,7 @@ jobs:
           set -uo pipefail
           fail=0
           # 无条件必需 job 必须 success（changes 异常/为空时其余全 skipped 也绝不报绿，#818 B4）
-          for pair in "changes=$R_CHANGES" "meta=$R_META" "flaky-registry=$R_FLAKY" "secret-scan=$R_SECRET"; do
+          for pair in "changes=$R_CHANGES" "meta=$R_META" "flaky-registry=$R_FLAKY" "secret-scan=$R_SECRET" "f1-guard=$R_F1_GUARD"; do
             if [ "${pair#*=}" != "success" ]; then echo "::error::必需 job ${pair} 非 success"; fail=1; fi
           done
           # 条件 job：changes 判定应跑 => 必须 success；判定未命中 => 必须 skipped（路径无关已留痕）
