@@ -102,5 +102,4 @@ jobs:
             fi
             gh "${CREATE_ARGS[@]}"
           fi
-# Manual only: pushing a tag must never publish a Release by itself.
-# Dispatch this workflow explicitly with an 
+          
