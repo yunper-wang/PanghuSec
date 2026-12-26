@@ -1,8 +1,6 @@
-# PanghuSec - pull the published image (docker compose pull && docker compose up -d)
-# or build locally from source (docker compose up -d --build).
-# BREAKING CHANGE: only PANGHU_* environment variables are honored. Variables
-# using the pre-rename legacy prefixes are ignored (defaults apply silently),
-# so rename every legacy variable in .env to its PANGHU_* counterpart first.
+# PanghuSec - pull the published slim image (docker compose pull && docker compose up -d)
+# or build locally from source (docker compose up -d --build; the kali flavor
+# is local-build only until its prebuilt image is published).
 services:
   panghusec:
     image: ${PANGHU_IMAGE:-ghcr.io/yunper-wang/panghusec:slim}
@@ -25,9 +23,37 @@ services:
     environment:
       TZ: ${TZ:-Asia/Shanghai}
       # Set PANGHU_HTTP=true to force plain HTTP (e.g. behind Nginx/Caddy/Traefik TLS reverse proxy).
-      # Leave empty to follow config.yaml (HTTPS with persistent self-signed cert by default).
+      # Leave empty to follow config.yaml. The shipped config.example.yaml enables
+      # HTTPS with a persistent self-signed cert, so Docker defaults to HTTPS;
+      # a bare binary without that config defaults to plain HTTP (see README).
       PANGHU_HTTP: ${PANGHU_HTTP:-}
       PANGHU_HTTPS: ${PANGHU_HTTPS:-}
+      # Fail-closed legacy guard (#659, ledger disposition exempt-guard): pre-rename
+      # variable names below are passed through ONLY so the entrypoint/server
+      # guard can refuse to start when a legacy .env still sets them, instead
+      # of silently ignoring bind-host/data-dir/image/TLS settings. Their
+      # values are never read as configuration and never enter the
+      # container: only a presence marker ("present") is passed, so legacy
+      # secret values cannot leak via docker inspect or process environ. Note: the legacy image
+      # variables can only be rejected after the container starts; they
+      # cannot stop the host from pulling a wrong image. Review/removal:
+      # next major release, once legacy deployments are assumed migrated.
+      CSAI_BIND_HOST: ${CSAI_BIND_HOST:+present}
+      CSAI_DATA_DIR: ${CSAI_DATA_DIR:+present}
+      CSAI_IMAGE: ${CSAI_IMAGE:+present}
+      CSAI_HTTP: ${CSAI_HTTP:+present}
+      CSAI_HTTPS: ${CSAI_HTTPS:+present}
+      CSAI_PORT: ${CSAI_PORT:+present}
+      CSAI_SECRET_KEY: ${CSAI_SECRET_KEY:+present}
+      CSAI_ADMIN_PASSWORD: ${CSAI_ADMIN_PASSWORD:+present}
+      CYBERSTRIKE_BIND_HOST: ${CYBERSTRIKE_BIND_HOST:+present}
+      CYBERSTRIKE_DATA_DIR: ${CYBERSTRIKE_DATA_DIR:+present}
+      CYBERSTRIKE_IMAGE: ${CYBERSTRIKE_IMAGE:+present}
+      CYBERSTRIKE_HTTP: ${CYBERSTRIKE_HTTP:+present}
+      CYBERSTRIKE_HTTPS: ${CYBERSTRIKE_HTTPS:+present}
+      CYBERSTRIKE_PORT: ${CYBERSTRIKE_PORT:+present}
+      CYBERSTRIKE_SECRET_KEY: ${CYBERSTRIKE_SECRET_KEY:+present}
+      CYBERSTRIKE_ADMIN_PASSWORD: ${CYBERSTRIKE_ADMIN_PASSWORD:+present}
       # Optional cyberspace search API keys (override empty fields in config.yaml):
       FOFA_API_KEY: ${FOFA_API_KEY:-}
       ZOOMEYE_API_KEY: ${ZOOMEYE_API_KEY:-}

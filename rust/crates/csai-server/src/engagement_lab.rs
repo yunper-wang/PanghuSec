@@ -141,7 +141,7 @@ pub fn generate_marker_value(project_id: &str) -> String {
         .take(8)
         .collect();
     let suffix = Uuid::new_v4().simple().to_string();
-    format!("csai-engagement-{}-{}", short.to_ascii_lowercase(), &suffix[..8])
+    format!("panghusec-engagement-{}-{}", short.to_ascii_lowercase(), &suffix[..8])
 }
 
 /// 评审记录是否可支撑裁决：人工记录或已真实运行完成；待运行/失败不可。
@@ -2052,7 +2052,7 @@ mod tests {
 
     #[test]
     fn marker_value_rejects_secrets_and_bad_chars() {
-        assert!(validate_marker_value("csai-engagement-p1-ab12cd34").is_ok());
+        assert!(validate_marker_value("panghusec-engagement-p1-ab12cd34").is_ok());
         assert!(validate_marker_value("my-secret-token-value").is_err());
         assert!(validate_marker_value("has space value").is_err());
         assert!(validate_marker_value("abc").is_err());

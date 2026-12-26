@@ -44,6 +44,10 @@ async fn main() {
 
 async fn run() -> Result<(), String> {
     let mut arguments = parse_arguments()?;
+    // Fail-closed: refuse to start when pre-rename environment variables are
+    // still set (they are no longer read; silently ignoring bind/TLS/data-dir
+    // settings would widen exposure). Error lists names only, never values.
+    csai_server::env_guard::reject_legacy_env()?;
     if let Some(backup_path) = arguments.restore_backup.as_deref() {
         let destination = arguments
             .restore_to

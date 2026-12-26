@@ -7,13 +7,11 @@ import { useEffect, useState } from 'react';
  * 仍以中文硬编码为主，逐页迁移时用 t('section.key', fallback) 替换即可，
  * 缺键/加载失败一律回退中文 fallback，绝不白屏。
  *
- * 语言选择：localStorage `panghusec-language` 优先（PanghuSec 品牌迁移；
- * 旧键 `cyberstrike-language`、`csai_lang` 仅兜底读、不再写入）。
+ * 语言选择：localStorage `panghusec-language`（唯一键）。
  * 未显式选择时默认 zh-CN（不按 navigator.language 猜测，避免中英混排）。
  */
 export const SUPPORTED_LOCALES = ['zh-CN', 'en-US', 'ru-RU', 'ar-SA'];
 export const LANGUAGE_STORAGE_KEY = 'panghusec-language';
-export const LEGACY_LANGUAGE_STORAGE_KEYS = ['cyberstrike-language', 'csai_lang'];
 export const LANGUAGE_CHANGE_EVENT = 'panghusec:languagechange';
 
 export function normalizeLocale(value) {
@@ -28,8 +26,7 @@ export function normalizeLocale(value) {
 
 export function detectLocale() {
   try {
-    const stored = localStorage.getItem(LANGUAGE_STORAGE_KEY)
-      || LEGACY_LANGUAGE_STORAGE_KEYS.map(k => localStorage.getItem(k)).find(Boolean);
+    const stored = localStorage.getItem(LANGUAGE_STORAGE_KEY);
     if (stored) return normalizeLocale(stored);
   } catch { /* 隐私模式忽略 */ }
   // v3 语言策略：页面文案以简体中文为准，未显式选择语言时默认 zh-CN，

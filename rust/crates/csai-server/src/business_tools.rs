@@ -1981,7 +1981,7 @@ async fn execute_record_vulnerability(
     };
     let corpus = format!("{title}\n{description}\n{evidence}");
     let fingerprint =
-        csai_vulnerability_fingerprint(&vulnerability_type, &target, &corpus, &asset_ids);
+        panghusec_vulnerability_fingerprint(&vulnerability_type, &target, &corpus, &asset_ids);
     if distinct_reason.is_empty() {
         let existing_id = if fingerprint.is_empty() {
             None
@@ -3158,7 +3158,7 @@ async fn link_assessment_finding(
     Ok(())
 }
 
-pub(crate) fn csai_vulnerability_fingerprint(
+pub(crate) fn panghusec_vulnerability_fingerprint(
     vulnerability_type: &str,
     target: &str,
     corpus: &str,

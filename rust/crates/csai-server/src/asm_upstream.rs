@@ -160,7 +160,7 @@ fn load_key(database_path: &str) -> Result<[u8; 32], ApiError> {
 }
 
 fn credential_aad(resource_id: &str) -> Vec<u8> {
-    format!("cyberstrike-asm-resource:{}", resource_id.trim()).into_bytes()
+    format!("panghusec-asm-resource:{}", resource_id.trim()).into_bytes()
 }
 
 pub fn encrypt_credential(

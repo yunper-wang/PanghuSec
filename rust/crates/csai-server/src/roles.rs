@@ -445,7 +445,7 @@ mod tests {
     #[test]
     fn load_roles_at_finds_chinese_role_file_for_multi_agent_request() {
         let root = std::env::temp_dir().join(format!(
-            "csai-roles-test-{}",
+            "panghusec-roles-test-{}",
             std::process::id()
         ));
         let roles_dir = root.join("roles");

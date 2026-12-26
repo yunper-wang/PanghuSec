@@ -2080,7 +2080,7 @@ async fn handle_legacy_tcp_shell(
                     continue;
                 }
                 let task_id = task["id"].as_str().unwrap_or_default();
-                let marker = format!("__CSAI_DONE_{}__", Uuid::new_v4().simple());
+                let marker = format!("__PANGHU_DONE_{}__", Uuid::new_v4().simple());
                 let script = format!("{command}; printf '\\n{marker}\\n'\n");
                 stream.write_all(script.as_bytes()).await.map_err(|error| ApiError::BadRequest(error.to_string()))?;
                 let mut output = Vec::new();
@@ -3670,7 +3670,7 @@ fn build_native_beacon(
     let source_dir = build_root.join("src");
     std::fs::create_dir_all(&source_dir).map_err(|error| ApiError::Internal(error.to_string()))?;
     let manifest = r#"[package]
-name = "csai-beacon"
+name = "panghusec-beacon"
 version = "0.1.0"
 edition = "2021"
 
@@ -3739,9 +3739,9 @@ strip = true
     }
     let _ = cleanup;
     let binary_name = if target_os == "windows" {
-        "csai-beacon.exe"
+        "panghusec-beacon.exe"
     } else {
-        "csai-beacon"
+        "panghusec-beacon"
     };
     let binary_path = if target == host {
         target_dir.join("release").join(binary_name)

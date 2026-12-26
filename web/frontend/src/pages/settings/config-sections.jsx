@@ -548,7 +548,7 @@ export function BackupSection() {
         <h4>验证待恢复备份</h4>
         <div style={{ maxWidth: 440 }}>
         <Field label="备份文件">
-          <input type="file" accept=".panghu-backup,.csai-backup,.enc,.gz,.tgz"
+          <input type="file" accept=".panghu-backup,.enc,.gz,.tgz"
             disabled={!canWrite || Boolean(busy)}
             onChange={e => { setFile(e.target.files?.[0] || null); setResult(null); }} />
         </Field>

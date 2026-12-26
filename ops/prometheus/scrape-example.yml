@@ -10,4 +10,4 @@ scrape_configs:
       - targets:
           - 127.0.0.1:8080
     # 当设置 PANGHU_METRICS_TOKEN 时，把同一令牌写入受限文件，仅向 Prometheus 授予读取权限。
-    bearer_token_file: /etc/prometheus/csai-metrics-token
+    bearer_token_file: /etc/prometheus/panghusec-metrics-token
