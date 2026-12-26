@@ -86,7 +86,7 @@ await send('Page.navigate', { url: BASE + '/' }, sessionId);
 await sleep(1500);
 const theme = argv.theme || (argv.dark === '1' ? 'dark' : '');
 if (theme) {
-  await ev(`localStorage.setItem('cyberstrike-theme', ${JSON.stringify(theme)})`);
+  await ev(`localStorage.setItem('panghusec-theme', ${JSON.stringify(theme)})`);
   await send('Page.navigate', { url: BASE + '/' }, sessionId);
 }
 await sleep(3000);

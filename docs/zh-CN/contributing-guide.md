@@ -21,7 +21,7 @@
 - 接口受认证保护，除非明确是平台回调。
 - 修改类接口写审计。
 - 长任务写监控或任务状态。
-- 更新 `rust/crates/csai-server/src/openapi.rs`。
+- 更新 `rust/crates/panghusec-server/src/openapi.rs`。
 - 更新 API 文档或 Recipe。
 - 增加 Handler 测试。
 

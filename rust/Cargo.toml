@@ -9,7 +9,7 @@ members = [
     "crates/agent-host",
     "crates/agent-builtin-tools",
     "crates/agent-tool-recipes",
-    "crates/csai-server",
+    "crates/panghusec-server",
 ]
 
 [workspace.package]

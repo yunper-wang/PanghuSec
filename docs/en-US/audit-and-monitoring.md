@@ -78,7 +78,7 @@ After engagement:
 
 ## Source Anchors
 
-- Audit and monitoring logic: `rust/crates/csai-server/src/operations.rs`
-- Persistent records and retention: `rust/crates/csai-server/src/db.rs`
-- HTTP handlers: `rust/crates/csai-server/src/server.rs`
-- HITL records: `rust/crates/csai-server/src/hitl.rs`
+- Audit and monitoring logic: `rust/crates/panghusec-server/src/operations.rs`
+- Persistent records and retention: `rust/crates/panghusec-server/src/db.rs`
+- HTTP handlers: `rust/crates/panghusec-server/src/server.rs`
+- HITL records: `rust/crates/panghusec-server/src/hitl.rs`

@@ -11,7 +11,7 @@ const KEY_PAGES = ['dashboard', 'chat', 'vulnerabilities', 'assets', 'projects',
 test.beforeAll(async () => { await mkdir(SHOTS_DIR, { recursive: true }); });
 
 async function gotoDark(page, hash) {
-  await page.addInitScript(() => localStorage.setItem('cyberstrike-theme', 'dark'));
+  await page.addInitScript(() => localStorage.setItem('panghusec-theme', 'dark'));
   await page.goto(`./#/${hash}`);
   await expect(page.locator('.nav-item.active')).toBeVisible();
   await expect(page.locator('.skeleton-rows')).toHaveCount(0, { timeout: 15000 });
@@ -24,7 +24,7 @@ async function gotoDark(page, hash) {
 
 test('深色登录页', async ({ page }) => {
   await installAllMocks(page, {}, { authenticated: false });
-  await page.addInitScript(() => localStorage.setItem('cyberstrike-theme', 'dark'));
+  await page.addInitScript(() => localStorage.setItem('panghusec-theme', 'dark'));
   await page.goto('./');
   await expect(page.getByRole('heading', { name: '登录' })).toBeVisible();
   await page.waitForTimeout(300);

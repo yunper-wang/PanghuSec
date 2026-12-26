@@ -48,7 +48,9 @@ test('会话菜单排版规范与长文案不撑高', async ({ page }) => {
   for (const item of metrics.items) {
     expect(item.fontSize, item.text).toBeLessThanOrEqual(14);
     expect(item.textAlign, item.text).toBe('left');
-    expect(item.height, item.text).toBeLessThanOrEqual(38);
+    // 单行规范高 38px（min-height:38px）；字体渲染亚像素可测得 38.00003，
+    // 给 0.5px 容差防 flaky，长文案撑成两行仍远超此阈值会被拦住。
+    expect(item.height, item.text).toBeLessThanOrEqual(38.5);
     expect(item.background, item.text).toMatch(/rgba\(0, 0, 0, 0\)|transparent/);
   }
   const longItem = metrics.items.find(i => i.text.includes('非常非常长'));

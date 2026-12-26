@@ -322,7 +322,7 @@ project:
 
 ## 配置应用机制
 
-配置不是所有字段都同等“热更新”。`/api/config/apply` 会做一组协调动作：更新模型配置、工具描述模式、重新注册部分 MCP 工具、初始化或更新知识库、重启机器人连接、按配置启停 C2。该流程由 Rust 服务端在 `rust/crates/csai-server/src/server.rs` 中协调。
+配置不是所有字段都同等“热更新”。`/api/config/apply` 会做一组协调动作：更新模型配置、工具描述模式、重新注册部分 MCP 工具、初始化或更新知识库、重启机器人连接、按配置启停 C2。该流程由 Rust 服务端在 `rust/crates/panghusec-server/src/server.rs` 中协调。
 
 实务判断：
 
@@ -387,6 +387,6 @@ curl -k https://127.0.0.1:8080/api/auth/validate \
 
 ## 源码锚点
 
-- 配置结构与环境变量展开：`rust/crates/csai-server/src/config.rs`
-- Web 配置接口与路由注册：`rust/crates/csai-server/src/server.rs`
-- C2 运行协调：`rust/crates/csai-server/src/c2.rs`
+- 配置结构与环境变量展开：`rust/crates/panghusec-server/src/config.rs`
+- Web 配置接口与路由注册：`rust/crates/panghusec-server/src/server.rs`
+- C2 运行协调：`rust/crates/panghusec-server/src/c2.rs`

@@ -18,7 +18,7 @@ docker compose config --quiet
 单个 crate：
 
 ```bash
-cargo test --locked -p csai-server
+cargo test --locked -p panghusec-server
 cargo test --locked -p agent-runtime
 cargo test --locked -p agent-tool-recipes
 ```
@@ -33,7 +33,7 @@ cargo test --locked -p agent-tool-recipes
 - `agent-host`：stdio 与 HTTP 生命周期。
 - `panghusec-server`：真实 SQLite、路由、认证、RBAC、业务 API 与重启恢复。
 
-服务级测试集中在 `rust/crates/csai-server/tests/server_api.rs`，覆盖认证、项目、资产、漏洞、工作区、C2、WebShell、机器人、Plugin Hub、备份与 Runtime。
+服务级测试集中在 `rust/crates/panghusec-server/tests/server_api.rs`，覆盖认证、项目、资产、漏洞、工作区、C2、WebShell、机器人、Plugin Hub、备份与 Runtime。
 
 ## 高风险回归
 

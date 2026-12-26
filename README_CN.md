@@ -11,35 +11,16 @@ PanghuSec（胖虎安全）是一个自托管的 Rust 高性能安全 Agent 平�
 
 - **轻量**：Rust 服务空闲内存约 33MB，生产环境无需 JVM/Node 运行时。
 - **技能系统**：技能包（Skills）、角色、YAML 工具配方与子代理，均可在 Web 界面扩展。
-- **Docker 一键部署**：`docker compose up -d`，提供 `slim`（默认）与 `kali-kali`（全量工具）双镜像（amd64/arm64）：`ghcr.io/yunper-wang/panghusec:slim` / `:kali-kali`。
-- **十轮实测**：每版发布前经十轮全栈实测（Rust workspace 测试、前端单测、API 契约审计、生产验收）把关。
+- **Docker 一键部署**：`docker compose up -d` 拉取已发布的 `slim` 镜像（amd64/arm64，`ghcr.io/yunper-wang/panghusec:slim`）；`kali` 全量工具版在预构建镜像发布前需本地构建（`PANGHU_DOCKER_TARGET=kali docker compose up -d --build`）。
+- **CI 测试**：Rust workspace 测试、前端单测、API 契约审计（`audit:api`）与插件鉴权检查均在本仓库 GitHub Actions 工作流中运行。
 
-PanghuSec 是基于 [CyberStrikeAI](https://github.com/AIPentest/CyberStrikeAI)（Apache 2.0）的 Rust 重写与二次开发，致谢与版权见 [NOTICE](NOTICE)。
-
-> **破坏性变更（环境变量）：** 现在只认 `PANGHU_*` 环境变量，改名前旧前缀的变量一律不再读取。升级前请把 `.env`、systemd unit、shell 配置里的每个旧变量改名为对应的 `PANGHU_*`（如镜像、端口、绑定地址、数据目录、HTTP/HTTPS 模式、管理员密码、密钥）；否则旧值会被静默忽略并回退默认值，可能在无任何报错的情况下改变监听端口、数据目录或协议模式。旧备份后缀 `.csai-backup` 仍可恢复。尤其注意升级前设置 `PANGHU_ADMIN_PASSWORD`：若只设了旧的管理员密码变量，首次启动将随机生成管理员密码并打印到 stdout（容器日志）；若已触发，请立即轮换该密码并清理日志。
+PanghuSec（胖虎安全）是由胖虎安全团队独立维护的 Rust 安全作业平台。配置使用 `PANGHU_*` 环境变量；加密备份使用 `.panghu-backup` 格式。
 
 ## 界面预览
 
-| 系统仪表盘 | 深度测评工作台 |
+| 系统仪表盘 | 系统仪表盘（深色） |
 | :---: | :---: |
-| ![系统仪表盘](images/dashboard.png) | ![深度测评](images/dark.png) |
-
-| 深度测评 · 探索图谱 | 对话控制台 |
-| :---: | :---: |
-| ![探索图谱](images/deep-assessment-graph.png) | ![对话控制台](images/web-console.png) |
-
-| 漏洞管理 | MCP 管理 |
-| :---: | :---: |
-| ![漏洞管理](images/vulnerability-management.png) | ![MCP 管理](images/mcp-management.png) |
-
-| 任务管理 | 攻击链 |
-| :---: | :---: |
-| ![任务管理](images/task-management.png) | ![攻击链](images/attack-chain.png) |
-
-| Plugin Hub | 知识库 |
-| :---: | :---: |
-| ![Plugin Hub](images/plugins.png) | ![知识库](images/knowledge-base.png) |
-
+| ![系统仪表盘](images/dashboard.png) | ![系统仪表盘（深色）](images/dark.png) |
 ## 核心特性
 
 - **Rust 智能体运行时**：支持 OpenAI 兼容、DeepSeek、Anthropic 与 echo Provider，具备流式输出、工具调用循环、上下文压缩、取消与 Steering、HITL 审批、JSON Schema 校验、YAML 工具配方、子代理、工作流、Mission 验收和 Run 持久化/恢复。
@@ -69,14 +50,14 @@ PanghuSec 是基于 [CyberStrikeAI](https://github.com/AIPentest/CyberStrikeAI)�
 | Plugin Hub | 插件目录、Manifest 校验、安装/升级/启停/卸载、运行时租约、数据快照回滚、健康检查、Embed 代理与 LLM 网关 |
 | 机器人 | 一次性绑定码、微信 iLink、企业微信、Telegram、Slack Socket Mode、Discord Gateway、钉钉 Stream、飞书 Long Connection、QQ 官方机器人 Gateway |
 | 通知中心 | 聚合 HITL、漏洞、失败工具执行与 C2 在线事件，按权限与资源范围过滤并持久化已读状态 |
-| 备份与更新 | `CSAIBKP1` 加密备份、清单与逐文件 SHA-256 校验；Git 更新、Rust release 构建、原子替换与回滚 |
+| 备份与更新 | `PANGHUB1` 加密备份、清单与逐文件 SHA-256 校验；Git 更新、Rust release 构建、原子替换与回滚 |
 | RBAC 与审计 | 用户、角色、资源授权、逐权限 scope、登录失败限流、会话撤销、审计日志、Token 用量与 Prometheus 指标 |
 
 ## 架构
 
 | 组件 | 职责 |
 | --- | --- |
-| `rust/crates/csai-server` | HTTP/SSE/NDJSON API、SQLite schema 与迁移、RBAC、运行时执行、调度 worker、Plugin Hub、C2/ASM/WebShell、更新、备份和静态前端托管 |
+| `rust/crates/panghusec-server` | HTTP/SSE/NDJSON API、SQLite schema 与迁移、RBAC、运行时执行、调度 worker、Plugin Hub、C2/ASM/WebShell、更新、备份和静态前端托管 |
 | `rust/crates/agent-runtime` | Run 状态机、工具循环、压缩、Steering、证据账本、Mission、子代理、协调状态机和 Workflow |
 | `rust/crates/agent-provider` | OpenAI 兼容、DeepSeek、Anthropic 与 echo Provider，支持流式事件、重试和故障切换 |
 | `rust/crates/agent-tools`、`agent-builtin-tools`、`agent-tool-recipes` | 工具注册表、工作区边界内置工具、YAML 安全工具配方、HITL 与执行回执 |
@@ -141,9 +122,11 @@ bash run.sh --http
 手动构建：
 
 ```bash
-cargo build --release --manifest-path rust/Cargo.toml -p csai-server
+cargo build --release --manifest-path rust/Cargo.toml -p panghusec-server
 ./rust/target/release/panghusec-server --config config.yaml --http
 ```
+
+注意各入口默认值不同：`run.sh` 与 Docker（经 `config.example.yaml`）默认启用可复用自签证书的 HTTPS；裸二进制默认是明文 HTTP，须显式传 `--https`、设 `PANGHU_HTTPS=true`，或在配置中启用 `tls_enabled`/`tls_auto_self_sign`（或证书对）才走 HTTPS。明文 HTTP 监听非回环地址时启动会打印警告，因为管理员口令与会话 token 会明文过线。
 
 重新构建前端：
 
@@ -163,7 +146,7 @@ docker compose up -d --build
 docker compose logs -f panghusec
 ```
 
-compose 配置支持本地 `slim` 构建，以及预装更多安全工具的 `kali` 目标。若使用预构建镜像（`ghcr.io/yunper-wang/panghusec:slim` 或 `:kali-kali`），请在 `.env` 中设置 `PANGHU_IMAGE` 后执行 `docker compose pull && docker compose up -d`。默认数据持久化在 `./docker-data/`；由反向代理终止 TLS 时设置 `PANGHU_HTTP=true`。
+compose 默认使用已发布的 `slim` 镜像（`ghcr.io/yunper-wang/panghusec:slim`）；`docker compose up -d --build` 改为本地构建，`PANGHU_DOCKER_TARGET=kali` 选择全量工具本地构建（kali 预构建镜像尚未发布）。若使用其它预构建镜像，请在 `.env` 中设置 `PANGHU_IMAGE` 后执行 `docker compose pull && docker compose up -d`。默认数据持久化在 `./docker-data/`；由反向代理终止 TLS 时设置 `PANGHU_HTTP=true`。
 
 ## 配置说明
 
@@ -250,8 +233,8 @@ npm run test:ui
 
 ```bash
 cd rust
-cargo test -p csai-server --lib c2::tests::native_beacon_template_compiles_for_the_host --locked -- --ignored --nocapture
-cargo test -p csai-server --test server_api native_rust_beacon_runs_real_encrypted_http_task --locked -- --ignored --nocapture
+cargo test -p panghusec-server --lib c2::tests::native_beacon_template_compiles_for_the_host --locked -- --ignored --nocapture
+cargo test -p panghusec-server --test server_api native_rust_beacon_runs_real_encrypted_http_task --locked -- --ignored --nocapture
 ```
 
 `scripts/run-production-acceptance.sh` 封装本地验收流程，并支持通过 `--live` 检查已部署实例。
@@ -261,7 +244,7 @@ cargo test -p csai-server --test server_api native_rust_beacon_runs_real_encrypt
 - **HTTPS 自签证书**：浏览器提示证书不受信任属于自签证书正常现象；生产环境建议配置可信证书或由反向代理终止 TLS。
 - **模型请求失败**：`provider transport error`、`error decoding response body` 通常与模型网关不可达、代理配置、响应格式或超时有关。先在 **系统设置 → 模型通道与连接测试** 检查 Base URL、API Key、模型名和网络连通性。
 - **系统更新**：应用内更新会拉取 `update.repo` 配置的 Git 仓库、构建 Rust release 二进制、原子替换当前二进制，并保留上一版本用于回滚；它不负责 systemd、supervisor 或容器编排。
-- **备份恢复**：`CSAIBKP1` 导出与清单检查可在线完成；恢复为离线流程，先停止服务、保留 `data/` 与主密钥，再按归档清单恢复。
+- **备份恢复**：`PANGHUB1` 导出与清单检查可在线完成；恢复为离线流程，先停止服务、保留 `data/` 与主密钥，再按归档清单恢复。
 - **存储清理**：可在界面预览后确认清理，删除范围与权限由后端校验。
 
 ## 运行边界
@@ -274,11 +257,11 @@ cargo test -p csai-server --test server_api native_rust_beacon_runs_real_encrypt
 
 ## 浏览器与代理插件
 
-- Burp Suite 扩展：[`plugins/burp-suite/cyberstrikeai-burp-extension`](plugins/burp-suite/cyberstrikeai-burp-extension)
-- Chrome / Edge 扩展：[`plugins/browser-extension/cyberstrikeai-browser-extension`](plugins/browser-extension/cyberstrikeai-browser-extension)
+- Burp Suite 扩展：[`plugins/burp-suite/panghusec-burp-extension`](plugins/burp-suite/panghusec-burp-extension)
+- Chrome / Edge 扩展：[`plugins/browser-extension/panghusec-browser-extension`](plugins/browser-extension/panghusec-browser-extension)
 
 ## 许可证
 
-本项目基于 [Apache License 2.0](LICENSE) 发布，上游 CyberStrikeAI 的致谢与版权见 [NOTICE](NOTICE)。安全问题请按 [SECURITY.md](SECURITY.md) 报告。
+本项目基于 [Apache License 2.0](LICENSE) 发布，归属声明见 [NOTICE](NOTICE)。安全问题请按 [SECURITY.md](SECURITY.md) 报告。
 
 > **仅限授权使用。** PanghuSec 仅供教育、研究与授权安全测试使用。只能对你拥有或已获得明确书面授权的系统、在约定范围与适用法律内使用；使用者自行承担行为责任。
