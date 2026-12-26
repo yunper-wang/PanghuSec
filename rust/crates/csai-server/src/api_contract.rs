@@ -8,6 +8,12 @@
 //!    (stable machine-readable code), `status`, and `request_id` are added.
 //! 2. Opaque, versioned cursor pagination primitives for list endpoints
 //!    (offset-backed in this batch; keyset cursors are an M5 follow-up).
+//!    Cursor offsets are capped at `MAX_CURSOR_OFFSET` (`i64::MAX`):
+//!    `PageCursor::decode` rejects anything above it, so a decoded offset
+//!    can never overflow a signed SQL `OFFSET`. Callers must still clamp
+//!    `limit` and enforce an endpoint-specific maximum page depth before
+//!    pushing an offset to SQL or memory slicing, and must convert via
+//!    `PageCursor::checked_sql_offset`, never a bare `as i64`/`as usize`.
 //! 3. One shared `Idempotency-Key` validation rule for new endpoints.
 //!    Existing endpoints keep their current local rules in this batch.
 //! 4. `Deprecation` / `Sunset` / successor `Link` headers (RFC 9745 /
@@ -30,8 +36,9 @@ use serde_json::{Value, json};
 // ---------------------------------------------------------------------------
 
 /// Generate a fresh request id for one error response. The same value is
-/// returned in the JSON envelope and the `x-request-id` response header so a
-/// user report can be matched to server logs.
+/// returned in the JSON envelope and the `x-request-id` response header and
+/// written to the server log by `ApiError`'s `IntoResponse` (see
+/// [`error_log_line`]), so a user report can be matched to that log line.
 pub fn new_request_id() -> String {
     uuid::Uuid::new_v4().to_string()
 }
@@ -48,21 +55,61 @@ pub fn error_envelope(error_code: &str, status: u16, message: &str, request_id: 
     })
 }
 
+/// One structured (single-line JSON) server log line for an API error,
+/// carrying the same `request_id` the client received so a user report can
+/// be matched to this line by searching the log for that id.
+///
+/// The human-readable message is deliberately not a parameter: messages can
+/// embed sensitive detail, and `error_code` + `status` are enough to
+/// classify the failure. JSON encoding also escapes any control characters
+/// in the values, so the result is always exactly one physical log line
+/// (no log-line forging through a crafted id).
+pub fn error_log_line(error_code: &str, status: u16, request_id: &str) -> String {
+    json!({
+        "level": if status >= 500 { "error" } else { "warn" },
+        "event": "api_error",
+        "request_id": request_id,
+        "error_code": error_code,
+        "status": status,
+    })
+    .to_string()
+}
+
 // ---------------------------------------------------------------------------
 // Cursor pagination
 // ---------------------------------------------------------------------------
 
 const CURSOR_PREFIX: &str = "pg1.";
+/// Encoded length of an 8-byte offset as unpadded base64url: exactly 11
+/// characters. Checked before decoding so an oversized cursor from a
+/// caller is rejected without allocating in proportion to its length.
+const CURSOR_ENCODED_LEN: usize = 11;
+
+/// Hard ceiling for a cursor offset: `i64::MAX`.
+///
+/// `PageCursor::decode` rejects any offset above this bound (fail closed,
+/// HTTP 400) and `next_cursor` never issues one, so every decoded cursor
+/// converts losslessly to the signed 64-bit integer SQL `OFFSET` expects —
+/// no wrap to a negative value, no truncation on narrower `usize`.
+///
+/// This ceiling is an overflow guard, not a performance budget: an offset
+/// near it would still force a huge scan/skip. Callers (M5 wiring) must
+/// therefore clamp `limit`, enforce an endpoint-specific maximum page
+/// depth well below this ceiling before pushing `OFFSET` to SQL or
+/// slicing in memory, and obtain the SQL value via
+/// `PageCursor::checked_sql_offset` — never `offset as i64`/`as usize`.
+pub const MAX_CURSOR_OFFSET: u64 = i64::MAX as u64;
 
 /// Opaque pagination cursor. Clients must treat it as an uninterpreted
 /// string and only pass back values the server issued.
 ///
-/// This batch encodes a row offset. That is stable enough for
-/// append-mostly, deterministically ordered lists, but inserts/deletes
-/// before the cursor can shift later pages; endpoints where that matters
-/// must move to keyset cursors in M5 instead of reusing this type blindly.
-/// The cursor is not signed and carries no authorization: it only selects a
-/// page offset, and every request is still authenticated and authorized.
+/// This batch encodes a row offset, capped at `MAX_CURSOR_OFFSET`. That is
+/// stable enough for append-mostly, deterministically ordered lists, but
+/// inserts/deletes before the cursor can shift later pages; endpoints
+/// where that matters must move to keyset cursors in M5 instead of reusing
+/// this type blindly. The cursor is not signed and carries no
+/// authorization: it only selects a page offset, and every request is
+/// still authenticated and authorized.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PageCursor {
     pub offset: u64,
@@ -96,6 +143,11 @@ impl PageCursor {
         let encoded = value
             .strip_prefix(CURSOR_PREFIX)
             .ok_or(CursorError::Invalid)?;
+        // Bound the input before decoding: the cursor is caller-supplied,
+        // and decoding first would allocate in proportion to its length.
+        if encoded.len() != CURSOR_ENCODED_LEN {
+            return Err(CursorError::Invalid);
+        }
         let bytes = URL_SAFE_NO_PAD
             .decode(encoded)
             .map_err(|_| CursorError::Invalid)?;
@@ -384,6 +436,36 @@ mod tests {
     }
 
     #[test]
+    fn error_log_line_correlates_by_request_id_without_message() {
+        let line = error_log_line("not_found", 404, "req-1");
+        // Searchable by the exact id the client received, one physical line.
+        assert!(line.contains("\"request_id\":\"req-1\""), "{line}");
+        assert!(!line.contains('\n'), "{line}");
+        let parsed: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(parsed["level"], "warn");
+        assert_eq!(parsed["event"], "api_error");
+        assert_eq!(parsed["request_id"], "req-1");
+        assert_eq!(parsed["error_code"], "not_found");
+        assert_eq!(parsed["status"], 404);
+        // No message field at all: nothing sensitive can leak into the log.
+        assert!(parsed.get("error").is_none(), "{line}");
+        assert!(parsed.get("message").is_none(), "{line}");
+        assert_eq!(parsed.as_object().unwrap().len(), 5, "{line}");
+
+        // Server errors log at error level.
+        let line = error_log_line("internal_error", 500, "req-2");
+        let parsed: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(parsed["level"], "error");
+
+        // A crafted id cannot forge extra log lines: control characters are
+        // JSON-escaped and round-trip back to the original value.
+        let line = error_log_line("bad_request", 400, "req\n{\"level\":\"error\"}");
+        assert!(!line.contains('\n'), "{line}");
+        let parsed: Value = serde_json::from_str(&line).unwrap();
+        assert_eq!(parsed["request_id"], "req\n{\"level\":\"error\"}");
+    }
+
+    #[test]
     fn cursor_round_trip_and_canonical_form() {
         for offset in [0_u64, 1, 50, 10_000, u64::MAX] {
             let encoded = PageCursor { offset }.encode();
@@ -402,6 +484,19 @@ mod tests {
         ] {
             assert_eq!(PageCursor::decode(bad), Err(CursorError::Invalid), "{bad}");
         }
+    }
+
+    #[test]
+    fn cursor_decode_rejects_oversized_input() {
+        // 1 MiB of otherwise-valid base64url after the prefix: must fail
+        // closed on the pre-decode length check, not allocate to decode it.
+        let oversized = format!("pg1.{}", "A".repeat(1024 * 1024));
+        assert_eq!(PageCursor::decode(&oversized), Err(CursorError::Invalid));
+        // One character over the canonical 11 is already too long.
+        assert_eq!(
+            PageCursor::decode("pg1.AAAAAAAAAAAA"),
+            Err(CursorError::Invalid)
+        );
     }
 
     #[test]

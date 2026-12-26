@@ -465,6 +465,14 @@ impl IntoResponse for ApiError {
         let error_code = self.error_code();
         let message = self.to_string();
         let request_id = crate::api_contract::new_request_id();
+        // Structured log line carrying the same request_id returned to the
+        // client, so a user report can be matched to this line in the
+        // server log. Message text is intentionally not logged (it can
+        // embed sensitive detail); error_code + status classify the error.
+        eprintln!(
+            "{}",
+            crate::api_contract::error_log_line(error_code, status.as_u16(), &request_id)
+        );
         // Backward compatible: `error` remains the plain message string;
         // `error_code`/`status`/`request_id` are additive (see api_contract).
         let body =

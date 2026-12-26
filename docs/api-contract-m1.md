@@ -21,7 +21,12 @@
 目标（本批，全部增量、向后兼容）：
 
 1. 结构化错误信封：保留 `error` 纯文案字段不变，新增稳定
-   `error_code`、`status`、`request_id`，并回 `x-request-id` 头。
+   `error_code`、`status`、`request_id`，并回 `x-request-id` 头；
+   同一 `request_id` 由 `ApiError` 的 `IntoResponse` 以单行 JSON
+   写服务端日志（`level`/`event=api_error`/`request_id`/
+   `error_code`/`status`，5xx 为 `error` 级、其余 `warn` 级），
+   不记录 message 原文（可能带敏感细节），用户凭报错里的
+   `request_id` 即可在日志中检索到对应行。
 2. 版本化不透明游标原语（`pg1.` 前缀）：严格校验、规范形唯一、
    非法游标 fail-closed（调用方回 400），不静默回第一页。
 3. 新端点统一的 `Idempotency-Key` 校验规则（1–200 字节可见 ASCII）。
