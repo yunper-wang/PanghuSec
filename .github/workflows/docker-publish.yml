@@ -1,3 +1,11 @@
+# 整包版（#885 B4/#918）：全部 Action 锁全长 SHA、Rust 钉 1.90.0，与影子 workflow 同标准。
+# PanghuSec Docker 慢/交付车道（#816 提案，返工 #834 关闭 F1，未上线）。
+# 红线定版（#814 M0-3 / #818 B3 / #819 B1）：push main 只构建验证、绝不推送镜像；
+# 推送仅限 v*.*.* tag 或 workflow_dispatch，且 publish/kali job 绑定 environment
+# `production-approval`（仓库设置里配 required reviewer = 长官，批准后才运行）。
+# 权限最小化：顶层 permissions 为空，逐 job 授权；packages:write 只给 publish job；
+# 全部 checkout persist-credentials:false，PR/main 构建 job 拿不到写包 token。
+# amd64/arm64 原生 runner 并行、push-by-digest 后合并 manifest，去 QEMU（kali 除外）。
 name: Docker image
 
 on:
@@ -27,13 +35,22 @@ on:
       - 'docker/**'
       - 'docker-compose.yml'
       - 'rust/**'
+      - 'web/static/**'
+      - 'agents/**'
+      - 'roles/**'
+      - 'skills/**'
+      - 'tools/**'
+      - 'knowledge_base/**'
+      - 'mcp-servers/**'
+      - 'config.example.yaml'
+      - 'requirements.txt'
       - '.github/workflows/docker-publish.yml'
   workflow_dispatch:
     inputs:
       build_kali:
-        description: 'Also build and push the full Kali tooling image'
+        description: 'Also build and push the full Kali tooling image (requires environment approval)'
         required: false
-        default: true
+        default: false
         type: boolean
 
 concurrency:
@@ -42,73 +59,174 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
+  IMAGE: ghcr.io/${{ github.repository_owner }}/panghusec
 
-permissions:
-  contents: read
-  packages: write
+permissions: {}
 
 jobs:
+  # 构建验证：PR / main push / tag / dispatch 都跑，永不推送、永不登录 registry
   build:
-    name: Build (${{ matrix.flavor }})
-    runs-on: ubuntu-latest
+    name: Build slim (${{ matrix.platform }}, no push)
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
-        # Push/PR/tag builds publish slim only (kali arm64 emulation takes
-        # hours); build kali via workflow_dispatch with build_kali=true.
-        flavor: ${{ fromJSON((github.event_name == 'workflow_dispatch' && inputs.build_kali) && '["slim", "kali"]' || '["slim"]') }}
-
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-latest
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Shell syntax + Compose check
+        run: |
+          bash -n docker/entrypoint.sh docker/healthcheck.sh
+          docker compose config -q
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: ./Dockerfile
+          target: slim
+          platforms: ${{ matrix.platform }}
+          push: false
+          build-args: |
+            VCS_REF=${{ github.sha }}
+          cache-from: type=gha,scope=docker-slim-${{ matrix.platform }}
 
-      - name: Shell syntax check
-        run: bash -n docker/entrypoint.sh docker/healthcheck.sh
-
-      - name: Validate Compose configuration
-        run: docker compose config -q
-
-      - name: Set up QEMU
-        if: github.event_name != 'pull_request'
-        uses: docker/setup-qemu-action@v3
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Log in to GitHub Container Registry
-        if: github.event_name != 'pull_request'
-        uses: docker/login-action@v3
+  # 发布：仅 tag / 手动 dispatch + environment 审批（长官 required reviewer）。
+  # main push 永不进入本 job（F1 已关）。publish job 不恢复 PR 缓存写入面，
+  # cache-to 只在此 job（受审批保护）写入。
+  publish:
+    name: Publish slim (${{ matrix.platform }})
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    environment: production-approval
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-latest
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract Docker metadata (${{ matrix.flavor }})
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.REGISTRY }}/${{ github.repository_owner }}/panghusec
-          flavor: |
-            latest=${{ matrix.flavor == 'slim' && 'auto' || 'false' }}
-            suffix=${{ matrix.flavor == 'kali' && '-kali' || '' }}
-          tags: |
-            type=raw,value=slim,enable=${{ matrix.flavor == 'slim' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
-            type=raw,value=kali,enable=${{ matrix.flavor == 'kali' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=sha,prefix=sha-
-
-      - name: Build and push Docker image (${{ matrix.flavor }})
-        uses: docker/build-push-action@v6
+      - id: build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           file: ./Dockerfile
-          target: ${{ matrix.flavor }}
-          platforms: ${{ github.event_name == 'pull_request' && 'linux/amd64' || 'linux/amd64,linux/arm64' }}
-          push: ${{ github.event_name != 'pull_request' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
+          target: slim
+          platforms: ${{ matrix.platform }}
+          push: true
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
           build-args: |
             VCS_REF=${{ github.sha }}
-          cache-from: type=gha,scope=docker-${{ matrix.flavor }}
-          cache-to: type=gha,mode=max,scope=docker-${{ matrix.flavor }}
+          cache-from: type=gha,scope=docker-slim-${{ matrix.platform }}
+          cache-to: type=gha,mode=max,scope=docker-slim-${{ matrix.platform }}
+      - name: Export digest
+        run: |
+          mkdir -p /tmp/digests
+          digest="${{ steps.build.outputs.digest }}"
+          touch "/tmp/digests/${digest#sha256:}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: digests-${{ strategy.job-index }}
+          path: /tmp/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  merge:
+    name: Merge manifest & tag
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production-approval
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: /tmp/digests
+          pattern: digests-*
+          merge-multiple: true
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - id: meta
+        uses: docker/metadata-action@c299e40c65443455700f0fdfc63efafe5b349051 # v5
+        with:
+          images: ${{ env.IMAGE }}
+          flavor: |
+            latest=false
+          tags: |
+            type=raw,value=slim,enable=${{ github.event_name == 'workflow_dispatch' }}
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,prefix=sha-
+      - name: Create multi-arch manifest
+        working-directory: /tmp/digests
+        run: |
+          set -euo pipefail
+          # shellcheck disable=SC2046
+          docker buildx imagetools create \
+            $(jq -cr '.tags | map("-t " + .) | join(" ")' <<< "$DOCKER_METADATA_OUTPUT_JSON") \
+            $(printf '${{ env.IMAGE }}@sha256:%s ' *)
+      - name: Inspect published manifest
+        run: docker buildx imagetools inspect "${{ env.IMAGE }}:sha-${GITHUB_SHA::7}"
+
+  # kali：手动 + environment 审批，永不挡 PR/日常交付
+  build-kali:
+    name: Build kali (manual + approval only)
+    if: github.event_name == 'workflow_dispatch' && inputs.build_kali
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    environment: production-approval
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: ./Dockerfile
+          target: kali
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ env.IMAGE }}:kali
+          cache-from: type=gha,scope=docker-kali
+          cache-to: type=gha,mode=max,scope=docker-kali
