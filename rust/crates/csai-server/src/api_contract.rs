@@ -325,13 +325,93 @@ impl Deprecation {
 pub const MAX_DEPRECATED_ROUTE_TEMPLATES: usize = 64;
 pub const DEPRECATED_OVERFLOW_ROUTE: &str = "__overflow__";
 
-fn valid_route_template(value: &str) -> bool {
-    value.len() <= 128
-        && value.starts_with("/api/")
-        && value.bytes().all(|byte| {
-            byte.is_ascii_alphanumeric()
-                || matches!(byte, b'/' | b'-' | b'_' | b'.' | b':' | b'{' | b'}')
+/// A whole-segment placeholder: `{id}` or `:id` (both spellings are used by
+/// route tables in this codebase). Mixed segments such as `thing-{id}` are
+/// not templates this registry accepts.
+fn is_placeholder_segment(segment: &str) -> bool {
+    let name = segment
+        .strip_prefix('{')
+        .and_then(|rest| rest.strip_suffix('}'))
+        .or_else(|| segment.strip_prefix(':'));
+    match name {
+        Some(name) => {
+            !name.is_empty()
+                && name
+                    .bytes()
+                    .next()
+                    .is_some_and(|byte| byte.is_ascii_alphabetic() || byte == b'_')
+                && name
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+        }
+        None => false,
+    }
+}
+
+/// Shapes that mark a segment as a concrete identifier rather than a static
+/// route word: a pure number (`123`), a UUID, a long hex string (object ids,
+/// hashes), or a long opaque alphanumeric token (ULID/KSUID/nanoid style).
+/// Static words such as `v2`, `2fa`, or `one-too-many` do not match.
+fn is_concrete_id_segment(segment: &str) -> bool {
+    if segment.bytes().all(|byte| byte.is_ascii_digit()) {
+        return true;
+    }
+    // UUID: 8-4-4-4-12 hex digits separated by hyphens.
+    let groups: Vec<&str> = segment.split('-').collect();
+    if groups.len() == 5
+        && [8, 4, 4, 4, 12].iter().zip(&groups).all(|(len, group)| {
+            group.len() == *len && group.bytes().all(|byte| byte.is_ascii_hexdigit())
         })
+    {
+        return true;
+    }
+    // Long hex (e.g. a 24-char ObjectId) is an id, not a route word.
+    if segment.len() >= 16 && segment.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return true;
+    }
+    // Long separator-free alphanumeric token mixing letters and digits is an
+    // opaque id; real static segments that long contain `-`/`_` separators.
+    segment.len() >= 20
+        && segment.bytes().all(|byte| byte.is_ascii_alphanumeric())
+        && segment.bytes().any(|byte| byte.is_ascii_digit())
+        && segment.bytes().any(|byte| byte.is_ascii_alphabetic())
+}
+
+fn valid_route_template(value: &str) -> bool {
+    if value.len() > 128 || !value.starts_with("/api/") {
+        return false;
+    }
+    // Segment-wise validation: a charset check alone would accept concrete
+    // paths such as `/api/legacy/things/123`, letting user ids become metric
+    // labels and permanently occupy registry slots (there is no eviction),
+    // which would pollute the M6 zero-call evidence. Every segment must be
+    // a static word or a placeholder; concrete-id segments fail closed
+    // into overflow. This is defense in depth behind the `&'static str`
+    // entry points, which already keep request-derived strings out.
+    let mut segments = value.split('/').peekable();
+    // Leading empty segment before the first `/`, then the `api` prefix.
+    if segments.next() != Some("") || segments.next() != Some("api") {
+        return false;
+    }
+    let mut saw_segment = false;
+    while let Some(segment) = segments.next() {
+        if segment.is_empty() {
+            // Only a single trailing slash may produce an empty segment.
+            return saw_segment && segments.peek().is_none();
+        }
+        saw_segment = true;
+        if is_placeholder_segment(segment) {
+            continue;
+        }
+        let static_word = segment
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
+            && segment.bytes().any(|byte| byte.is_ascii_alphabetic());
+        if !static_word || is_concrete_id_segment(segment) {
+            return false;
+        }
+    }
+    saw_segment
 }
 
 /// Cardinality-bounded counter of deprecated-alias calls, keyed by route
@@ -353,7 +433,14 @@ impl DeprecatedCallRegistry {
 
     /// Record one call. Returns `false` when the template was rejected or
     /// folded into overflow; the call itself is still counted either way.
-    pub fn record(&self, route_template: &str) -> bool {
+    ///
+    /// `route_template` is `&'static str` on purpose: callers must pass a
+    /// route-template literal from the route table (e.g.
+    /// `"/api/legacy/things/{id}"`), never a request path or any other
+    /// runtime/user-derived string, so concrete ids cannot become metric
+    /// labels by construction. A literal that still looks like a concrete
+    /// path is rejected into overflow by `valid_route_template`.
+    pub fn record(&self, route_template: &'static str) -> bool {
         if !valid_route_template(route_template) {
             self.overflow.fetch_add(1, Ordering::Relaxed);
             return false;
@@ -411,7 +498,11 @@ fn global_registry() -> &'static DeprecatedCallRegistry {
 }
 
 /// Record a call to a deprecated alias on the process-wide registry.
-pub fn record_deprecated_call(route_template: &str) -> bool {
+///
+/// `route_template` must be a `&'static str` route-template literal (see
+/// `DeprecatedCallRegistry::record`); passing a concrete request path is a
+/// compile error, not a runtime label-cardinality incident.
+pub fn record_deprecated_call(route_template: &'static str) -> bool {
     global_registry().record(route_template)
 }
 
@@ -603,12 +694,19 @@ mod tests {
         let registry = DeprecatedCallRegistry::new();
         assert!(registry.record("/api/legacy/things/{id}"));
         assert!(registry.record("/api/legacy/things/{id}"));
-        // Concrete ids, query strings and non-API paths are rejected into
-        // overflow so labels can never explode with user input.
+        // Concrete ids (plain, not only with a query string), query strings
+        // and non-API paths are rejected into overflow so labels can never
+        // explode with user input.
+        assert!(!registry.record("/api/legacy/things/123"));
         assert!(!registry.record("/api/legacy/things/123?x=1"));
         assert!(!registry.record("/etc/passwd"));
         for index in 0..MAX_DEPRECATED_ROUTE_TEMPLATES {
-            registry.record(&format!("/api/legacy/r{index}"));
+            // Test-only leak to obtain the `&'static str` the production
+            // entry point requires from literals; never do this in
+            // production code, where templates are route-table literals.
+            let template: &'static str =
+                Box::leak(format!("/api/legacy/r{index}").into_boxed_str());
+            registry.record(template);
         }
         assert!(!registry.record("/api/legacy/one-too-many"));
         let rendered = registry.render_prometheus("csai");
@@ -616,8 +714,66 @@ mod tests {
             rendered
                 .contains("csai_deprecated_api_calls_total{route=\"/api/legacy/things/{id}\"} 2")
         );
-        assert!(rendered.contains("csai_deprecated_api_calls_total{route=\"__overflow__\"} 4"));
+        assert!(!rendered.contains("/api/legacy/things/123"));
+        assert!(rendered.contains("csai_deprecated_api_calls_total{route=\"__overflow__\"} 5"));
         // 64 templates max + overflow line + HELP/TYPE.
         assert_eq!(rendered.lines().count(), MAX_DEPRECATED_ROUTE_TEMPLATES + 3);
+    }
+
+    #[test]
+    fn deprecated_registry_rejects_concrete_ids_into_overflow() {
+        let registry = DeprecatedCallRegistry::new();
+        // Legitimate templates, both placeholder spellings, still pass.
+        assert!(registry.record("/api/legacy/things/{id}"));
+        assert!(registry.record("/api/legacy/things/:id"));
+        assert!(registry.record("/api/v2/legacy/things/{id}"));
+        // Concrete id segments fail closed into overflow: pure numeric,
+        // UUID-shaped, long hex, and long opaque tokens.
+        for concrete in [
+            "/api/legacy/things/123",
+            "/api/legacy/things/550e8400-e29b-41d4-a716-446655440000",
+            "/api/legacy/things/0123456789abcdef01234567",
+            "/api/legacy/things/01ARZ3NDEKTSV4RRFFQ69G5FAV",
+        ] {
+            assert!(!registry.record(concrete), "{concrete}");
+        }
+        let rendered = registry.render_prometheus("csai");
+        assert!(
+            rendered
+                .contains("csai_deprecated_api_calls_total{route=\"/api/legacy/things/{id}\"} 1")
+        );
+        assert!(rendered.contains("csai_deprecated_api_calls_total{route=\"__overflow__\"} 4"));
+        // No concrete id may appear as a metric label.
+        for leaked in ["123", "550e8400", "0123456789abcdef", "01ARZ3NDEK"] {
+            assert!(!rendered.contains(leaked), "{leaked} in {rendered}");
+        }
+    }
+
+    #[test]
+    fn deprecated_registry_concrete_ids_cannot_fill_capacity() {
+        let registry = DeprecatedCallRegistry::new();
+        // Far more distinct concrete ids than the 64-template cap: none may
+        // occupy a registry slot (there is no eviction, so a slot taken by
+        // an id would fold legitimate templates into overflow forever and
+        // pollute the M6 zero-call evidence).
+        for index in 0..(MAX_DEPRECATED_ROUTE_TEMPLATES * 2) {
+            // Test-only leak, as above; production templates are literals.
+            let concrete: &'static str =
+                Box::leak(format!("/api/legacy/things/{index}").into_boxed_str());
+            assert!(!registry.record(concrete), "{concrete}");
+        }
+        // The legitimate template is still admitted after the flood.
+        assert!(registry.record("/api/legacy/things/{id}"));
+        let rendered = registry.render_prometheus("csai");
+        assert!(
+            rendered
+                .contains("csai_deprecated_api_calls_total{route=\"/api/legacy/things/{id}\"} 1")
+        );
+        assert!(rendered.contains(&format!(
+            "csai_deprecated_api_calls_total{{route=\"__overflow__\"}} {}",
+            MAX_DEPRECATED_ROUTE_TEMPLATES * 2
+        )));
+        // HELP/TYPE + the one legitimate template + overflow.
+        assert_eq!(rendered.lines().count(), 4);
     }
 }
