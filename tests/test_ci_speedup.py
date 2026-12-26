@@ -266,6 +266,25 @@ class Rework918(unittest.TestCase):
         broken = json.loads(json.dumps(manifest)); broken["entries"] = broken["entries"][1:]
         self.assertFalse(check(broken, workspace=ws)["pass"])
 
+class CiFailure2376(unittest.TestCase):
+    # 影子 PR #3 第4次复检:frontend:ui 全量红/增量绿分歧。根因是 shadow-full
+    # 漏装 Playwright 浏览器(增量/ci-fast 都有缓存+install),test:ui 用自带
+    # Chromium,干净 runner 上必报 Executable doesn't exist,是环境缺失非 flaky。
+    def test_shadow_full_installs_playwright_before_ui(self):
+        y = open(os.path.join(ROOT, ".github/workflows/ci-incremental-shadow.yml")).read()
+        shadow = y[y.index("\n  shadow-full:"):]
+        self.assertIn("shadow-playwright-cache", shadow)
+        self.assertIn("playwright install --with-deps chromium", shadow)
+        self.assertIn("playwright install-deps chromium", shadow)
+        # 安装必须在 npm ci 之后、test:ui 之前,且在 s_frontend 步骤内计入 outcome
+        self.assertLess(shadow.index("npm ci --prefix web/frontend"),
+                        shadow.index("playwright install --with-deps chromium"))
+        self.assertLess(shadow.index("playwright install --with-deps chromium"),
+                        shadow.index("npm run --prefix web/frontend test:ui"))
+        # 与增量 job 同缓存键,两边共享同一浏览器缓存
+        self.assertEqual(y.count("key: pw-${{ runner.os }}-"
+                                 "${{ hashFiles('web/frontend/package-lock.json') }}"), 2)
+
 class CiFailure2270(unittest.TestCase):
     # 影子 PR #3 首跑实证:上游 main workspace 成员名是 csai-server,非 panghusec-server
     REAL_WS = ["agent-core","agent-provider","agent-session","agent-runtime","agent-host",
@@ -360,3 +379,107 @@ class CiFailure2270(unittest.TestCase):
         self.assertEqual(r.returncode, 2)
         self.assertIn("分片并集 != workspace 全集", r.stderr)
         self.assertTrue(json.loads(r.stdout)["errors"])  # stdout 仍是纯 JSON 供 workflow 捕获
+
+
+class CiFailure2380(unittest.TestCase):
+    # 第4次复检 shadow 分歧根因:全量侧环境与增量侧不对齐(非漏跑)。
+    # frontend Playwright 由 #2376 补齐;本类锁 proxy/audit 两处对齐防回退。
+    def _shadow(self):
+        with open(os.path.join(ROOT, ".github/workflows/ci-incremental-shadow.yml")) as fh:
+            return fh.read()
+    def test_shadow_proxy_mirrors_incremental_python(self):
+        y = self._shadow()
+        full = y.split("  shadow-full:", 1)[1].split("  shadow-compare:", 1)[0]
+        # 与增量 proxy-pool 同 setup-python 3.11,每版独立 venv,不再系统 python 顺序装
+        self.assertIn("python-version: '3.11'", full)
+        self.assertIn('venv "$RUNNER_TEMP/proxy-027"', full)
+        self.assertIn('venv "$RUNNER_TEMP/proxy-028"', full)
+        self.assertNotIn("python3 -m pip install 'httpx", full)
+    def test_audit_toolchain_pinned_everywhere(self):
+        y = self._shadow()
+        # security-scan + shadow-full 两处 audit-check 前均钉 audit 专用 1.95.0
+        self.assertEqual(y.count("toolchain: '1.95.0'"), 2)
+        self.assertEqual(y.count("rustsec/audit-check@"), 2)
+        # 项目工具链仍 1.90.0,未被 audit 工具链替换
+        self.assertGreaterEqual(y.count("toolchain: '1.90.0'"), 3)
+        ws = os.path.abspath(os.path.join(ROOT, ".."))
+        for ci_fast in (os.path.join(ws, "ci-parallel-816/.github/workflows/ci-fast.yml"),
+                        os.path.join(ROOT, ".github/workflows/ci-fast.yml")):
+            if os.path.exists(ci_fast):
+                with open(ci_fast) as fh:
+                    f = fh.read()
+                self.assertEqual(f.count("toolchain: '1.95.0'"), 1, ci_fast)
+                self.assertLess(f.index("toolchain: '1.95.0'"),
+                                f.index("rustsec/audit-check@"), ci_fast)
+    def test_shadow_frontend_playwright_installed(self):  # #2376 对齐一并锁
+        y = self._shadow()
+        full = y.split("  shadow-full:", 1)[1].split("  shadow-compare:", 1)[0]
+        self.assertIn("shadow-playwright-cache", full)
+        self.assertIn("playwright install --with-deps chromium", full)
+
+class CiFailure2379Data(unittest.TestCase):
+    # 影子 PR #3 第4次复检数据面:shadow-compare divergence=
+    # [frontend:ui, proxy:pool],fullFailed 含 security:scan(全量侧
+    # cargo-audit 安装失败)。三者均为增量/全量环境不对齐的结构性分歧,
+    # 不是同环境翻转的 flaky 证据;环境对齐由前端/#2380 并行线落地。
+    # 数据线修保真:子步原始结论随工件保留、聚合单源重算交叉核对、
+    # incomparable 与 cleanSample 口径,防下轮再把结构性分歧误读为漏跑/flaky。
+    def _plan(self, **kw):
+        plan = {"expectedJobs": [], "unconditionalJobs": ["secret-scan"],
+                "baseAvailable": True, "countsTowardShadowGraduation": True,
+                "fullRun": False}
+        plan.update(kw); return plan
+    def test_aggregate_preserves_sub_outcomes(self):
+        from shadow_collect import aggregate_sub_outcomes
+        out = aggregate_sub_outcomes({
+            "proxy:pool@0.27.0": "failure", "proxy:pool@0.28.1": "failure",
+            "security:trivy": "success", "security:pip-audit": "success",
+            "security:rust-audit": "failure", "frontend:ui": "failure"})
+        self.assertEqual(out["failed"], ["frontend:ui", "proxy:pool", "security:scan"])
+        self.assertEqual(out["subOutcomes"]["security:rust-audit"], "failure")
+        self.assertEqual(out["incomparable"], [])
+    def test_aggregate_incomparable_not_washed(self):
+        from shadow_collect import aggregate_sub_outcomes
+        out = aggregate_sub_outcomes({
+            "security:trivy": "success", "security:pip-audit": "skipped",
+            "security:rust-audit": "success",
+            "proxy:pool@0.27.0": "success", "proxy:pool@0.28.1": "success"})
+        self.assertNotIn("security:scan", out["ran"])
+        self.assertEqual(out["incomparable"], ["security:scan"])
+        self.assertIn("proxy:pool", out["ran"])
+    def test_collect_recompute_mismatch_invalid(self):
+        full = {"ran": ["frontend:ui"], "failed": [],
+                "subOutcomes": {"frontend:ui": "failure"}}
+        out = collect(self._plan(), {"secret-scan": "success"}, full)
+        self.assertFalse(out["valid"]); self.assertFalse(out["pass"])
+        self.assertEqual(out["fullFailed"], ["frontend:ui"])  # 以重算为准
+    def test_collect_clean_sample_requires_non_full_run(self):
+        full = {"ran": ["secret:scan"], "failed": [],
+                "subOutcomes": {"secret:scan": "success"}}
+        out = collect(self._plan(), {"secret-scan": "success"}, full)
+        self.assertTrue(out["pass"]); self.assertTrue(out["cleanSample"])
+        out2 = collect(self._plan(fullRun=True), {"secret-scan": "success"}, full)
+        self.assertTrue(out2["pass"]); self.assertFalse(out2["cleanSample"])
+    def test_workflow_aggregation_single_source(self):
+        y = open(os.path.join(ROOT, ".github/workflows/ci-incremental-shadow.yml")).read()
+        self.assertIn("from shadow_collect import aggregate_sub_outcomes", y)
+        self.assertIn("incomparable=", y)
+
+class CiFailure2378Security(unittest.TestCase):
+    # #2378: cargo-audit 例外只许两条限期条目,多加一条即红(防抑制扩散)。
+    def _audit_toml(self):
+        for cand in [os.path.join(ROOT, "rust/.cargo/audit.toml"),
+                     os.path.join(ROOT, "..", "ci-security-2378/rust/.cargo/audit.toml")]:
+            if os.path.exists(cand):
+                return open(cand).read()
+        self.fail("audit.toml 不存在(例外文件丢失)")
+    def test_audit_exceptions_exactly_two_timeboxed(self):
+        import re
+        t = self._audit_toml()
+        ids = re.findall(r'"(RUSTSEC-\d+-\d+)"', t.split("[advisories]",1)[1])
+        self.assertEqual(sorted(ids),
+                         ["RUSTSEC-2026-0459", "RUSTSEC-2026-0620"])
+        self.assertIn("review-by 2027-01-31", t)
+    def test_audit_toml_codeowners_covered(self):
+        co = open(os.path.join(ROOT, ".github/CODEOWNERS")).read()
+        self.assertIn("/rust/.cargo/", co)

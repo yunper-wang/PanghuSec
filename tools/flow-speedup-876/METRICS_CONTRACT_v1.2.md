@@ -79,3 +79,26 @@ fail-open，属 DevOps/全栈线并行返工；数据线提供其接线所需的
 - 既有面失败（前端 menu-fix spec、trivy zip CVE）与本优化无关，采集时
   按 job 结论如实记 failure 并标注既有面，不剔除、不重跑洗绿；flaky
   隔离须同 SHA 间歇证据，无证据不登记 quarantine。
+
+## 修订（#2379，影子 PR #3 第4次复检的数据口径）
+- 本 run 实测：compare valid=true、missed=[]、leakRate=0.0（measured，
+  分母 fullFailed=4）、selectionRate=1.0（改动面大、全量触发）、
+  divergence=[frontend:ui, proxy:pool]、pass=false。**不计干净毕业样本**：
+  全量触发对收窄无证明力，且分歧未清；leakRate=0 只证明本 run 未漏跑，
+  不构成漏选率达标（仍须 n≥30 干净样本+长官批准）。
+- 分歧定性：frontend:ui（全量侧漏装 Playwright 浏览器）、proxy:pool
+  （全量侧系统 Python+两版 httpx 共用环境 vs 增量 3.11 独立 job）、
+  security:scan 全量侧失败（cargo-audit 0.22.2 需 rustc≥1.95、全量 job
+  钉项目工具链 1.90 装不上）均为增量/全量**环境不对齐的结构性分歧**，
+  不是同环境同 SHA 翻转的 flaky 证据：不登记 quarantine、不重跑洗绿；
+  环境对齐（Playwright 同键缓存+安装、proxy 3.11+独立 venv、audit 专用
+  工具链 1.95.0）由并行线落地后，下轮同口径复测才可判真 flaky/真失败。
+- 数据保真（本线 #2379 落地）：full-results 工件新增 subOutcomes 原始
+  子步结论与 incomparable 列表；聚合单源 `shadow_collect.aggregate_sub_outcomes`，
+  shadow-compare 重算与 workflow 自报不一致即 valid=false；子步
+  skipped/cancelled 混杂的 suite 记 incomparable（不计 ran、不洗绿）。
+  compare 工件新增 cleanSample：pass 且无 incomparable 且 base 可用且
+  非 fullRun 才为干净毕业样本；采集表 45 列契约不变（新字段只进工件）。
+- 既有面失败如实记：rust:clippy nonminimal_bool、cargo-audit 两条
+  advisory（curve25519-dalek/libsqlite3-sys）为既有代码/依赖面，
+  采集不剔除；zip CVE 已由安全批次清零（trivy 0 命中）如实记。

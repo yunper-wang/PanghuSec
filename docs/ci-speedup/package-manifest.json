@@ -8,18 +8,23 @@
     "flow-speedup-875",
     "flow-speedup-876",
     "flow-809",
-    "ci-security-2269"
+    "ci-security-2269",
+    "ci-backend-2377",
+    "ci-security-2378"
   ],
   "layoutNotes": [
     "flow875 相对 import ../flow-speedup-826/speedup.mjs 靠 tools/ 下兄弟目录布局保持,不改代码",
     "ci-fast.yml/docker-publish.yml 整包版已锁全长 SHA+钉 Rust 1.90.0;docker-publish publish 仍仅 tag/dispatch+environment 审批,影子 PR 不触发推送",
     "README 入 docs/ci-speedup/ 避免覆盖仓库根 README",
     "推送=按 shipped 条目一次批量提交开 PR 影子,不合 main/不发版/不推镜像;是否合入另请长官拍板",
-    "ci-security-2269 为显式安全批次(#2269 zip 2.6.1->9.10.1 CVE 修复):rust/Cargo.lock+csai-server Cargo.toml/plugin.rs/workflow_packages.rs 以 main f4e0646 为基准最小改动,随影子 PR 复检,不静默改锁,合入另请长官拍板"
+    "ci-security-2269 为显式安全批次(#2269 zip 2.6.1->9.10.1 CVE 修复):rust/Cargo.lock+csai-server Cargo.toml/plugin.rs/workflow_packages.rs 以 main f4e0646 为基准最小改动,随影子 PR 复检,不静默改锁,合入另请长官拍板",
+    "ci-backend-2377 为后端批次(#2377 clippy -D warnings nonminimal_bool):coordination.rs 以 PR#3 分支为基准仅改布尔式一行(真值表等价),随影子 PR 复检,合入另请长官拍板",
+    "ci-security-2378 为显式安全批次(#2378 cargo-audit 两 advisory 限期例外+可达性审计):rust/.cargo/audit.toml 只忽略 RUSTSEC-2026-0620/0459,review-by 2027-01-31,CODEOWNERS 覆盖 /rust/.cargo/;sqlx0.9/工具链迁移与 qqbot ed25519^3 为后续批次,移除条件见 docs/ci-speedup/SECURITY-cargo-audit-2378.md"
   ],
   "existingRepoPaths": [
     "scripts/test-plugin-auth.sh",
-    "scripts/test_http_proxy_pool.py"
+    "scripts/test_http_proxy_pool.py",
+    "scripts/check_f1.py"
   ],
   "entries": [
     {
@@ -285,6 +290,24 @@
       "target": "docs/ci-speedup/SECURITY-zip-cve-2269.md",
       "ship": true,
       "note": "#2269 安全批次 zip CVE 修复"
+    },
+    {
+      "source": "ci-backend-2377/rust/crates/agent-runtime/src/coordination.rs",
+      "target": "rust/crates/agent-runtime/src/coordination.rs",
+      "ship": true,
+      "note": "#2377 后端批次 clippy nonminimal_bool 修复(布尔等价改写)"
+    },
+    {
+      "source": "ci-security-2378/rust/.cargo/audit.toml",
+      "target": "rust/.cargo/audit.toml",
+      "ship": true,
+      "note": "#2378 安全批次 cargo-audit 限期例外"
+    },
+    {
+      "source": "ci-security-2378/docs/ci-speedup/SECURITY-cargo-audit-2378.md",
+      "target": "docs/ci-speedup/SECURITY-cargo-audit-2378.md",
+      "ship": true,
+      "note": "#2378 安全批次 cargo-audit 限期例外"
     }
   ]
 }

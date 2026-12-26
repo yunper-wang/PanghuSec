@@ -135,23 +135,32 @@
   再登记；项 8（trivy zip CVE）为既有依赖漏洞，Cargo.lock 升级属
   安全线/长官定夺，不在本包静默改锁。7/8 未修前 CI 仍红、只挡最终交付。
 
-## #2267 返工（影子 PR #3 首跑 CI 失败项 7，前端线）
+## #2267 返工（前端 menu-fix 竞态，stage 记录恢复）
 - 失败项：Frontend UI shard 3/4 `tests/menu-fix.spec.mjs:8` 会话菜单
-  排版规范 1 failed / 45 passed（其余前端面 build&unit、UI 1/2/4、
-  npm audit、audit:api 均绿）。本地单跑与分片 3/4（51 项）全绿，
-  非产品回归，是测试竞态（flaky 机制已探针证实，非重跑洗绿）：
-  ①「归属项目：<长名>」项随 `/api/projects` 异步到达才进菜单，
-  原测试打开菜单后立即量测，CI 负载下该项未渲染时长文案项找不到；
-  探针延迟该接口 1.2s 复现：打开时菜单只有 4 项、无长名项，
-  1.5s 后才出现第 5 项。②点击后光标压在菜单项上时
-  `:hover`/`ui-active` 把背景染成 surface-hover（探针实测
-  `rgb(240,239,233)`），与「默认背景透明」断言冲突。
-- 修法（仅测试文件，断言强度不变、不加 retry/隔离）：
-  `web/frontend/tests/menu-fix.spec.mjs` 量测前先等长文案菜单项
-  可见、`data-pos=true` 定位完成；移开光标并 `expect.poll` 等
-  全部菜单项背景回到透明后再量测。整包新增此文件（相对 main
-  的既有文件改动），发布线批量 snapshot 须带上
-  `web/frontend/tests/menu-fix.spec.mjs`。
-- 验证（2026-12-26 本机）：延迟 `/api/projects` 1.5s 的克隆探针
-  修复后通过；`menu-fix.spec.mjs --repeat-each=3` 6/6 绿；
-  分片 3/4 全量 51/51 绿（修复前同口径，供对照）。
+  排版规范 1 failed / 45 passed。判定为测试竞态而非产品回归：
+  归属项目项随 `/api/projects` 异步渲染（延迟 1.2s 探针证实），
+  原测试打开菜单后立即量测；且光标悬停菜单项的 hover 背景
+  `rgb(240,239,233)` 与「背景透明」断言冲突。
+- 修法（仅测试文件，断言强度不变）：量测前等长文案菜单项可见、
+  等菜单 `data-pos=true` 定位完成、移开光标后 poll 等背景透明。
+- 验证：延迟探针通过、menu-fix repeat 6/6、分片 3/4 51/51；
+  第4次复检 UI shard 1/2/3/4 全绿，竞态修复生效。
+
+## #2379 返工（影子 PR #3 第4次复检 · 数据面）
+- 失败项 3/4（shadow-full fullFailed、shadow-compare divergence=
+  [frontend:ui, proxy:pool]）：定性为增量/全量环境不对齐的结构性分歧
+  （全量侧漏装 Playwright、proxy 系统 Python 共用环境、cargo-audit
+  需 rustc≥1.95 而全量 job 钉 1.90），非 flaky 证据，不隔离不洗绿；
+  环境对齐由前端/#2380 并行线落地（同键 Playwright 缓存+安装、
+  proxy 3.11+独立 venv、audit 专用工具链 1.95.0）。
+- 数据保真（本线）：full-results 新增 subOutcomes/incomparable，
+  聚合单源 `shadow_collect.aggregate_sub_outcomes` 且 compare 侧
+  重算交叉核对（不一致 valid=false）；compare 新增 cleanSample
+  （pass+无 incomparable+base 可用+非 fullRun）。本 run
+  selectionRate=1.0、leakRate=0 measured 但不计干净毕业样本，
+  口径见 flow-speedup-876 METRICS_CONTRACT #2379 修订。
+- 项 1 clippy / 项 2 cargo-audit advisory 为既有代码/依赖面，
+  后端/安全线处置，采集如实记不剔除；项 5/6 gate 连带红不改逻辑。
+- 验证：874 unittest 53/53、stage 83 OK（skipped=1）、876 校验+5/5、
+  manifest pass（50 条/47 shipped）；第4次复检子步复现
+  fullFailed=[frontend:ui, proxy:pool, rust:clippy, security:scan]。

@@ -1,6 +1,6 @@
 # 整包清单（#885 B4 定版，#918）
 
-整包 = 816+826+874+875+876+flow-809+ci-security-2269（#2269 显式安全批次：zip 2.6.1→9.10.1 CVE 修复，见 docs/ci-speedup/SECURITY-zip-cve-2269.md）。机器可读版 `package-manifest.json`，
+整包 = 816+826+874+875+876+flow-809+ci-security-2269+ci-security-2378（#2269 显式安全批次：zip 2.6.1→9.10.1 CVE 修复，见 docs/ci-speedup/SECURITY-zip-cve-2269.md）。机器可读版 `package-manifest.json`，
 完整性校验 `scripts/check_package_manifest.py --manifest package-manifest.json --workspace ~/workspace`（fail-closed）。
 推送阶段按 shipped 条目**一次批量提交**开 PR 影子，不逐文件操作；不合 main/不发版/不推镜像，合入另请长官拍板。
 
@@ -66,3 +66,6 @@
 | `ci-security-2269/rust/crates/csai-server/src/plugin.rs` | `rust/crates/csai-server/src/plugin.rs` | ✅ |
 | `ci-security-2269/rust/crates/csai-server/src/workflow_packages.rs` | `rust/crates/csai-server/src/workflow_packages.rs` | ✅ |
 | `ci-security-2269/docs/ci-speedup/SECURITY-zip-cve-2269.md` | `docs/ci-speedup/SECURITY-zip-cve-2269.md` | ✅ |
+| `ci-backend-2377/rust/crates/agent-runtime/src/coordination.rs` | `rust/crates/agent-runtime/src/coordination.rs` | ✅ |
+| `ci-security-2378/rust/.cargo/audit.toml` | `rust/.cargo/audit.toml` | ✅ |
+| `ci-security-2378/docs/ci-speedup/SECURITY-cargo-audit-2378.md` | `docs/ci-speedup/SECURITY-cargo-audit-2378.md` | ✅ |
