@@ -1,9 +1,8 @@
 name: Release
 
+# Manual only: pushing a tag must never publish a Release by itself.
+# Dispatch this workflow explicitly with an existing tag to publish.
 on:
-  push:
-    tags:
-      - 'v*.*.*'
   workflow_dispatch:
     inputs:
       tag:
@@ -103,3 +102,5 @@ jobs:
             fi
             gh "${CREATE_ARGS[@]}"
           fi
+# Manual only: pushing a tag must never publish a Release by itself.
+# Dispatch this workflow explicitly with an 
