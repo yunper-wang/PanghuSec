@@ -39,7 +39,7 @@ jobs:
         working-directory: ${{ matrix.directory }}
         run: npm audit --omit=dev --audit-level=high
 
-    audit-api:
+  audit-api:
     name: API contract audit (audit:api)
     runs-on: ubuntu-latest
     timeout-minutes: 15
