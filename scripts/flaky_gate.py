@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Flaky 隔离登记门禁（#816，返工 #834 与 flow-engine 定版统一）。
+
+单一定版口径（#818 B7 / #819 B5）：存量 cap<=10、隔离期 <=7 天、续期仅一次
+（renewals<=1 且须安全+测试双确认字段）、since<=today<expires、登记须附同 SHA
+间歇失败证据（evidence_url + intermittent=true，100% 稳定失败是回归不许隔离）、
+安全/认证类测试禁止隔离（或须 security_approved_by）、到期未处置 CI 直接红
+（恢复阻塞，不是只展示）。回门禁 = 修复 PR 同批删登记 + 连续 20 次通过证据；
+command 不得是 true/echo 等假跑命令。
+登记文件：.github/flaky-quarantine.json，格式 {"entries": [ {...}, ... ]}
+"""
+import json
+import subprocess
+import sys
+from datetime import date
+
+MAX_QUARANTINE_DAYS = 7
+QUARANTINE_CAP = 10
+MAX_RENEWALS = 1
+REQUIRED = ("id", "owner", "issue", "since", "expires", "reason", "command",
+            "evidence_url", "category")
+TRIVIAL_COMMANDS = {"true", "echo", "exit", ":"}
+# 封闭枚举（#835 R4，与 flow-engine 同表）：归一化小写后不在表内直接拒绝，
+# 'Security' 归一为 security 仍禁隔离，'authentication' 等同义词不映射、按未知拒绝。
+CATEGORIES = {"general", "security", "auth", "ui", "integration", "unit", "performance"}
+FORBIDDEN_CATEGORIES = {"security", "auth"}
+
+
+def _is_trivial_wrapped(cmd):
+    """bash -c true / sh -c 'exit 0' / python3 -c pass 等包装假跑（#843 Nit）。"""
+    parts = [str(c) for c in cmd]
+    head = parts[0].split("/")[-1] if parts else ""
+    if head in ("bash", "sh", "zsh") and len(parts) >= 3 and parts[1] == "-c":
+        body = parts[2].strip().strip(";").strip()
+        return body in TRIVIAL_COMMANDS or body in ("exit 0", "true;true")
+    if head.startswith("python") and len(parts) >= 3 and parts[1] == "-c":
+        return parts[2].strip() in ("pass", "", "exit(0)", "sys.exit(0)")
+    return False
+
+
+def load(path):
+    with open(path, encoding="utf-8") as f:
+        data = json.load(f)
+    entries = data.get("entries")
+    if not isinstance(entries, list):
+        raise ValueError("登记文件必须含 entries 数组")
+    return entries
+
+
+def validate(entries, today=None):
+    today = today or date.today()
+    errors, seen = [], set()
+    if len(entries) > QUARANTINE_CAP:
+        errors.append(f"quarantine 存量 {len(entries)} 超上限 {QUARANTINE_CAP}，冻结新增先修存量")
+    for e in entries:
+        eid = e.get("id", "<missing id>")
+        for field in REQUIRED:
+            if not e.get(field):
+                errors.append(f"{eid}: 缺字段 {field}")
+        if eid in seen:
+            errors.append(f"{eid}: id 重复")
+        seen.add(eid)
+        if e.get("intermittent") is not True:
+            errors.append(f"{eid}: 须 intermittent=true 并附同 SHA 间歇失败证据（稳定失败是回归，不许隔离）")
+        category = e.get("category")
+        norm_category = category.strip().lower() if isinstance(category, str) else ""
+        if norm_category not in CATEGORIES:
+            errors.append(f"{eid}: 未知类别 {category!r} 拒绝（封闭枚举 {sorted(CATEGORIES)}，同义词不映射）")
+        elif norm_category in FORBIDDEN_CATEGORIES and not e.get("security_approved_by"):
+            errors.append(f"{eid}: 安全/认证类测试禁止隔离（或须 security_approved_by）")
+        renewals = e.get("renewals", 0)
+        # bool 是 int 子类，True 不得冒充 renewals=1（#843 Nit）
+        if isinstance(renewals, bool) or not isinstance(renewals, int) or renewals < 0 or renewals > MAX_RENEWALS:
+            errors.append(f"{eid}: renewals 必须是 0..{MAX_RENEWALS}（续期仅一次）")
+        elif renewals == 1 and not (e.get("renewal_approved_by_security")
+                                    and e.get("renewal_approved_by_test")):
+            errors.append(f"{eid}: 续期须安全+测试双确认字段")
+        cmd = e.get("command")
+        if not isinstance(cmd, list) or not cmd:
+            errors.append(f"{eid}: command 必须是非空数组")
+        elif str(cmd[0]).split("/")[-1] in TRIVIAL_COMMANDS or _is_trivial_wrapped(cmd):
+            errors.append(f"{eid}: command 不得是 true/echo 等假跑命令（含 bash -c true / python3 -c pass 包装）")
+        try:
+            since = date.fromisoformat(e["since"])
+            expires = date.fromisoformat(e["expires"])
+        except (KeyError, ValueError, TypeError):
+            errors.append(f"{eid}: since/expires 必须是 YYYY-MM-DD")
+            continue
+        if since > today:
+            errors.append(f"{eid}: since {since} 在未来，不许预登记永久隔离")
+        if expires <= today:
+            errors.append(f"{eid}: 已于 {expires} 到期，必须立即修复回门禁或删除测试"
+                          f"（owner={e.get('owner')}, issue={e.get('issue')}）")
+        if (expires - since).days > MAX_QUARANTINE_DAYS:
+            errors.append(f"{eid}: 隔离期 {(expires - since).days} 天超过上限 {MAX_QUARANTINE_DAYS} 天")
+        if (expires - today).days > MAX_QUARANTINE_DAYS:
+            errors.append(f"{eid}: 距到期 {(expires - today).days} 天超过上限 {MAX_QUARANTINE_DAYS} 天")
+    return errors
+
+
+def main(argv):
+    if len(argv) != 3 or argv[1] not in ("check", "run"):
+        print(__doc__)
+        return 2
+    entries = load(argv[2])
+    errors = validate(entries)
+    if errors:
+        print("flaky 隔离登记不合格（到期/超期恢复阻塞，gate 红）：")
+        for err in errors:
+            print(f"  - {err}")
+        return 1
+    if argv[1] == "check":
+        print(f"flaky 隔离登记合格：{len(entries)} 条在隔离（cap {QUARANTINE_CAP}，均未到期）")
+        return 0
+    # run：非门禁执行，逐条留痕；任一失败只报告不冒充绿（job 本身 continue-on-error）
+    failed = 0
+    for e in entries:
+        print(f"[quarantine] {e['id']} owner={e['owner']} expires={e['expires']}: {' '.join(e['command'])}")
+        rc = subprocess.run(e["command"]).returncode
+        print(f"[quarantine] {e['id']} exit={rc}")
+        failed += rc != 0
+    print(f"隔离区共 {len(entries)} 条，失败 {failed} 条（非门禁，不计入绿）")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
