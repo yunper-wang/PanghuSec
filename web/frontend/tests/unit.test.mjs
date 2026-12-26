@@ -1189,6 +1189,22 @@ describe('v3: 任务域覆盖与品牌键迁移', () => {
     assert.ok(read('../src/pages/vulnerabilities/detail.jsx')
       .includes("'panghusec-retest-autosend'"));
   });
+  test('i18n 用户可见文案零 CSAI/CyberStrike 残留（M1 品牌清零首批）', () => {
+    // 只查词条值，不查键名：backToCSAI 等内部键的改名归旧键直删批，
+    // 与后端/协议耦合的 csai-plugin.yaml、.csapkg.zip 文件名亦不在此列。
+    const collect = node => {
+      if (typeof node === 'string') return [node];
+      if (Array.isArray(node)) return node.flatMap(collect);
+      if (node && typeof node === 'object') return Object.values(node).flatMap(collect);
+      return [];
+    };
+    for (const locale of ['zh-CN', 'en-US', 'ru-RU', 'ar-SA']) {
+      const bundle = JSON.parse(readFileSync(
+        new URL(`../../static/i18n/${locale}.json`, import.meta.url), 'utf8'));
+      const hits = collect(bundle).filter(v => /\bCSAI\b|CyberStrike/.test(v));
+      assert.deepEqual(hits, [], `${locale} 仍有用户可见旧名: ${hits[0] ?? ''}`);
+    }
+  });
 });
 
 /* ---- v3 列表模式纯函数层（子任务 #19） ---- */
