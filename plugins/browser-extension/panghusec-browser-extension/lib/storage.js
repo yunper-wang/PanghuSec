@@ -42,11 +42,40 @@ function storageRemove(store, keys) {
   });
 }
 
+// M5 埋点：旧键实际存在才计数+弃用日志（只查键存在性，值不读不记）。
+// 计数位置：globalThis.__panghusecLegacyContractHits[surface]，供 M6 报表读取；
+// 日志格式统一 M6：PANGHU_DEPRECATION v=1 item=legacy-extension-token-purge。
+function recordLegacyContractHit(surface, action) {
+  const hits = globalThis.__panghusecLegacyContractHits
+    || (globalThis.__panghusecLegacyContractHits = {});
+  hits[surface] = (hits[surface] || 0) + 1;
+  if (typeof console !== 'undefined') {
+    console.info(`PANGHU_DEPRECATION v=1 ts=${Math.floor(Date.now() / 1000)} item=legacy-extension-token-purge detail=${action}`);
+  }
+}
+
+function storageHasAny(store, keys) {
+  return new Promise((resolve) => {
+    try {
+      store.get(keys, (data) => {
+        resolve(!!data && keys.some((key) => Object.prototype.hasOwnProperty.call(data, key)));
+      });
+    } catch (_) {
+      resolve(false);
+    }
+  });
+}
+
 async function purgeLegacyTokenKeys() {
   const sessionStore = chrome.storage.session || chrome.storage.local;
-  await storageRemove(chrome.storage.local, LEGACY_TOKEN_KEYS);
-  if (sessionStore !== chrome.storage.local) {
-    await storageRemove(sessionStore, LEGACY_TOKEN_KEYS);
+  const stores = sessionStore === chrome.storage.local
+    ? [chrome.storage.local]
+    : [chrome.storage.local, sessionStore];
+  for (const store of stores) {
+    if (await storageHasAny(store, LEGACY_TOKEN_KEYS)) {
+      recordLegacyContractHit('extension_token_storage_key', 'purge');
+    }
+    await storageRemove(store, LEGACY_TOKEN_KEYS);
   }
 }
 
