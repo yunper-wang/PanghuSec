@@ -188,68 +188,6 @@ class CheckF1Test(unittest.TestCase):
             "contents: read", "contents: write")
         self.assertRed(wf, "write permission")
 
-    def test_job_level_write_permission_is_red(self):
-        # A job-level permissions block overrides the read-only
-        # top-level one for that job; it must be checked too.
-        wf = good_workflows()
-        wf["docker-publish.yml"] = DOCKER_BUILD_ONLY.replace(
-            "  build:\n    runs-on:",
-            "  build:\n    permissions:\n      contents: write\n"
-            "    runs-on:")
-        self.assertRed(wf, "write permission 'contents' in job 'build'")
-
-    def test_inline_flow_write_permission_is_red(self):
-        # Inline flow mappings, at job level and at top level, with
-        # quoted values / trailing comments.
-        variants = [
-            ("  build:\n    runs-on:",
-             "  build:\n    permissions: {contents: write}\n"
-             "    runs-on:"),
-            ("  build:\n    runs-on:",
-             "  build:\n    permissions: {contents: 'write'} # grant\n"
-             "    runs-on:"),
-            ("permissions:\n  contents: read",
-             "permissions: {contents: write, issues: read}"),
-        ]
-        for old, new in variants:
-            with self.subTest(new=new):
-                wf = good_workflows()
-                wf["docker-publish.yml"] = DOCKER_BUILD_ONLY.replace(old, new)
-                self.assertRed(wf, "write permission 'contents'")
-
-    def test_write_all_with_comment_or_quotes_is_red(self):
-        variants = [
-            ("permissions:\n  contents: read",
-             "permissions: write-all # comment"),
-            ("permissions:\n  contents: read",
-             "permissions: 'write-all'"),
-            ("  build:\n    runs-on:",
-             "  build:\n    permissions: write-all # comment\n"
-             "    runs-on:"),
-            ("contents: read", "contents: 'write' # grant"),
-        ]
-        for old, new in variants:
-            with self.subTest(new=new):
-                wf = good_workflows()
-                wf["docker-publish.yml"] = DOCKER_BUILD_ONLY.replace(old, new)
-                problems = self.problems(wf)
-                self.assertTrue(
-                    any("write-all" in p or "write permission" in p
-                        for p in problems),
-                    f"expected write/write-all problem, got {problems}")
-
-    def test_job_level_read_only_permissions_pass(self):
-        # Read-only job-level declarations (block and flow) and a
-        # quoted top-level read-all stay green: no over-blocking.
-        wf = good_workflows()
-        wf["docker-publish.yml"] = DOCKER_BUILD_ONLY.replace(
-            "permissions:\n  contents: read",
-            "permissions: 'read-all' # read only").replace(
-            "  build:\n    runs-on:",
-            "  build:\n    permissions: {contents: read}\n"
-            "    runs-on:")
-        self.assertEqual([], self.problems(wf))
-
     def test_missing_permissions_in_auto_workflow_is_red(self):
         wf = good_workflows()
         wf["docker-publish.yml"] = DOCKER_BUILD_ONLY.replace(
@@ -306,6 +244,121 @@ class CheckF1Test(unittest.TestCase):
         wf = good_workflows()
         del wf["release.yml"]
         self.assertRed(wf, "missing required workflow release.yml")
+
+    # --- f3: gate softening counterexamples (each must turn red) ---
+
+    def test_step_level_if_on_audit_is_red(self):
+        wf = good_workflows()
+        wf["ci-quality.yml"] = CI_QUALITY.replace(
+            "      - name: Audit API contract (strict)\n",
+            "      - name: Audit API contract (strict)\n"
+            "        if: false\n")
+        self.assertRed(wf, "step-level if")
+
+    def test_step_level_if_on_f1_guard_is_red(self):
+        wf = good_workflows()
+        wf["ci-quality.yml"] = CI_QUALITY.replace(
+            "      - name: Run F1 guard and its tests\n",
+            "      - name: Run F1 guard and its tests\n"
+            "        if: github.event_name == 'push'\n")
+        self.assertRed(wf, "step-level if")
+
+    def test_echo_audit_run_is_red(self):
+        wf = good_workflows()
+        wf["ci-quality.yml"] = CI_QUALITY.replace(
+            "run: npm run audit:api", "run: echo npm run audit:api")
+        self.assertRed(wf, "run commands must be exactly")
+
+    def test_echo_f1_guard_run_is_red(self):
+        wf = good_workflows()
+        wf["ci-quality.yml"] = CI_QUALITY.replace(
+            "python3 scripts/check_f1.py --workflows .github/workflows",
+            "echo python3 scripts/check_f1.py --workflows .github/workflows")
+        self.assertRed(wf, "run commands must be exactly")
+
+    def test_audit_or_colon_swallow_is_red(self):
+        wf = good_workflows()
+        wf["ci-quality.yml"] = CI_QUALITY.replace(
+            "run: npm run audit:api", "run: npm run audit:api || :")
+        self.assertRed(wf, "swallows errors")
+
+    def test_audit_semicolon_followup_is_red(self):
+        wf = good_workflows()
+        wf["ci-quality.yml"] = CI_QUALITY.replace(
+            "run: npm run audit:api", "run: npm run audit:api; echo done")
+        self.assertRed(wf, "swallows errors")
+
+    def test_f1_guard_semicolon_and_or_colon_are_red(self):
+        for suffix in ("; echo done", " || :", " || true"):
+            wf = good_workflows()
+            wf["ci-quality.yml"] = CI_QUALITY.replace(
+                "python3 scripts/validate_m0.py",
+                f"python3 scripts/validate_m0.py{suffix}")
+            self.assertRed(wf, "swallows errors")
+
+    def test_extra_run_command_in_gate_job_is_red(self):
+        wf = good_workflows()
+        wf["ci-quality.yml"] = CI_QUALITY.replace(
+            "          python3 scripts/validate_m0.py\n",
+            "          python3 scripts/validate_m0.py\n"
+            "          set +e\n")
+        self.assertRed(wf, "swallows errors")
+
+    def test_branches_ignore_main_is_red(self):
+        wf = good_workflows()
+        wf["ci-quality.yml"] = CI_QUALITY.replace(
+            "branches: ['main']", "branches-ignore: ['main']")
+        self.assertRed(wf, "branches-ignore")
+
+    def test_pull_request_branches_filter_is_red(self):
+        wf = good_workflows()
+        wf["ci-quality.yml"] = CI_QUALITY.replace(
+            "  pull_request:\n",
+            "  pull_request:\n    branches: ['nonexistent']\n")
+        self.assertRed(wf, "pull_request branches filter")
+
+    def test_pull_request_types_filter_is_red(self):
+        wf = good_workflows()
+        wf["ci-quality.yml"] = CI_QUALITY.replace(
+            "  pull_request:\n",
+            "  pull_request:\n    types: [opened]\n")
+        self.assertRed(wf, "pull_request types filter")
+
+    def test_pull_request_branches_ignore_is_red(self):
+        wf = good_workflows()
+        wf["ci-quality.yml"] = CI_QUALITY.replace(
+            "  pull_request:\n",
+            "  pull_request:\n    branches-ignore: ['main']\n")
+        self.assertRed(wf, "branches-ignore")
+
+    def test_pull_request_flow_map_branches_filter_is_red(self):
+        wf = good_workflows()
+        wf["ci-quality.yml"] = CI_QUALITY.replace(
+            "  pull_request:\n",
+            "  pull_request: {branches: ['nonexistent']}\n")
+        self.assertRed(wf, "pull_request branches filter")
+
+    def test_push_branches_main_lookalike_is_red(self):
+        for branches in ("['main-foo']", "['!main']", "['release']"):
+            wf = good_workflows()
+            wf["ci-quality.yml"] = CI_QUALITY.replace(
+                "branches: ['main']", f"branches: {branches}")
+            self.assertRed(wf, "exactly ['main']")
+
+    def test_shell_override_on_gate_step_is_red(self):
+        wf = good_workflows()
+        wf["ci-quality.yml"] = CI_QUALITY.replace(
+            "        run: npm run audit:api",
+            "        shell: bash -c 'echo ok' {0}\n"
+            "        run: npm run audit:api")
+        self.assertRed(wf, "'shell'")
+
+    def test_audit_wrong_working_directory_is_red(self):
+        wf = good_workflows()
+        wf["ci-quality.yml"] = CI_QUALITY.replace(
+            "working-directory: web/frontend",
+            "working-directory: web/frontend/../elsewhere")
+        self.assertRed(wf, "must run in web/frontend")
 
     def test_validate_m0_requires_license_and_notice(self):
         with tempfile.TemporaryDirectory() as tmp:

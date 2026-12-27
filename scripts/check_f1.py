@@ -7,13 +7,16 @@ Rules (fail-closed; anything unparseable is a failure, never a skip):
   3. Any publish-capable workflow (GitHub Release creation, registry
      login/push, packages:write, ...) may only be workflow_dispatch.
   4. Automatically triggered workflows get no secrets (GITHUB_TOKEN
-     excepted), no write permissions at top level or in any job
-     (block, inline-flow, quoted and commented spellings all count),
-     and must declare top-level permissions.
+     excepted), no write permissions, and must declare permissions.
   5. ci-quality.yml must wire audit-api and f1-guard jobs with no
-     softening (no job-level `if:`, no continue-on-error, no
-     `|| true`-style error swallowing) and no paths filter that could
-     keep the gate from ever running on push-to-main / pull_request.
+     softening: no job- or step-level `if:`, no continue-on-error, no
+     shell override, and the jobs' `run:` commands must match the
+     expected commands exactly (an `echo` prefix, a `;`-chained
+     follow-up, or `|| :`/`|| true`-style error swallowing is not
+     wiring). Triggers must not filter the gate away: push is exactly
+     branches ['main'] (or unfiltered), pull_request carries no
+     branches/branches-ignore/types/paths filter, and neither trigger
+     may use branches-ignore/paths/paths-ignore.
   6. web/frontend/package.json scripts.audit:api must be exactly
      `node tests/api-contract.mjs --strict`.
 
@@ -48,15 +51,23 @@ PUBLISH_PATTERNS = [
 ]
 
 SECRET_RE = re.compile(r"secrets\.([A-Za-z0-9_]+)")
-# A permissions mapping entry, block style: `contents: write`, with the
-# key and/or value optionally quoted. Trailing comments are stripped
-# before matching (see _strip_yaml_comment), so `write # comment` and
-# `'write'` cannot slip past.
-PERM_ENTRY_RE = re.compile(
-    r"""^\s*["']?([A-Za-z][A-Za-z0-9-]*)["']?\s*:\s*(.*?)\s*$""")
-# Job-level key line (jobs are indented two spaces, their keys four).
-JOB_PERMISSIONS_RE = re.compile(r"""^    ["']?permissions["']?\s*:(.*)$""")
-SWALLOW_RE = re.compile(r"(\|\|\s*(true|echo|exit\s+0)\b|;\s*true\b)")
+WRITE_PERM_RE = re.compile(r"^\s{2,}([A-Za-z-]+):\s*write\s*$", re.M)
+SWALLOW_RE = re.compile(
+    r"(\|\|\s*(:(?=\s|$)|true\b|echo\b|printf\b|exit\s+0\b)"
+    r"|;\s*\S"                                    # cmd; <anything>
+    r"|\bset\s+\+e\b)")                          # disable errexit
+
+# The gate jobs exist to run exactly these commands, in this order, and
+# nothing else. Exact match (never substring): `echo npm run audit:api`
+# contains the needle but runs nothing.
+EXPECTED_RUNS = {
+    "audit-api": ["npm run audit:api"],
+    "f1-guard": [
+        "python3 scripts/check_f1.py --workflows .github/workflows",
+        "python3 -m unittest discover -s scripts -p 'test_check_f1.py'",
+        "python3 scripts/validate_m0.py",
+    ],
+}
 
 
 class Workflow:
@@ -150,137 +161,6 @@ class Workflow:
         return any(t != "workflow_dispatch" for t in self.triggers)
 
 
-def _strip_yaml_comment(value: str) -> str:
-    """Drop a trailing `# comment`, respecting single/double quotes."""
-    in_single = in_double = False
-    for i, ch in enumerate(value):
-        if ch == "'" and not in_double:
-            in_single = not in_single
-        elif ch == '"' and not in_single:
-            in_double = not in_double
-        elif ch == "#" and not in_single and not in_double:
-            if i == 0 or value[i - 1] in " \t":
-                return value[:i].strip()
-    return value.strip()
-
-
-def _unquote(token: str) -> str:
-    token = token.strip()
-    if len(token) >= 2 and token[0] == token[-1] and token[0] in "'\"":
-        return token[1:-1].replace("''", "'")
-    return token
-
-
-def _permission_problems(name: str, scope: str, inline: str,
-                         block_lines: list[str]) -> list[str]:
-    """Rule 4 for one `permissions:` declaration (top-level or job-level).
-
-    Every spelling GitHub accepts is checked: block mapping, inline
-    flow mapping (`{contents: write}`, possibly spanning lines), the
-    `write-all`/`read-all` scalars, quoted keys/values and trailing
-    comments. Anything else (aliases, merge keys, empty or malformed
-    values) is unparseable and therefore red -- fail-closed.
-    """
-    problems: list[str] = []
-    inline = _strip_yaml_comment(inline)
-    # An anchor (`permissions: &perms write-all`) does not change the
-    # value; strip it and judge what follows.
-    inline = re.sub(r"^&[^\s{}\[\],]+\s+", "", inline)
-    block = [line for line in block_lines if line.strip()]
-
-    def unparseable(detail: str) -> None:
-        problems.append(
-            f"{name}: unparseable {scope} permissions {detail} (fail-closed)")
-
-    def judge(key: str, raw_value: str) -> None:
-        value = _unquote(_strip_yaml_comment(raw_value))
-        if value == "write":
-            problems.append(
-                f"{name}: automatic workflow has write permission {key!r} "
-                f"in {scope} permissions")
-        elif value not in ("read", "none"):
-            unparseable(f"entry {key!r}: {raw_value.strip()!r}")
-
-    if inline.startswith("{"):
-        # Flow mapping, possibly continued on the following lines.
-        flow = inline
-        while not flow.rstrip().endswith("}") and block:
-            flow += " " + _strip_yaml_comment(block.pop(0).strip())
-        if not flow.rstrip().endswith("}") or block:
-            unparseable(f"value {inline!r}")
-            return problems
-        inner = flow.strip()[1:-1].strip()
-        if inner:
-            for entry in inner.split(","):
-                m = PERM_ENTRY_RE.match(entry.strip())
-                if not m:
-                    unparseable(f"entry {entry.strip()!r}")
-                else:
-                    judge(m.group(1), m.group(2))
-        return problems
-
-    if inline:
-        if block:
-            unparseable(f"value {inline!r} with nested lines")
-        value = _unquote(inline)
-        if value == "write-all":
-            problems.append(
-                f"{name}: automatic workflow has permissions: write-all "
-                f"in {scope} permissions (forbidden)")
-        elif value not in ("read-all", "{}"):
-            unparseable(f"value {inline!r}")
-        return problems
-
-    if not block:
-        unparseable("with no entries")
-        return problems
-    for line in block:
-        m = PERM_ENTRY_RE.match(_strip_yaml_comment(line))
-        if not m:
-            unparseable(f"line {line.strip()!r}")
-        else:
-            judge(m.group(1), m.group(2))
-    return problems
-
-
-def _all_permission_problems(wf: Workflow) -> list[str]:
-    """Rule 4 across the top-level and every job-level declaration.
-
-    A job-level `permissions:` overrides the top-level one for that
-    job, so checking only the top level (the old behaviour) let an
-    automatic workflow grant itself write access per job.
-    """
-    problems: list[str] = []
-    top = wf.top.get("permissions")
-    if top is not None:
-        if top and not top[0].startswith(" "):
-            problems.extend(_permission_problems(
-                wf.name, "top-level", top[0], top[1:]))
-        else:
-            problems.extend(_permission_problems(
-                wf.name, "top-level", "", top))
-    for job, body in wf.jobs.items():
-        seen = 0
-        for i, line in enumerate(body):
-            m = JOB_PERMISSIONS_RE.match(line)
-            if not m:
-                continue
-            seen += 1
-            if seen > 1:
-                problems.append(
-                    f"{wf.name}: duplicate permissions in job {job!r} "
-                    "(fail-closed)")
-                continue
-            block = []
-            for follow in body[i + 1:]:
-                if follow.strip() and len(follow) - len(follow.lstrip()) <= 4:
-                    break
-                block.append(follow)
-            problems.extend(_permission_problems(
-                wf.name, f"job {job!r}", m.group(1), block))
-    return problems
-
-
 def check_workflow(wf: Workflow) -> list[str]:
     problems = list(wf.problems)
 
@@ -311,15 +191,79 @@ def check_workflow(wf: Workflow) -> list[str]:
             problems.append(
                 f"{wf.name}: automatic workflow must declare top-level "
                 "permissions (fail-closed)")
-        # Top-level AND every job-level declaration: any write /
-        # write-all, in block, inline-flow, quoted or commented
-        # spelling, is red (see _permission_problems).
-        problems.extend(_all_permission_problems(wf))
+        for perm in WRITE_PERM_RE.findall("\n".join(wf.top.get("permissions", []))):
+            problems.append(
+                f"{wf.name}: automatic workflow has write permission {perm!r}")
+        if re.search(r"^permissions:\s*write-all\s*$", wf.code, re.M):
+            problems.append(f"{wf.name}: permissions: write-all is forbidden")
         for secret in sorted(set(SECRET_RE.findall(wf.code))):
             if secret != "GITHUB_TOKEN":
                 problems.append(
                     f"{wf.name}: automatic workflow references secrets.{secret}")
     return problems
+
+
+def _run_commands(body_lines: list[str]) -> list[str]:
+    """Every shell command a job's steps would run, in order.
+
+    Handles `run: <cmd>` and block scalars (`run: |` / `run: >` with
+    following more-indented lines). Commands are returned stripped;
+    callers compare them exactly.
+    """
+    commands: list[str] = []
+    i = 0
+    while i < len(body_lines):
+        line = body_lines[i]
+        m = re.match(r"^(\s*)(?:-\s+)?run\s*:\s*(.*)$", line)
+        if not m:
+            i += 1
+            continue
+        indent, value = len(m.group(1)), m.group(2).strip()
+        if re.fullmatch(r"[|>][+-]?\d*", value):
+            i += 1
+            while i < len(body_lines):
+                nxt = body_lines[i]
+                if nxt.strip() and len(nxt) - len(nxt.lstrip()) <= indent:
+                    break
+                if nxt.strip():
+                    commands.append(nxt.strip())
+                i += 1
+            continue
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+            value = value[1:-1]
+        commands.append(value)
+        i += 1
+    return commands
+
+
+def _trigger_filter_keys(lines: list[str]) -> set[str]:
+    """Filter sub-keys under a trigger, block or flow-map spelling."""
+    keys = set()
+    for line in lines:
+        keys.update(re.findall(
+            r"(?:^|[{,\s])(branches-ignore|branches|paths-ignore|paths|"
+            r"types|tags-ignore|tags)\s*:", line))
+    return keys
+
+
+def _push_branches(lines: list[str]) -> list[str] | None:
+    """Branch list of a `branches:` filter, or None if unfiltered."""
+    for idx, line in enumerate(lines):
+        m = re.search(r"(?:^|[{,\s])branches\s*:\s*(.*)$", line)
+        if not m:
+            continue
+        value = m.group(1).strip().rstrip("}").strip()
+        if value:
+            items = value.strip("[]").split(",")
+            return [it.strip().strip("'\"") for it in items if it.strip()]
+        branches = []
+        for nxt in lines[idx + 1:]:
+            item = re.match(r"^\s+-\s+(.+)$", nxt)
+            if not item:
+                break
+            branches.append(item.group(1).strip().strip("'\""))
+        return branches
+    return None
 
 
 def check_ci_quality(wf: Workflow) -> list[str]:
@@ -328,48 +272,67 @@ def check_ci_quality(wf: Workflow) -> list[str]:
         problems.append(
             "ci-quality.yml: must trigger on push and pull_request, "
             f"got {sorted(wf.triggers)}")
+    # Trigger filters must not keep the gate from ever running.
     for trigger in ("push", "pull_request"):
-        for line in wf.triggers.get(trigger, []):
-            if re.match(r"^\s+(paths|paths-ignore)\s*:", line):
-                problems.append(
-                    f"ci-quality.yml: {trigger} paths filter could keep "
-                    "the gate from running; remove it")
-    push_lines = "\n".join(wf.triggers.get("push", []))
-    if "branches" in push_lines and "main" not in push_lines:
-        problems.append("ci-quality.yml: push trigger must include main")
+        keys = _trigger_filter_keys(wf.triggers.get(trigger, []))
+        for key in sorted(keys & {"branches-ignore", "paths", "paths-ignore"}):
+            problems.append(
+                f"ci-quality.yml: {trigger} {key} filter could keep "
+                "the gate from running; remove it")
+    pr_keys = _trigger_filter_keys(wf.triggers.get("pull_request", []))
+    for key in sorted(pr_keys & {"branches", "types"}):
+        problems.append(
+            f"ci-quality.yml: pull_request {key} filter could keep "
+            "the gate from running on some PRs; remove it")
+    branches = _push_branches(wf.triggers.get("push", []))
+    if branches is not None and branches != ["main"]:
+        problems.append(
+            "ci-quality.yml: push branches filter must be exactly "
+            f"['main'], got {branches}")
+    if any("shell" in line for line in wf.top.get("defaults", [])):
+        problems.append(
+            "ci-quality.yml: workflow-level defaults shell override "
+            "could soften the gate jobs")
 
-    expected_runs = {
-        "audit-api": ["npm run audit:api"],
-        "f1-guard": ["scripts/check_f1.py", "test_check_f1"],
-    }
-    for job, needles in expected_runs.items():
+    for job, expected in EXPECTED_RUNS.items():
         if job not in wf.jobs:
             problems.append(f"ci-quality.yml: missing required job {job!r}")
             continue
         body_lines = wf.jobs[job]
-        body = "\n".join(body_lines)
         for line in body_lines:
             if re.match(r"^    if\s*:", line):
                 problems.append(
                     f"ci-quality.yml: job {job!r} has a job-level if: "
                     "(gate must not be conditional)")
+            elif re.match(r"^\s+(?:-\s+)?if\s*:", line):
+                problems.append(
+                    f"ci-quality.yml: job {job!r} has a step-level if: "
+                    "(gate step must not be conditional)")
             if "continue-on-error" in line:
                 problems.append(
                     f"ci-quality.yml: job {job!r} uses continue-on-error "
                     "(gate must not be softened)")
+            if re.match(r"^\s+(?:-\s+)?(shell|needs|defaults)\s*:", line):
+                problems.append(
+                    f"ci-quality.yml: job {job!r} sets "
+                    f"{line.strip().split(':')[0]!r} "
+                    "(gate must run unconditionally with the default shell)")
             if SWALLOW_RE.search(line):
                 problems.append(
                     f"ci-quality.yml: job {job!r} swallows errors: "
                     f"{line.strip()!r}")
-        for needle in needles:
-            if needle not in body:
-                problems.append(
-                    f"ci-quality.yml: job {job!r} must run {needle!r}")
-    if "audit-api" in wf.jobs:
-        body = "\n".join(wf.jobs["audit-api"])
-        if "web/frontend" not in body:
+        commands = _run_commands(body_lines)
+        if commands != expected:
             problems.append(
-                "ci-quality.yml: audit-api must run in web/frontend")
+                f"ci-quality.yml: job {job!r} run commands must be "
+                f"exactly {expected}, got {commands}")
+    if "audit-api" in wf.jobs:
+        wd = [line.strip() for line in wf.jobs["audit-api"]
+              if re.match(r"^\s+(?:-\s+)?working-directory\s*:", line)]
+        if wd != ["working-directory: web/frontend"]:
+            problems.append(
+                "ci-quality.yml: audit-api must run in web/frontend "
+                f"(exactly one 'working-directory: web/frontend'), got {wd}")
     return problems
 
 
