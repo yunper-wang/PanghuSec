@@ -76,7 +76,7 @@ knowledge:
     max_retries: 3
     retry_delay_ms: 1000
     chunk_strategy: markdown_then_recursive
-    request_timeout_seconds: 120
+    request_timeout_seconds: 10
     prefer_source_file: false
     batch_size: 10
     sub_indexes: []
@@ -163,7 +163,7 @@ knowledge:
 
 - 检查 embedding API Key、模型名、base_url。
 - 降低 `batch_size`。
-- 增大 `request_timeout_seconds`。
+- `request_timeout_seconds` 单次请求上限 10 秒（连接上限 5 秒），调大不会生效；远程端点未填 `api_key` 会直接报错，离线可留空 `base_url` 或设 `provider: local`。
 - 查看服务日志中的 400/401/429/5xx。
 
 检索为空：

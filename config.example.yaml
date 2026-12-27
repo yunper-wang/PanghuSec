@@ -510,12 +510,12 @@ knowledge:
     # 建议值：200 次/分钟≈300ms, 100 次/分钟≈600ms
 
     # 重试配置
-    max_retries: 3 # 最大重试次数（默认 3），遇到速率限制或服务器错误时自动重试
+    max_retries: 3 # 最大重试次数（默认 3），仅 429/5xx 自动重试；连接失败/超时/其他 4xx 快速失败不重试
     retry_delay_ms: 1000 # 重试间隔毫秒数（默认 1000），每次重试会递增延迟
     # 分块策略（Rust 索引器）：markdown_then_recursive = 先按 Markdown 标题切再递归；recursive = 仅递归切分。留空时程序内默认 markdown_then_recursive
     chunk_strategy: markdown_then_recursive
-    # 嵌入 HTTP 请求超时（秒）。0 表示使用内置默认（一般为 120），与向量化 API 客户端一致
-    request_timeout_seconds: 120
+    # 嵌入/rerank 单次 HTTP 请求超时（秒），上限 10：超过按 10 处理，避免端点不通时扫描/搜索长时间挂起；0 表示使用内置默认 10。连接超时上限 5 秒；连接失败/超时/4xx（429 除外）不重试。远程端点未填 api_key 会直接报错（本机 loopback 端点除外），离线可用留空 base_url 或 provider: local 走本地向量
+    request_timeout_seconds: 10
     # true：索引时优先用知识项 file_path 指向的磁盘文件内容；false：用数据库里存的正文。读盘失败会回退 DB
     prefer_source_file: false
     # 单次嵌入 API 请求的文本条数上限（索引写入按此分批）。须 ≤ 服务商限制（如部分兼容接口最多 10）；过大易 400

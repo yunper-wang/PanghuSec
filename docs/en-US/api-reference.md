@@ -94,6 +94,7 @@ Asset endpoints:
 - `GET /api/assets/selection`: resolve cross-page selection from the current filters, up to 10,000 rows;
 - `GET /api/assets/stats`: retrieve statistics; `days` accepts only `7`, `30`, or `90`;
 - `POST /api/assets/import`: create or deduplicate and update up to 100,000 assets;
+- `POST /api/assets/asset`, `POST /api/assets/url`, `POST /api/assets/ip`: create a single asset (single-item aliases of import with the same permission and deduplication; `url` accepts `{"url": "https://…"}`, `ip` accepts `{"ip": "192.0.2.10", "port": 22}`, `asset` accepts the same fields as one import item, and the target may also be given as `target`; the response matches import plus `id`/`asset`);
 - `POST /api/assets/scan-links`: record up to 10,000 scan links;
 - `PUT /api/assets/bulk`: atomically update up to 10,000 assets;
 - `PUT /api/assets/project-binding`: bind up to 10,000 asset IDs to a project;

@@ -300,6 +300,7 @@ Authorization: Bearer <token>
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | GET | `/api/rbac/me` | 当前用户、角色、权限、总 Scope 与逐权限 Scope |
+| GET | `/api/auth/me` | `/api/rbac/me` 的别名（尾斜杠亦可），响应与 `auth:self` 权限相同 |
 | GET | `/api/rbac/metadata` | 权限目录、角色、角色权限和 Scope 列表 |
 | GET/POST | `/api/rbac/users` | 列出/创建用户 |
 | PUT/DELETE | `/api/rbac/users/:id` | 更新/删除用户 |

@@ -128,6 +128,7 @@ Content-Type: application/json
 - `GET /api/assets/selection`：按当前筛选条件解析跨页选择，最多返回 10000 条；
 - `GET /api/assets/stats`：获取资产统计，`days` 仅支持 `7`、`30` 或 `90`；
 - `POST /api/assets/import`：新增或去重更新资产，单次最多 100000 条；
+- `POST /api/assets/asset`、`POST /api/assets/url`、`POST /api/assets/ip`：单资产创建（import 的单条别名，同一权限与去重语义；`url` 接受 `{"url": "https://…"}`，`ip` 接受 `{"ip": "192.0.2.10", "port": 22}`，`asset` 接受与 import 单条元素相同的字段，目标也可用 `target` 给出；响应与 import 相同并附 `id`/`asset`）；
 - `POST /api/assets/scan-links`：批量记录扫描关联，单次最多 10000 条；
 - `PUT /api/assets/bulk`：原子批量更新最多 10000 个资产；
 - `PUT /api/assets/project-binding`：批量绑定项目，单次最多 10000 个资产 ID；

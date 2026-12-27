@@ -805,6 +805,294 @@ pub(super) async fn import_assets(
     Ok(Json(json!(result)))
 }
 
+/// 单资产创建的类型化入口：`POST /api/assets/asset|url|ip`。
+///
+/// 既有契约不变：Web 前端与批量调用方仍走 `POST /api/assets/import`；
+/// 这三个端点此前没有路由，请求落到 `/api/assets/{id}`（仅 PUT/DELETE）
+/// 上返回 405。现作为 import 的单条别名，复用同一套 `asset:write`
+/// 权限、项目访问校验与 upsert 去重语义，响应形状与 import 一致
+/// （`created/updated/skipped`），另附 `id` 与落库后的 `asset`。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum CreateAssetKind {
+    Asset,
+    Url,
+    Ip,
+}
+
+pub(super) async fn create_asset(
+    State(state): State<AppState>,
+    authenticated: Authenticated,
+    Json(payload): Json<Value>,
+) -> Result<Json<Value>, ApiError> {
+    create_typed_asset(&state, &authenticated, &payload, CreateAssetKind::Asset).await
+}
+
+pub(super) async fn create_url_asset(
+    State(state): State<AppState>,
+    authenticated: Authenticated,
+    Json(payload): Json<Value>,
+) -> Result<Json<Value>, ApiError> {
+    create_typed_asset(&state, &authenticated, &payload, CreateAssetKind::Url).await
+}
+
+pub(super) async fn create_ip_asset(
+    State(state): State<AppState>,
+    authenticated: Authenticated,
+    Json(payload): Json<Value>,
+) -> Result<Json<Value>, ApiError> {
+    create_typed_asset(&state, &authenticated, &payload, CreateAssetKind::Ip).await
+}
+
+async fn create_typed_asset(
+    state: &AppState,
+    authenticated: &Authenticated,
+    payload: &Value,
+    kind: CreateAssetKind,
+) -> Result<Json<Value>, ApiError> {
+    require(&authenticated.0, "asset:write")?;
+    let asset = typed_asset_from_payload(kind, payload)?;
+    if !asset.project_id.trim().is_empty() {
+        ensure_project_access(state, &authenticated.0, asset.project_id.trim()).await?;
+    }
+    let result = state
+        .db
+        .upsert_assets(&authenticated.0.user.id, vec![asset], "manual", "")
+        .await?;
+    if result.created == 0 && result.updated == 0 {
+        // 单条创建被跳过只剩归属冲突一种可能（空目标已在解析层拒绝）：
+        // 与 import 的批量 skipped 计数不同，这里明确报冲突，避免假成功。
+        return Err(ApiError::Conflict(
+            "asset already exists under a different project or owner".into(),
+        ));
+    }
+    let mut body = json!(result);
+    if let Some(id) = result.applied_ids.first() {
+        body["id"] = json!(id);
+        if let Some(asset) = state
+            .db
+            .get_asset(id, &authenticated.0.user.id, &authenticated.0.scope)
+            .await?
+        {
+            body["asset"] = json!(asset);
+        }
+    }
+    Ok(Json(body))
+}
+
+fn payload_text(payload: &Value, keys: &[&str]) -> String {
+    keys.iter()
+        .filter_map(|key| payload.get(*key).and_then(Value::as_str))
+        .map(str::trim)
+        .find(|value| !value.is_empty())
+        .unwrap_or_default()
+        .to_owned()
+}
+
+/// 把类型化创建的请求体归一成一条 `Asset`。
+///
+/// 接受形状：资产字段平铺（与 import 的单条元素相同）、`{"asset": {...}}`
+/// 包裹、或单元素 `{"assets": [{...}]}`；目标可用 `url`/`target`/
+/// `address`/`value` 别名给出。`port` 接受数字或数字字符串，
+/// `tags` 接受数组或逗号分隔字符串。
+fn typed_asset_from_payload(kind: CreateAssetKind, payload: &Value) -> Result<Asset, ApiError> {
+    let Some(object) = payload.as_object() else {
+        return Err(ApiError::BadRequest(
+            "request body must be a JSON object".into(),
+        ));
+    };
+    let inner: Value = if let Some(items) = object.get("assets").and_then(Value::as_array) {
+        match items.len() {
+            1 => items[0].clone(),
+            0 => {
+                return Err(ApiError::BadRequest(
+                    "assets must contain exactly one asset".into(),
+                ));
+            }
+            _ => {
+                return Err(ApiError::BadRequest(
+                    "typed asset creation accepts a single asset; use POST /api/assets/import for batches"
+                        .into(),
+                ));
+            }
+        }
+    } else if let Some(asset) = object.get("asset").filter(|value| value.is_object()) {
+        asset.clone()
+    } else {
+        payload.clone()
+    };
+    if !inner.is_object() {
+        return Err(ApiError::BadRequest("asset must be a JSON object".into()));
+    }
+    let mut normalized = inner.clone();
+    if let Some(map) = normalized.as_object_mut() {
+        if let Some(port) = map.get("port").and_then(Value::as_str) {
+            let parsed = port.trim().parse::<i64>().map_err(|_| {
+                ApiError::BadRequest("port must be an integer between 0 and 65535".into())
+            })?;
+            map.insert("port".into(), json!(parsed));
+        }
+        if let Some(tags) = map.get("tags").and_then(Value::as_str) {
+            let tags: Vec<String> = tags
+                .split(',')
+                .map(str::trim)
+                .filter(|tag| !tag.is_empty())
+                .map(str::to_owned)
+                .collect();
+            map.insert("tags".into(), json!(tags));
+        }
+    }
+    let mut asset: Asset = serde_json::from_value(normalized)
+        .map_err(|error| ApiError::BadRequest(format!("invalid asset payload: {error}")))?;
+    // 包裹形状下顶层的归属/来源字段补到资产上（资产自身字段优先）。
+    if asset.project_id.trim().is_empty() {
+        asset.project_id = payload_text(payload, &["project_id"]);
+    }
+    if asset.source.trim().is_empty() {
+        asset.source = payload_text(payload, &["source"]);
+    }
+    if asset.source_query.trim().is_empty() {
+        asset.source_query = payload_text(payload, &["source_query"]);
+    }
+    // 创建不接受调用方指定 id/时间戳，落库时由服务端生成。
+    asset.id.clear();
+    asset.created_at.clear();
+    asset.updated_at.clear();
+    asset.host = asset.host.trim().to_owned();
+    asset.ip = asset.ip.trim().to_owned();
+    asset.domain = asset.domain.trim().to_owned();
+    let target = {
+        let from_inner = payload_text(&inner, &["url", "target", "address", "value"]);
+        if from_inner.is_empty() {
+            payload_text(payload, &["url", "target", "address", "value"])
+        } else {
+            from_inner
+        }
+    };
+    if !(0..=65535).contains(&asset.port) {
+        return Err(ApiError::BadRequest(
+            "port must be between 0 and 65535".into(),
+        ));
+    }
+    match kind {
+        CreateAssetKind::Ip => {
+            let candidate = if !asset.ip.is_empty() {
+                asset.ip.clone()
+            } else if !target.is_empty() {
+                target.clone()
+            } else {
+                asset.host.clone()
+            };
+            if candidate.is_empty() {
+                return Err(ApiError::BadRequest("ip is required".into()));
+            }
+            let (ip, port, protocol) = parse_ip_target(&candidate)?;
+            asset.ip = ip;
+            if asset.port == 0 {
+                asset.port = port;
+            }
+            if asset.protocol.trim().is_empty() {
+                asset.protocol = protocol;
+            }
+            if asset.host.is_empty() {
+                asset.host = asset.ip.clone();
+            }
+        }
+        CreateAssetKind::Asset | CreateAssetKind::Url => {
+            if asset.host.is_empty() && !target.is_empty() {
+                asset.host = target.clone();
+            }
+            if asset.host.is_empty() && !asset.domain.is_empty() {
+                asset.host = asset.domain.clone();
+            }
+            if asset.host.is_empty() && !asset.ip.is_empty() {
+                asset.host = asset.ip.clone();
+            }
+            if asset.host.is_empty() && asset.domain.is_empty() && asset.ip.is_empty() {
+                return Err(ApiError::BadRequest(match kind {
+                    CreateAssetKind::Url => "url is required".into(),
+                    _ => "host, ip, domain or target is required".into(),
+                }));
+            }
+            if asset.host.chars().any(char::is_whitespace) {
+                return Err(ApiError::BadRequest("host/url is invalid".into()));
+            }
+            // 裸 host（无 scheme）补齐 domain/ip/port，与前端新建资产
+            // 经 import 落库的形状一致，保证去重键命中同一条记录；
+            // 带 scheme 的 host 由 normalize_asset 在 upsert 时解析。
+            if !asset.host.contains("://") {
+                let (name, port) = split_authority(&asset.host);
+                if asset.port == 0 {
+                    asset.port = port;
+                }
+                if name.parse::<std::net::IpAddr>().is_ok() {
+                    if asset.ip.is_empty() {
+                        asset.ip = name;
+                    }
+                } else if asset.domain.is_empty() && !name.is_empty() {
+                    asset.domain = name.to_ascii_lowercase();
+                }
+            }
+            if !asset.ip.is_empty() && asset.ip.parse::<std::net::IpAddr>().is_err() {
+                return Err(ApiError::BadRequest("ip must be a valid IP address".into()));
+            }
+        }
+    }
+    if !(0..=65535).contains(&asset.port) {
+        return Err(ApiError::BadRequest(
+            "port must be between 0 and 65535".into(),
+        ));
+    }
+    Ok(asset)
+}
+
+/// 从 `host[:port][/path]` 形式的 authority 中拆出主机名与端口
+/// （支持 `[ipv6]:port` 与 `user@host`）。
+fn split_authority(value: &str) -> (String, i64) {
+    let authority = value.split('/').next().unwrap_or(value);
+    let authority = authority
+        .rsplit_once('@')
+        .map(|(_, rest)| rest)
+        .unwrap_or(authority);
+    if let Some(rest) = authority.strip_prefix('[')
+        && let Some((name, tail)) = rest.split_once(']')
+    {
+        let port = tail
+            .strip_prefix(':')
+            .and_then(|raw| raw.parse::<i64>().ok())
+            .unwrap_or(0);
+        return (name.to_owned(), port);
+    }
+    match authority.rsplit_once(':') {
+        Some((name, raw))
+            if !name.contains(':')
+                && !raw.is_empty()
+                && raw.chars().all(|ch| ch.is_ascii_digit()) =>
+        {
+            (name.to_owned(), raw.parse::<i64>().unwrap_or(0))
+        }
+        _ => (authority.to_owned(), 0),
+    }
+}
+
+/// 解析 IP 目标：裸 IP、`ip:port`、`[ipv6]:port` 或带 scheme 的 URL。
+/// 返回（规范化 IP, 端口, 协议），非法 IP 直接 400。
+fn parse_ip_target(candidate: &str) -> Result<(String, i64, String), ApiError> {
+    let invalid = || ApiError::BadRequest("ip must be a valid IP address".into());
+    let (protocol, rest) = match candidate.split_once("://") {
+        Some((scheme, rest)) => (scheme.trim().to_ascii_lowercase(), rest),
+        None => (String::new(), candidate),
+    };
+    // 裸 IPv6（无括号、无端口）先整体尝试，避免被冒号拆坏。
+    if protocol.is_empty()
+        && let Ok(ip) = rest.parse::<std::net::IpAddr>()
+    {
+        return Ok((ip.to_string(), 0, protocol));
+    }
+    let (name, port) = split_authority(rest);
+    let ip = name.parse::<std::net::IpAddr>().map_err(|_| invalid())?;
+    Ok((ip.to_string(), port, protocol))
+}
+
 pub(super) async fn update_asset(
     State(state): State<AppState>,
     authenticated: Authenticated,

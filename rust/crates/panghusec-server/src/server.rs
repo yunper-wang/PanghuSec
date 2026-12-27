@@ -849,6 +849,11 @@ pub fn router(state: AppState) -> Router {
         .route("/api/auth/logout", post(logout))
         .route("/api/auth/validate", get(validate))
         .route("/api/auth/change-password", post(change_password))
+        // Canonical current-identity route is /api/rbac/me; /api/auth/me
+        // (and the trailing-slash form conventional clients probe) is a
+        // same-handler alias so external API consumers do not 404.
+        .route("/api/auth/me", get(rbac_me))
+        .route("/api/auth/me/", get(rbac_me))
         .route("/api/rbac/me", get(rbac_me))
         .route("/api/rbac/metadata", get(rbac_metadata))
         .route(
@@ -1605,6 +1610,11 @@ pub fn router(state: AppState) -> Router {
         .route("/api/assets/selection", get(asset_selection))
         .route("/api/assets/stats", get(asset_stats))
         .route("/api/assets/import", post(import_assets))
+        // 单资产创建的类型化入口（import 的单条别名）；静态段优先于
+        // 下方 /api/assets/{id}，此前 POST 落到 {id} 上返回 405。
+        .route("/api/assets/asset", post(create_asset))
+        .route("/api/assets/url", post(create_url_asset))
+        .route("/api/assets/ip", post(create_ip_asset))
         .route("/api/assets/bulk", axum::routing::put(bulk_update_assets))
         .route(
             "/api/assets/project-binding",

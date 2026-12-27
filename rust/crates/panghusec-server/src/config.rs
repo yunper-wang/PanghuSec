@@ -376,7 +376,10 @@ impl Default for KnowledgeIndexingConfig {
             chunk_overlap: 50,
             max_chunks_per_item: 0,
             batch_size: 10,
-            request_timeout_seconds: 120,
+            // Capped at 10s per embedding/rerank request in knowledge.rs;
+            // a larger value here would only reintroduce scan/search hangs
+            // on an unreachable endpoint.
+            request_timeout_seconds: 10,
             max_rpm: 0,
             rate_limit_delay_ms: 300,
             max_retries: 3,

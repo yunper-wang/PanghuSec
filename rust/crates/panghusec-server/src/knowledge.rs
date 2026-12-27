@@ -15,6 +15,31 @@ use crate::server::ApiError;
 
 const LOCAL_EMBEDDING_DIMENSIONS: usize = 256;
 const LOCAL_EMBEDDING_MODEL: &str = "local-hash-v2";
+/// Hard cap for a single remote embedding (or rerank) HTTP request.
+///
+/// The shipped default used to be 120s with 3 retries, so an unreachable
+/// endpoint (e.g. the example DashScope `base_url` with no API key and no
+/// network route) hung scan/search for minutes. Embedding calls are small
+/// and latency-sensitive (search embeds the query inline), so cap each
+/// attempt at 10s regardless of a larger configured value; a smaller
+/// configured value is honoured.
+const EMBEDDING_REQUEST_TIMEOUT_CAP: Duration = Duration::from_secs(10);
+/// Connect-phase cap, so a black-holed route fails in ~5s instead of
+/// waiting out the whole request timeout.
+const EMBEDDING_CONNECT_TIMEOUT_CAP: Duration = Duration::from_secs(5);
+
+fn embedding_request_timeout(configured_seconds: i64) -> Duration {
+    if configured_seconds <= 0 {
+        // 0 / negative means "use the built-in default" (see config example).
+        EMBEDDING_REQUEST_TIMEOUT_CAP
+    } else {
+        Duration::from_secs(configured_seconds as u64).min(EMBEDDING_REQUEST_TIMEOUT_CAP)
+    }
+}
+
+fn embedding_connect_timeout(request_timeout: Duration) -> Duration {
+    request_timeout.min(EMBEDDING_CONNECT_TIMEOUT_CAP)
+}
 
 pub fn knowledge_settings(config_document: &serde_yaml::Value) -> KnowledgeConfig {
     config_document
@@ -469,6 +494,10 @@ pub async fn index_missing_knowledge_with_config(
     db: &Database,
     settings: &KnowledgeConfig,
 ) -> Result<usize, DatabaseError> {
+    // Preflight (scan/index entry point): surface a broken remote
+    // embedding config immediately instead of after scanning, and even
+    // when nothing happens to be missing.
+    validate_remote_embedding_config(settings)?;
     let active_model = effective_embedding_model(settings);
     let ids = sqlx::query_scalar::<_, String>(
         r#"
@@ -498,6 +527,9 @@ pub async fn rebuild_knowledge_index_with_config(
     db: &Database,
     settings: &KnowledgeConfig,
 ) -> Result<usize, DatabaseError> {
+    // Validate before deleting the existing index: a missing key / dead
+    // endpoint must not destroy a working index and then fail.
+    validate_remote_embedding_config(settings)?;
     sqlx::query("DELETE FROM knowledge_embeddings")
         .execute(db.pool())
         .await?;
@@ -969,6 +1001,92 @@ fn uses_local_embedding(settings: &KnowledgeConfig) -> bool {
         )
 }
 
+fn is_loopback_host(host: &str) -> bool {
+    let host = host.trim().trim_matches(['[', ']']);
+    host.eq_ignore_ascii_case("localhost")
+        || host.to_ascii_lowercase().ends_with(".localhost")
+        || host
+            .parse::<std::net::IpAddr>()
+            .is_ok_and(|ip| ip.is_loopback() || ip.is_unspecified())
+}
+
+/// Fail fast, before any network I/O, when the remote embedding config
+/// cannot possibly work. Without this, scan/search sent unauthenticated
+/// requests to e.g. DashScope and hung on connect timeouts × retries
+/// instead of telling the user what to fix. Loopback endpoints (a local
+/// Ollama-style server) legitimately run without a key, so they are exempt.
+fn validate_remote_embedding_config(settings: &KnowledgeConfig) -> Result<(), DatabaseError> {
+    if uses_local_embedding(settings) {
+        return Ok(());
+    }
+    if settings.embedding.model.trim().is_empty() {
+        return Err(DatabaseError::Invalid(
+            "knowledge.embedding.model is required when a remote embedding endpoint is configured; \
+             set knowledge.embedding.model, or clear knowledge.embedding.base_url / set \
+             knowledge.embedding.provider to local to use offline local embeddings"
+                .into(),
+        ));
+    }
+    let base_url = settings.embedding.base_url.trim();
+    let parsed = reqwest::Url::parse(base_url).ok().filter(|url| {
+        matches!(url.scheme(), "http" | "https") && url.host_str().is_some_and(|h| !h.is_empty())
+    });
+    let Some(parsed) = parsed else {
+        // Do not echo the value back: it may embed credentials.
+        return Err(DatabaseError::Invalid(
+            "knowledge.embedding.base_url is not a valid http(s) URL; \
+             fix knowledge.embedding.base_url, or clear it / set \
+             knowledge.embedding.provider to local to use offline local embeddings"
+                .into(),
+        ));
+    };
+    if settings.embedding.api_key.trim().is_empty()
+        && !is_loopback_host(parsed.host_str().unwrap_or_default())
+    {
+        return Err(DatabaseError::Invalid(format!(
+            "knowledge.embedding.api_key is required for the remote embedding endpoint {} \
+             but is empty; set knowledge.embedding.api_key in settings/config, or clear \
+             knowledge.embedding.base_url / set knowledge.embedding.provider to local to \
+             use offline local embeddings",
+            parsed.host_str().unwrap_or_default()
+        )));
+    }
+    Ok(())
+}
+
+/// Only rate-limit / server errors are worth retrying. Connect errors,
+/// timeouts and other 4xx (401/403/400 …) will fail identically on retry,
+/// and retrying them is what turned a dead endpoint into a multi-minute
+/// hang for scan/search.
+fn embedding_status_is_retryable(status: u16) -> bool {
+    status == 429 || status >= 500
+}
+
+fn describe_embedding_transport_error(
+    error: reqwest::Error,
+    host: &str,
+    timeout: Duration,
+) -> String {
+    if error.is_timeout() {
+        format!(
+            "embedding request to {host} timed out after {}s; check network/proxy \
+             reachability and knowledge.embedding.base_url, or clear \
+             knowledge.embedding.base_url / set knowledge.embedding.provider to local \
+             to use offline local embeddings",
+            timeout.as_secs()
+        )
+    } else if error.is_connect() {
+        format!(
+            "could not connect to the embedding endpoint {host}; check network/DNS/proxy \
+             and knowledge.embedding.base_url, or clear knowledge.embedding.base_url / \
+             set knowledge.embedding.provider to local to use offline local embeddings"
+        )
+    } else {
+        // without_url: the URL may embed credentials; never echo it back.
+        format!("embedding request failed: {}", error.without_url())
+    }
+}
+
 fn normalized_sub_indexes(settings: &KnowledgeConfig, category: &str) -> Vec<String> {
     let mut indexes = settings
         .indexing
@@ -1092,28 +1210,29 @@ async fn embed_texts(
     if texts.is_empty() {
         return Ok(Vec::new());
     }
+    // No key / bad URL / no model: fail immediately with an actionable
+    // message instead of hanging on connect timeouts and retries.
+    validate_remote_embedding_config(settings)?;
     if uses_local_embedding(settings) {
         return Ok(texts.iter().map(|text| local_embed(text)).collect());
     }
     let model = settings.embedding.model.trim();
-    if model.is_empty() {
-        return Err(DatabaseError::Invalid(
-            "knowledge.embedding.model is required when a remote embedding endpoint is configured"
-                .into(),
-        ));
-    }
     let base_url = settings.embedding.base_url.trim().trim_end_matches('/');
     let endpoint = if base_url.ends_with("/embeddings") {
         base_url.to_owned()
     } else {
         format!("{base_url}/embeddings")
     };
-    let timeout = settings.indexing.request_timeout_seconds.clamp(1, 600) as u64;
+    let host = reqwest::Url::parse(base_url)
+        .ok()
+        .and_then(|url| url.host_str().map(str::to_owned))
+        .unwrap_or_default();
+    let timeout = embedding_request_timeout(settings.indexing.request_timeout_seconds);
     let retries = settings.indexing.max_retries.clamp(0, 8) as usize;
     let retry_delay = settings.indexing.retry_delay_ms.clamp(0, 60_000) as u64;
-    let rate_delay = settings.indexing.rate_limit_delay_ms.clamp(0, 60_000) as u64;
     let client = reqwest::Client::builder()
-        .timeout(Duration::from_secs(timeout))
+        .timeout(timeout)
+        .connect_timeout(embedding_connect_timeout(timeout))
         .build()
         .map_err(|error| DatabaseError::Invalid(format!("embedding client failed: {error}")))?;
     let mut last_error = None;
@@ -1125,7 +1244,7 @@ async fn embed_texts(
         if !settings.embedding.api_key.trim().is_empty() {
             request = request.bearer_auth(settings.embedding.api_key.trim());
         }
-        match request.send().await {
+        let retryable = match request.send().await {
             Ok(response) => {
                 let status = response.status();
                 let body = response.text().await.unwrap_or_default();
@@ -1141,22 +1260,35 @@ async fn embed_texts(
                         }
                         Err(error) => last_error = Some(error),
                     }
+                    // A malformed 2xx body is deterministic; do not retry.
+                    false
                 } else {
+                    let hint = if matches!(status.as_u16(), 401 | 403) {
+                        "; check knowledge.embedding.api_key"
+                    } else {
+                        ""
+                    };
                     last_error = Some(format!(
-                        "embedding request failed with status {}: {}",
+                        "embedding request failed with status {}: {}{hint}",
                         status.as_u16(),
                         body.chars().take(300).collect::<String>()
                     ));
+                    embedding_status_is_retryable(status.as_u16())
                 }
             }
-            Err(error) => last_error = Some(format!("embedding request failed: {error}")),
+            Err(error) => {
+                // Timeout / connect / other transport errors fail fast:
+                // retrying a dead endpoint only multiplies the hang.
+                last_error = Some(describe_embedding_transport_error(error, &host, timeout));
+                false
+            }
+        };
+        if !retryable || attempt >= retries {
+            break;
         }
-        if attempt < retries && retry_delay > 0 {
+        if retry_delay > 0 {
             tokio::time::sleep(Duration::from_millis(retry_delay)).await;
         }
-    }
-    if rate_delay > 0 {
-        tokio::time::sleep(Duration::from_millis(rate_delay)).await;
     }
     Err(DatabaseError::Invalid(
         last_error.unwrap_or_else(|| "embedding request failed".into()),
@@ -1222,10 +1354,12 @@ async fn rerank_results(query: &str, settings: &KnowledgeConfig, results: &mut [
                 .to_owned()
         })
         .collect::<Vec<_>>();
+    // Same cap as embedding: rerank sits inline in search, so a dead
+    // rerank endpoint must not hang the search either.
+    let timeout = embedding_request_timeout(settings.indexing.request_timeout_seconds);
     let client = match reqwest::Client::builder()
-        .timeout(Duration::from_secs(
-            settings.indexing.request_timeout_seconds.clamp(1, 600) as u64,
-        ))
+        .timeout(timeout)
+        .connect_timeout(embedding_connect_timeout(timeout))
         .build()
     {
         Ok(client) => client,
@@ -1774,6 +1908,204 @@ mod tests {
         let norm = first.iter().map(|value| value * value).sum::<f32>().sqrt();
         assert!((norm - 1.0).abs() < 0.0001);
         assert_ne!(first, local_embed("kerberos delegation"));
+    }
+
+    fn remote_embedding_settings(base_url: &str, api_key: &str) -> KnowledgeConfig {
+        let mut settings = KnowledgeConfig::default();
+        settings.embedding.provider = "openai".into();
+        settings.embedding.model = "text-embedding-v4".into();
+        settings.embedding.base_url = base_url.into();
+        settings.embedding.api_key = api_key.into();
+        // Worst-case legacy config: long timeout + retries must not hang.
+        settings.indexing.request_timeout_seconds = 120;
+        settings.indexing.max_retries = 3;
+        settings.indexing.retry_delay_ms = 1000;
+        settings
+    }
+
+    #[test]
+    fn embedding_timeout_is_capped_at_ten_seconds() {
+        assert_eq!(embedding_request_timeout(120), Duration::from_secs(10));
+        assert_eq!(embedding_request_timeout(600), Duration::from_secs(10));
+        assert_eq!(embedding_request_timeout(3), Duration::from_secs(3));
+        assert_eq!(embedding_request_timeout(0), Duration::from_secs(10));
+        assert_eq!(embedding_request_timeout(-5), Duration::from_secs(10));
+        assert_eq!(
+            embedding_connect_timeout(Duration::from_secs(10)),
+            Duration::from_secs(5)
+        );
+        assert_eq!(
+            embedding_connect_timeout(Duration::from_secs(3)),
+            Duration::from_secs(3)
+        );
+    }
+
+    #[test]
+    fn only_rate_limit_and_server_errors_are_retryable() {
+        assert!(embedding_status_is_retryable(429));
+        assert!(embedding_status_is_retryable(500));
+        assert!(embedding_status_is_retryable(503));
+        for status in [400, 401, 403, 404, 422] {
+            assert!(!embedding_status_is_retryable(status), "status {status}");
+        }
+    }
+
+    #[test]
+    fn remote_embedding_without_api_key_is_rejected_before_any_request() {
+        // The shipped-example shape: DashScope base_url, empty key.
+        let settings =
+            remote_embedding_settings("https://dashscope.aliyuncs.com/compatible-mode/v1", "  ");
+        let error = validate_remote_embedding_config(&settings)
+            .expect_err("missing key must fail")
+            .to_string();
+        assert!(
+            error.contains("knowledge.embedding.api_key is required"),
+            "{error}"
+        );
+        assert!(error.contains("dashscope.aliyuncs.com"), "{error}");
+        assert!(error.contains("provider to local"), "{error}");
+
+        // With a key, a loopback endpoint without a key, local provider,
+        // and no base_url at all are all legitimate.
+        for settings in [
+            remote_embedding_settings("https://dashscope.aliyuncs.com/compatible-mode/v1", "sk-x"),
+            remote_embedding_settings("http://127.0.0.1:11434/v1", ""),
+            remote_embedding_settings("http://localhost:11434/v1", ""),
+            remote_embedding_settings("http://[::1]:11434/v1", ""),
+            KnowledgeConfig::default(),
+        ] {
+            validate_remote_embedding_config(&settings).expect("valid config");
+        }
+        let mut local = remote_embedding_settings("https://example.com/v1", "");
+        local.embedding.provider = "local".into();
+        validate_remote_embedding_config(&local).expect("local provider");
+
+        // Missing model / malformed URL also fail fast with guidance.
+        let mut no_model = remote_embedding_settings("https://example.com/v1", "sk-x");
+        no_model.embedding.model = " ".into();
+        assert!(
+            validate_remote_embedding_config(&no_model)
+                .expect_err("missing model")
+                .to_string()
+                .contains("knowledge.embedding.model is required")
+        );
+        let bad_url = remote_embedding_settings("dashscope.aliyuncs.com/v1", "sk-x");
+        assert!(
+            validate_remote_embedding_config(&bad_url)
+                .expect_err("bad url")
+                .to_string()
+                .contains("not a valid http(s) URL")
+        );
+    }
+
+    #[tokio::test]
+    async fn scan_and_search_fail_fast_without_embedding_api_key() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let db = Database::connect(temp.path().join("kb.db"))
+            .await
+            .expect("db");
+        let settings =
+            remote_embedding_settings("https://dashscope.aliyuncs.com/compatible-mode/v1", "");
+        // Search path (embeds the query) and scan/index path
+        // (index_missing is what POST /api/knowledge/scan runs after
+        // scanning files) must both error immediately, not hang.
+        let started = std::time::Instant::now();
+        let search_error =
+            search_knowledge_semantic_with_config(&db, "sql injection", "", 5, &settings)
+                .await
+                .expect_err("search without key");
+        let index_error = index_missing_knowledge_with_config(&db, &settings)
+            .await
+            .expect_err("index without key");
+        assert!(
+            started.elapsed() < Duration::from_secs(2),
+            "took {:?}",
+            started.elapsed()
+        );
+        for error in [search_error, index_error] {
+            assert!(
+                error
+                    .to_string()
+                    .contains("knowledge.embedding.api_key is required"),
+                "{error}"
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn unreachable_embedding_endpoint_fails_fast_without_retries() {
+        // Reserve then release a loopback port so connects are refused.
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+        let port = listener.local_addr().expect("addr").port();
+        drop(listener);
+        let settings = remote_embedding_settings(&format!("http://127.0.0.1:{port}/v1"), "");
+        let started = std::time::Instant::now();
+        let error = embed_texts(&settings, &["hello".to_owned()])
+            .await
+            .expect_err("unreachable endpoint");
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "took {:?}",
+            started.elapsed()
+        );
+        assert!(error.to_string().contains("could not connect"), "{error}");
+    }
+
+    #[tokio::test]
+    async fn hanging_embedding_endpoint_times_out_once_not_per_retry() {
+        // Accept connections but never respond: each attempt would burn
+        // the full request timeout if transport errors were retried.
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .expect("bind");
+        let port = listener.local_addr().expect("addr").port();
+        let server = tokio::spawn(async move {
+            let mut held = Vec::new();
+            while let Ok((stream, _)) = listener.accept().await {
+                held.push(stream);
+            }
+        });
+        let mut settings = remote_embedding_settings(&format!("http://127.0.0.1:{port}/v1"), "");
+        settings.indexing.request_timeout_seconds = 1;
+        let started = std::time::Instant::now();
+        let error = embed_texts(&settings, &["hello".to_owned()])
+            .await
+            .expect_err("hanging endpoint");
+        server.abort();
+        // 1s timeout, no retry multiplication (retries would take >7s
+        // with the configured 3 retries + 1s delays).
+        assert!(
+            started.elapsed() < Duration::from_secs(4),
+            "took {:?}",
+            started.elapsed()
+        );
+        assert!(error.to_string().contains("timed out after 1s"), "{error}");
+    }
+
+    #[tokio::test]
+    async fn rebuild_with_invalid_embedding_config_keeps_existing_index() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let db = Database::connect(temp.path().join("kb.db"))
+            .await
+            .expect("db");
+        let base = temp.path().join("knowledge");
+        let item = create_knowledge_item(
+            &db,
+            &base,
+            "web",
+            "sqli",
+            "sql injection bypass union select",
+        )
+        .await
+        .expect("create");
+        index_knowledge_item(&db, &item.id).await.expect("index");
+        let settings =
+            remote_embedding_settings("https://dashscope.aliyuncs.com/compatible-mode/v1", "");
+        rebuild_knowledge_index_with_config(&db, &settings)
+            .await
+            .expect_err("rebuild without key");
+        let status = knowledge_index_status(&db).await.expect("status");
+        assert_eq!(status["indexed_items"], 1, "index must survive: {status}");
     }
 
     #[tokio::test]
