@@ -32,6 +32,21 @@ pub struct AuditLog {
     pub detail: Option<Value>,
 }
 
+/// 一条待写入的审计记录。调用方不得把请求体、令牌、密码或查询串
+/// 放进任何字段：审计日志会被导出，写入即视为可披露。
+#[derive(Debug, Clone, Default)]
+pub struct NewAuditLog {
+    pub level: String,
+    pub category: String,
+    pub action: String,
+    pub result: String,
+    pub actor: String,
+    pub client_ip: String,
+    pub user_agent: String,
+    pub message: String,
+    pub detail: Option<Value>,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct AuditFilter {
     pub actor: String,
@@ -202,6 +217,47 @@ impl ProcessDetail {
 }
 
 impl Database {
+    /// 写入一条审计记录（P2：此前 audit_logs 只有读路径、无任何
+    /// 生产写入方，审计页恒为空）。id/created_at 在此生成，格式与
+    /// 既有读取/筛选（`%Y-%m-%d %H:%M:%S`）一致。
+    pub async fn record_audit_log(&self, entry: &NewAuditLog) -> Result<(), DatabaseError> {
+        sqlx::query(
+            r#"
+            INSERT INTO audit_logs
+                (id, created_at, level, category, action, result, actor,
+                 client_ip, user_agent, message, detail_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            "#,
+        )
+        .bind(uuid::Uuid::new_v4().to_string())
+        .bind(Utc::now().format("%Y-%m-%d %H:%M:%S").to_string())
+        .bind(if entry.level.is_empty() {
+            "info"
+        } else {
+            &entry.level
+        })
+        .bind(&entry.category)
+        .bind(&entry.action)
+        .bind(&entry.result)
+        .bind(if entry.actor.is_empty() {
+            "anonymous"
+        } else {
+            &entry.actor
+        })
+        .bind(&entry.client_ip)
+        .bind(&entry.user_agent)
+        .bind(&entry.message)
+        .bind(
+            entry
+                .detail
+                .as_ref()
+                .map(|detail| detail.to_string()),
+        )
+        .execute(self.pool())
+        .await?;
+        Ok(())
+    }
+
     pub async fn list_audit_logs(
         &self,
         filter: &AuditFilter,

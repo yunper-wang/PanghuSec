@@ -1622,6 +1622,7 @@ impl Database {
     // startup so existing databases stay readable; no old name is accepted
     // by any API, route, or read path after this runs.
     async fn migrate_legacy_pi_identifiers(&self) -> Result<(), DatabaseError> {
+        let mut migrated = false;
         let columns = sqlx::query("PRAGMA table_info(conversations)")
             .fetch_all(&self.pool)
             .await?;
@@ -1631,6 +1632,9 @@ impl Database {
         let has_agent_column = columns
             .iter()
             .any(|column| column.get::<String, _>("name") == "agent_session_revision");
+        if has_legacy_column {
+            migrated = true;
+        }
         if has_legacy_column && !has_agent_column {
             sqlx::query(
                 "ALTER TABLE conversations RENAME COLUMN pi_session_revision TO agent_session_revision",
@@ -1654,6 +1658,7 @@ impl Database {
         .fetch_one(&self.pool)
         .await?;
         if legacy_table > 0 {
+            migrated = true;
             let agent_table = sqlx::query_scalar::<_, i64>(
                 "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'agent_session_roots'",
             )
@@ -1675,6 +1680,17 @@ impl Database {
             }
         }
 
+        // M5 埋点：存量旧事件标识行存在即记一次迁移命中（只计数，不读内容）。
+        let legacy_event_rows = sqlx::query_scalar::<_, i64>(
+            "SELECT (SELECT COUNT(*) FROM process_details WHERE event_type LIKE 'pi_%' OR data LIKE '%\"piScope\"%') \
+             + (SELECT COUNT(*) FROM agent_run_events WHERE event_json LIKE '%\"pi_%' OR event_json LIKE '%\"piScope\"%')",
+        )
+        .fetch_one(&self.pool)
+        .await
+        .unwrap_or(0);
+        if legacy_event_rows > 0 {
+            migrated = true;
+        }
         sqlx::query(
             r#"
             UPDATE process_details
@@ -1714,6 +1730,9 @@ impl Database {
         )
         .execute(&self.pool)
         .await?;
+        if migrated {
+            crate::legacy_contract::record_hit("db_pi_migration");
+        }
         Ok(())
     }
 

@@ -15,16 +15,22 @@ const LEGACY_ENV_PREFIXES: [&str; 2] = ["CSAI_", "CYBERSTRIKE_"];
 
 /// 检查进程环境：存在非空旧名变量时返回错误（只含变量名）。
 pub fn reject_legacy_env() -> Result<(), String> {
-    reject_legacy_env_from(std::env::vars_os().filter_map(|(name, value)| {
-        let name = name.into_string().ok()?;
-        let non_empty = !value.to_string_lossy().trim().is_empty();
-        Some((name, non_empty))
-    }))
+    let vars: Vec<(String, bool)> = std::env::vars_os()
+        .filter_map(|(name, value)| {
+            let name = name.into_string().ok()?;
+            let non_empty = !value.to_string_lossy().trim().is_empty();
+            Some((name, non_empty))
+        })
+        .collect();
+    // M6 observation: one hit per offending name (never the value).
+    for (old, _) in legacy_env_offenders(vars.iter().cloned()) {
+        crate::legacy_contract::record_hit_detail("env_guard", Some(&old));
+    }
+    reject_legacy_env_from(vars)
 }
 
-/// 纯函数版本，便于单测：入参为 (变量名, 值是否非空)，不接触变量值本身，
-/// 因此错误信息在构造上不可能泄露值。
-pub fn reject_legacy_env_from<I>(vars: I) -> Result<(), String>
+/// 非空旧名变量清单 (旧名, 建议新名)，已排序去重。
+fn legacy_env_offenders<I>(vars: I) -> Vec<(String, String)>
 where
     I: IntoIterator<Item = (String, bool)>,
 {
@@ -39,11 +45,21 @@ where
             })
         })
         .collect();
+    offenders.sort();
+    offenders.dedup();
+    offenders
+}
+
+/// 纯函数版本，便于单测：入参为 (变量名, 值是否非空)，不接触变量值本身，
+/// 因此错误信息在构造上不可能泄露值。
+pub fn reject_legacy_env_from<I>(vars: I) -> Result<(), String>
+where
+    I: IntoIterator<Item = (String, bool)>,
+{
+    let offenders = legacy_env_offenders(vars);
     if offenders.is_empty() {
         return Ok(());
     }
-    offenders.sort();
-    offenders.dedup();
     let listing = offenders
         .iter()
         .map(|(old, new)| format!("{old} -> {new}"))

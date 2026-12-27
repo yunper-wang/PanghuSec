@@ -29,6 +29,20 @@ use tempfile::NamedTempFile;
 use crate::server::{ApiError, AppState, Authenticated, ensure_permission as require};
 
 const MAGIC: &[u8; 8] = b"PANGHUB1";
+// disposition: exempt-guard（M5 登记）。改名前备份魔数只识别以便明确拒绝并计数，
+// 永不接受恢复；明文登记，不藏匿。复审条件：M6 零调用报表确认后评估移除。
+const LEGACY_MAGIC: &[u8; 8] = b"CSAIBKP1";
+
+fn reject_legacy_magic(head: &[u8], detail: &str) -> Option<ApiError> {
+    if head == LEGACY_MAGIC {
+        crate::legacy_contract::record_hit_detail("backup_legacy_format", Some(detail));
+        Some(ApiError::BadRequest(
+            "旧版备份格式（改名前魔数/后缀）不再支持恢复，请用新版重新导出 .panghu-backup".into(),
+        ))
+    } else {
+        None
+    }
+}
 const HEADER_BYTES: usize = 45;
 const SALT_BYTES: usize = 16;
 const NONCE_PREFIX_BYTES: usize = 8;
@@ -313,6 +327,7 @@ fn build_plan(state: &AppState) -> Result<BackupPlan, ApiError> {
         let current = Path::new("data/agent-sessions");
         let legacy = Path::new("data/pi-sessions");
         if !current.exists() && legacy.exists() {
+            crate::deprecation::log_hit("legacy-session-dir-fallback", "backup-plan");
             "data/pi-sessions"
         } else {
             "data/agent-sessions"
@@ -1023,6 +1038,9 @@ fn inspect_backup_file(path: &Path, passphrase: &str) -> Result<BackupManifest, 
         .read(&mut head)
         .map_err(|error| ApiError::BadRequest(error.to_string()))?;
     if read != head.len() || &head != MAGIC {
+        if let Some(error) = reject_legacy_magic(&head, "inspect") {
+            return Err(error);
+        }
         return Err(ApiError::BadRequest(
             "仅支持通过控制台检验已加密的 .panghu-backup 备份文件（旧版明文 tar.gz 请直接在命令行离线恢复）".into(),
         ));
@@ -1045,6 +1063,9 @@ pub fn restore_backup_file(
         .read(&mut head)
         .map_err(|error| ApiError::BadRequest(format!("无法读取备份头: {error}")))?;
     if read != head.len() || &head != MAGIC {
+        if let Some(error) = reject_legacy_magic(&head, "restore") {
+            return Err(error);
+        }
         return Err(ApiError::BadRequest(
             "恢复仅支持已加密的 .panghu-backup 文件".into(),
         ));

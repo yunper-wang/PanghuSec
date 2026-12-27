@@ -30,7 +30,7 @@ use crate::db::{AgentRunRecord, Conversation, Database, DatabaseError};
 use crate::hitl::{
     HitlConversationConfig, HitlFilter, normalize_default_mode, normalize_mode, normalize_reviewer,
 };
-use crate::operations::AuditFilter;
+use crate::operations::{AuditFilter, NewAuditLog};
 use crate::projects::{ProjectFactUpdate, ProjectUpdate};
 use crate::rbac::permission_catalog;
 use crate::runtime::{
@@ -213,11 +213,17 @@ fn migrate_legacy_runtime_paths(config: &mut AppConfig, document: &mut serde_yam
     } else {
         base.join(skills_path)
     };
+    // M5 直改：计划看板目录 .agent/plantask -> .agent/plan-board；
+    // 更旧的 .pi/plantask 一并单向迁移（命中计 storage_path_pi）。
     migrate_legacy_directory(
         &skills.join(".pi/plantask"),
-        &skills.join(".agent/plantask"),
+        &skills.join(".agent/plan-board"),
     );
-    normalize_legacy_plantask_config(document, &skills);
+    migrate_legacy_directory(
+        &skills.join(".agent/plantask"),
+        &skills.join(".agent/plan-board"),
+    );
+    normalize_plan_board_config(document, &skills);
 
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     let configured_session = config
@@ -229,6 +235,7 @@ fn migrate_legacy_runtime_paths(config: &mut AppConfig, document: &mut serde_yam
         .map(str::to_owned);
     if let Some(raw) = configured_session {
         if let Some(rewritten) = rewrite_path_component(&raw, "pi-sessions", "agent-sessions") {
+            crate::legacy_contract::record_hit("storage_path_pi");
             let legacy = resolve_runtime_path(&cwd, &raw);
             let current = resolve_runtime_path(&cwd, &rewritten);
             migrate_legacy_directory(&legacy, &current);
@@ -243,38 +250,62 @@ fn migrate_legacy_runtime_paths(config: &mut AppConfig, document: &mut serde_yam
     }
 
     let engine = config.agent_runtime.engine.trim();
+    if engine.eq_ignore_ascii_case("pi") {
+        crate::legacy_contract::record_hit("config_engine_pi");
+    }
     if engine.is_empty() || engine.eq_ignore_ascii_case("pi") {
         config.agent_runtime.engine = "rust".into();
         set_agent_runtime_string(document, "engine", "rust");
     }
 }
 
-fn normalize_legacy_plantask_config(document: &mut serde_yaml::Value, skills: &std::path::Path) {
-    let Some(raw) = document
+/// M5：配置键 plantask_rel_dir 直改 plan_board_rel_dir。旧键为唯一接受的
+/// 配置别名：读到旧键时改写为新键并计 config_plantask_key（弃用日志），
+/// 值中的 .pi/plantask 路径组件一并改写为 .agent/plan-board 并迁移目录。
+fn normalize_plan_board_config(document: &mut serde_yaml::Value, skills: &std::path::Path) {
+    let runtime = document
         .get("multi_agent")
-        .and_then(|value| value.get("runtime"))
-        .and_then(|value| value.get("plantask_rel_dir"))
+        .and_then(|value| value.get("runtime"));
+    let (key, raw) = match runtime
+        .and_then(|value| value.get("plan_board_rel_dir"))
         .and_then(serde_yaml::Value::as_str)
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(str::to_owned)
-    else {
-        return;
+    {
+        Some(value) => ("plan_board_rel_dir", value.to_owned()),
+        None => match runtime
+            .and_then(|value| value.get("plantask_rel_dir"))
+            .and_then(serde_yaml::Value::as_str)
+        {
+            Some(value) => {
+                crate::legacy_contract::record_hit("config_plantask_key");
+                ("plantask_rel_dir", value.to_owned())
+            }
+            None => return,
+        },
     };
-    let Some(rewritten) = rewrite_path_component(&raw, ".pi", ".agent") else {
+    let raw = raw.trim().to_owned();
+    if raw.is_empty() {
         return;
-    };
-    let legacy = resolve_runtime_path(skills, &raw);
-    let current = resolve_runtime_path(skills, &rewritten);
-    migrate_legacy_directory(&legacy, &current);
+    }
+    let rewritten = rewrite_path_component(&raw, ".pi", ".agent")
+        .unwrap_or_else(|| raw.clone());
+    let rewritten = rewrite_path_component(&rewritten, "plantask", "plan-board")
+        .unwrap_or(rewritten);
+    if rewritten != raw {
+        let legacy = resolve_runtime_path(skills, &raw);
+        let current = resolve_runtime_path(skills, &rewritten);
+        migrate_legacy_directory(&legacy, &current);
+    }
     if let Some(runtime) = document
         .get_mut("multi_agent")
         .and_then(serde_yaml::Value::as_mapping_mut)
         .and_then(|mapping| mapping.get_mut("runtime"))
         .and_then(serde_yaml::Value::as_mapping_mut)
-        .and_then(|mapping| mapping.get_mut("plantask_rel_dir"))
     {
-        *runtime = serde_yaml::Value::String(rewritten);
+        runtime.remove(serde_yaml::Value::String(key.into()));
+        runtime.insert(
+            serde_yaml::Value::String("plan_board_rel_dir".into()),
+            serde_yaml::Value::String(rewritten),
+        );
     }
 }
 
@@ -321,6 +352,7 @@ fn migrate_legacy_directory(legacy: &std::path::Path, current: &std::path::Path)
     if legacy == current || !legacy.is_dir() {
         return;
     }
+    crate::legacy_contract::record_hit("storage_path_pi");
     if current.exists() {
         if current.is_dir() {
             merge_legacy_directory(legacy, current);
@@ -569,6 +601,164 @@ async fn reject_oversized_body(
         Body::from(buffered),
     ))
     .await
+}
+
+/// P2 安全响应头。此前只有 SPA index.html 里的 CSP <meta>，API、
+/// 静态资源与错误响应均无 CSP/安全头。策略与 index.html 的 meta
+/// 保持一致并补 frame-ancestors；只在响应未自带同名头时写入，
+/// 不覆盖插件等子系统自己的头。插件 proxy/gateway 是第三方插件
+/// UI（同源 iframe 嵌入），套用主站 CSP 会打断其内联脚本/外链
+/// 资源，故跳过 CSP（其余头仍加，X-Frame-Options SAMEORIGIN
+/// 与同源嵌入兼容）。HSTS 只在连接确为 TLS 时下发，避免给纯
+/// HTTP 部署把浏览器锁死在 https。
+// 注意：script-src 的 sha256 是 index.html 内联主题脚本的哈希，与
+// 该文件 CSP <meta> 必须同步维护；改内联脚本时两处一起更新。
+const CONTENT_SECURITY_POLICY: &str = "default-src 'self'; \
+    script-src 'self' 'sha256-J5IsMA9Qs2rQh65NJmY4H1ID9p2xyjxI8zZ0+SIXgUA='; \
+    style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; \
+    font-src 'self' data:; connect-src 'self'; frame-src 'self'; \
+    object-src 'none'; base-uri 'self'; form-action 'self'; \
+    frame-ancestors 'self'";
+
+async fn security_headers(
+    request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Response {
+    let path = request.uri().path().to_owned();
+    let over_tls = request
+        .extensions()
+        .get::<ConnectInfo<crate::tls::ConnectionSecurity>>()
+        .is_some_and(|info| info.0.tls);
+    let mut response = next.run(request).await;
+    let headers = response.headers_mut();
+    let mut set_if_absent = |name: &'static str, value: &'static str| {
+        if !headers.contains_key(name) {
+            headers.insert(name, HeaderValue::from_static(value));
+        }
+    };
+    set_if_absent("x-content-type-options", "nosniff");
+    set_if_absent("x-frame-options", "SAMEORIGIN");
+    set_if_absent("referrer-policy", "same-origin");
+    set_if_absent(
+        "permissions-policy",
+        "camera=(), microphone=(), geolocation=(), payment=()",
+    );
+    if over_tls {
+        set_if_absent(
+            "strict-transport-security",
+            "max-age=31536000; includeSubDomains",
+        );
+    }
+    let plugin_embedded_ui = path.starts_with("/api/plugins/proxy/")
+        || path.starts_with("/api/plugins/gateway/");
+    if !plugin_embedded_ui {
+        set_if_absent("content-security-policy", CONTENT_SECURITY_POLICY);
+    }
+    response
+}
+
+/// P2 审计写入。此前 audit_logs 只有读路径，审计页恒为空。
+/// 记录全部 /api 写操作（非 GET/HEAD/OPTIONS，插件 proxy/gateway
+/// 的高频转发除外）与登录成败：只记方法、路径（不含查询串）、
+/// 状态、操作者与来源，绝不记请求体/令牌/密码。操作者在处理前
+/// 解析（登出会使令牌失效，事后解析只会得到 anonymous）。
+/// 审计写入失败只告警、不改变业务响应。
+async fn audit_mutations(
+    State(state): State<AppState>,
+    request: axum::extract::Request,
+    next: axum::middleware::Next,
+) -> Response {
+    let method = request.method().clone();
+    let path = request.uri().path().to_owned();
+    let auditable = matches!(
+        method,
+        Method::POST | Method::PUT | Method::PATCH | Method::DELETE
+    ) && path.starts_with("/api/")
+        && !path.starts_with("/api/plugins/proxy/")
+        && !path.starts_with("/api/plugins/gateway/");
+    if !auditable || !state.config.audit.enabled {
+        return next.run(request).await;
+    }
+    let actor = match bearer_token_from_headers(request.headers()) {
+        Some(token) => state
+            .auth
+            .validate(token)
+            .await
+            .map(|session| session.user.username)
+            .unwrap_or_else(|| "anonymous".to_owned()),
+        None => "anonymous".to_owned(),
+    };
+    let client_ip = request
+        .extensions()
+        .get::<ConnectInfo<crate::tls::ConnectionSecurity>>()
+        .map(|info| info.0.peer.ip().to_string())
+        .or_else(|| {
+            request
+                .extensions()
+                .get::<ConnectInfo<std::net::SocketAddr>>()
+                .map(|info| info.0.ip().to_string())
+        })
+        .unwrap_or_default();
+    let user_agent = request
+        .headers()
+        .get(axum::http::header::USER_AGENT)
+        .and_then(|value| value.to_str().ok())
+        .map(|value| value.chars().take(256).collect::<String>())
+        .unwrap_or_default();
+    let response = next.run(request).await;
+    let status = response.status();
+    let entry = NewAuditLog {
+        level: if status.is_server_error() {
+            "error".into()
+        } else if status.is_client_error() {
+            "warn".into()
+        } else {
+            "info".into()
+        },
+        category: if path.starts_with("/api/auth/") {
+            "auth".into()
+        } else {
+            "api".into()
+        },
+        action: format!("{method} {path}"),
+        result: if status.is_success() || status.is_redirection() {
+            "success".into()
+        } else {
+            "failure".into()
+        },
+        actor,
+        client_ip,
+        user_agent,
+        message: format!("{method} {path} -> {}", status.as_u16()),
+        detail: Some(json!({ "status": status.as_u16() })),
+    };
+    if let Err(error) = state.db.record_audit_log(&entry).await {
+        eprintln!("WARNING: audit log write failed for {}: {error:?}", entry.action);
+    } else if state.config.audit.retention_days > 0 {
+        // 保留期清理随写入顺带执行（created_at 有索引）；失败只告警。
+        let cutoff = (Utc::now()
+            - chrono::Duration::days(state.config.audit.retention_days))
+        .format("%Y-%m-%d %H:%M:%S")
+        .to_string();
+        if let Err(error) = sqlx::query("DELETE FROM audit_logs WHERE created_at < ?")
+            .bind(&cutoff)
+            .execute(state.db.pool())
+            .await
+        {
+            eprintln!("WARNING: audit log retention prune failed: {error:?}");
+        }
+    }
+    response
+}
+
+fn bearer_token_from_headers(headers: &HeaderMap) -> Option<&str> {
+    let raw = headers.get(AUTHORIZATION)?.to_str().ok()?.trim();
+    let (scheme, token) = raw.split_once(' ')?;
+    if scheme.eq_ignore_ascii_case("bearer") {
+        Some(token.trim())
+    } else {
+        None
+    }
 }
 
 impl From<DatabaseError> for ApiError {
@@ -1659,6 +1849,13 @@ pub fn router(state: AppState) -> Router {
         ))
         .layer(axum::middleware::from_fn(reject_oversized_body))
         .layer(cors)
+        // 审计在 RBAC/限流之外：被拒的写尝试同样留痕。
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            audit_mutations,
+        ))
+        // 安全头最外层：错误响应与 CORS 预检同样带头。
+        .layer(axum::middleware::from_fn(security_headers))
         .with_state(state)
 }
 
@@ -1682,13 +1879,7 @@ pub use batch::{run_batch_scheduler_tick, start_batch_scheduler};
 mod runtime_routes;
 use runtime_routes::*;
 fn bearer_token(parts: &Parts) -> Option<&str> {
-    let raw = parts.headers.get(AUTHORIZATION)?.to_str().ok()?.trim();
-    let (scheme, token) = raw.split_once(' ')?;
-    if scheme.eq_ignore_ascii_case("bearer") {
-        Some(token.trim())
-    } else {
-        None
-    }
+    bearer_token_from_headers(&parts.headers)
 }
 
 fn session_json(state: &AppState, session: &Session, include_token: bool) -> Value {
@@ -2526,7 +2717,7 @@ mod runtime_path_migration_tests {
 
         let skills = temporary.path().join("skills");
         let legacy_plantask = skills.join(".pi/plantask");
-        let current_plantask = skills.join(".agent/plantask");
+        let current_plantask = skills.join(".agent/plan-board");
         fs::create_dir_all(&legacy_plantask).unwrap();
         fs::create_dir_all(&current_plantask).unwrap();
         fs::write(legacy_plantask.join("task-a.json"), "legacy").unwrap();
@@ -2599,13 +2790,14 @@ mod runtime_path_migration_tests {
             document
                 .get("multi_agent")
                 .and_then(|value| value.get("runtime"))
-                .and_then(|value| value.get("plantask_rel_dir"))
+                .and_then(|value| value.get("plan_board_rel_dir"))
                 .and_then(serde_yaml::Value::as_str),
-            Some(".agent/plantask")
+            Some(".agent/plan-board")
         );
         assert!(current_sessions.join("session.json").is_file());
         assert!(!legacy_sessions.exists());
         assert!(current_plantask.join("task-a.json").is_file());
+        // 存量目录合并进 plan-board 时不覆盖已有文件，旧目录保留冲突件。
         assert_eq!(
             fs::read_to_string(current_plantask.join("conflict.json")).unwrap(),
             "current"
