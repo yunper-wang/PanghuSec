@@ -105,7 +105,7 @@ pub(crate) fn permission_for_request(method: &Method, matched_path: &str) -> Opt
                 "monitor:read"
             }
         }
-        "/rbac/me" => "auth:self",
+        "/rbac/me" | "/auth/me" | "/auth/me/" => "auth:self",
         "/rbac/resources" => "rbac:write",
         _ if path.starts_with("/rbac") => {
             if read {
@@ -360,6 +360,17 @@ mod tests {
             permission_for_request(&Method::GET, "/api/config"),
             Some("config:read")
         );
+    }
+
+    #[test]
+    fn auth_me_alias_requires_same_permission_as_rbac_me() {
+        for path in ["/api/rbac/me", "/api/auth/me", "/api/auth/me/"] {
+            assert_eq!(
+                permission_for_request(&Method::GET, path),
+                Some("auth:self"),
+                "{path}"
+            );
+        }
     }
 
     #[test]
