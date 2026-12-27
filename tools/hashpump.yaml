@@ -1,21 +1,18 @@
 name: "hashpump"
 command: "hashpump"
 enabled: true
-short_description: "哈希长度扩展攻击工具"
+short_description: "对 Merkle–Damgård 类哈希做长度扩展，伪造追加数据后的签名"
 description: |
-  HashPump是一个用于执行哈希长度扩展攻击的工具。
+  已知原始数据、其哈希签名和密钥长度时，算出在原文后拼接新数据后的合法签名，全程不需要知道密钥本身。用来验证 `hash(key || data)` 这类自制签名构造是否可被绕过。
 
-  **主要功能：**
-  - 哈希长度扩展攻击
-  - 多种哈希算法支持
-  - 签名生成
-  - 数据追加
+  **何时用：**
+  - 审计用 MD5/SHA1/SHA256 拼密钥做签名的接口
+  - CTF 或教学场景演示长度扩展的完整链路
+  - 修复后回归：改用 HMAC 后同一手法应失效
 
-  **使用场景：**
-  - 密码学攻击
-  - 哈希函数测试
-  - CTF挑战
-  - 安全研究
+  **看什么输出：** 新签名与带填充字节的完整拼接数据，两者要成对使用——把填充后的数据原样提交服务端，签名才对得上。算法选择等其余开关经 additional_args 传入（如 `-i` 指定算法时以本机 hashpump 帮助为准）。
+
+  **边界：** key_length 猜错就全盘皆错，未知时需逐个长度试；对 HMAC、SHA-3 等构造此法不适用，别把失败误读成实现安全。
 parameters:
   - name: "signature"
     type: "string"
@@ -44,14 +41,6 @@ parameters:
   - name: "additional_args"
     type: "string"
     description: |
-      额外的hashpump参数。用于传递未在参数列表中定义的hashpump选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+      透传 hashpump 其余开关（算法选择等，以本机 `hashpump --help` 为准）。空格分隔，拼在命令末尾。
     required: false
     format: "positional"

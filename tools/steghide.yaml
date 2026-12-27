@@ -1,21 +1,17 @@
 name: "steghide"
 command: "steghide"
 enabled: true
-short_description: "隐写术分析工具"
+short_description: "在 JPEG/BMP/WAV 等载体中嵌入或提取隐藏数据"
 description: |
-  Steghide是一个隐写术工具，用于在图像和音频文件中隐藏数据。
-
-  **主要功能：**
-  - 数据隐藏
-  - 数据提取
-  - 信息查看
-  - 密码保护
-
-  **使用场景：**
-  - 隐写术分析
-  - 数据隐藏检测
-  - 取证分析
-  - CTF挑战
+  用途：把文件以口令保护的方式嵌入图片/音频载体，或从疑似载体中提取隐藏内容，也可先查看载体信息判断是否藏有数据。
+  适用场景：
+  - CTF 隐写题中提取 flag 或下一关线索
+  - 取证分析时检查可疑图片/音频是否携带隐藏载荷
+  - 演练数据外带通道的隐蔽性与检测难度
+  输出要点：
+  - info：载体容量与嵌入信息；extract：提取出的文件；embed：生成的新载体文件
+  - passphrase 为嵌入/提取口令，口令错误将提取失败
+  注意：仅支持特定载体格式（JPEG/BMP/WAV/AU 等）；提取失败也可能是口令不对或根本无隐藏数据。
 parameters:
   - name: "action"
     type: "string"
@@ -50,6 +46,9 @@ parameters:
   - name: "additional_args"
     type: "string"
     description: |
+      未单独建模的 steghide 选项，空格分隔后追加到命令末尾。
+      示例：-f（强制覆盖已有文件）、-v（详细输出）等本机版本支持的选项；不确定时先查本机 steghide --help。
+      注意：内容会原样进入命令行，只填可信的选项字符串。
       额外的steghide参数。用于传递未在参数列表中定义的steghide选项。
 
       **示例值：**

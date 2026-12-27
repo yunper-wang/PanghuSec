@@ -1,45 +1,35 @@
 name: "fierce"
 command: "fierce"
 enabled: true
-short_description: "DNS侦察工具"
+short_description: "轻量 DNS 侦察：爆破常见子域名并顺藤摸瓜邻近网段"
 description: |
-  Fierce是一个DNS侦察工具，用于发现目标域名的子域名。
+  fierce 是个小而快的 DNS 侦察工具：先查目标域名的 NS 记录并尝试
+  区传送，失败就用内置词表爆破常见子域名（www、mail、vpn、dev……），
+  对命中的主机再顺着其 IP 邻近网段多探几步，看看有没有同属一个
+  组织的相邻机器。现代版 fierce 的参数是 `--domain`/`--dns-servers`
+  长选项，本条目已按现代版映射。
 
-  **主要功能：**
-  - 子域名发现
-  - DNS暴力破解
-  - 区域传输测试
-  - 网络映射
+  适用场景：侦察初期快速拿到一批子域名打底；与 amass 这类重型枚举
+  互为补充、交叉验证。
 
-  **使用场景：**
-  - DNS侦察
-  - 子域名枚举
-  - 网络映射
-  - 渗透测试
+  输出要点：命中的子域名与对应 IP，及邻近网段的发现。`dns_server`
+  可指定解析器，避免用目标自家 DNS 时被记录或限流。注意：爆破产生
+  大量 DNS 查询，只对授权域名使用；词表有限，查不到不等于没有。
 parameters:
   - name: "domain"
     type: "string"
     description: "目标域名"
     required: true
-    flag: "-dns"
+    flag: "--domain"
     format: "flag"
   - name: "dns_server"
     type: "string"
     description: "要使用的DNS服务器"
     required: false
-    flag: "-dnsserver"
+    flag: "--dns-servers"
     format: "flag"
   - name: "additional_args"
     type: "string"
-    description: |
-      额外的fierce参数。用于传递未在参数列表中定义的fierce选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+    description: "透传给 fierce 的其余选项，如 `--subdomains` 自定义词表、`--connect` 对命中主机做端口连接确认。多个选项空格分隔。"
     required: false
     format: "positional"

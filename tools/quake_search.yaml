@@ -223,30 +223,17 @@ args:
         print(json.dumps(error_result, ensure_ascii=False, indent=2))
         sys.exit(1)
 enabled: false
-short_description: "Quake网络空间搜索接口，支持自定义query、size、fields"
+short_description: "Quake 网络空间资产检索（需 API token，默认禁用）"
 description: |
-  Quake（360 网络空间测绘）资产搜索工具，调用 Quake API v3 实时检索互联网资产。
-
-  **主要功能：**
-  - 支持 Quake DSL 查询语法（query）
-  - 支持返回数量控制（size）
-  - 支持字段裁剪（fields，对应 Quake include）
-  - 支持分页偏移（start）
-
-  **鉴权方式：**
-  - Header 使用 `X-QuakeToken`
-  - 可在本文件中填写 `QUAKE_API_KEY`，或通过环境变量 `QUAKE_API_KEY` 注入
-
-  **常见查询示例：**
-  - `domain:"example.com"`
-  - `ip:"1.1.1.1"`
-  - `port:443`
-  - `service.name:"http" AND country_cn:"中国"`
-
-  **注意事项：**
-  - API 调用会消耗积分，请按需控制 `size`
-  - `fields` 会映射到请求体 `include` 字段，多个字段用英文逗号分隔
-  - 如遇语法报错，请先在 Quake 控制台验证 DSL
+  用途：调用 Quake 资产测绘接口，按其 DSL 语法检索互联网暴露资产，返回 IP、端口、服务与地理位置等字段。
+  适用场景：
+  - 侦察阶段摸清目标域名/IP 的暴露面与开放服务
+  - 按产品、端口、地区等条件批量圈定同类资产做风险排查
+  - 验证某资产是否已被测绘平台收录及其指纹信息
+  输出要点：
+  - JSON 结果：总数、分页信息与每条资产的字段明细
+  - size 控制返回条数，start 做分页偏移，fields 裁剪返回字段以节省上下文
+  注意：默认禁用（enabled: false）；token 只通过环境变量 QUAKE_API_KEY 注入，不要把 token 写进仓库文件。调用消耗账户积分，先小 size 试查。
 parameters:
   - name: "query"
     type: "string"

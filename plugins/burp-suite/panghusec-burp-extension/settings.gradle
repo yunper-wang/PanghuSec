@@ -1,2 +1,2 @@
-rootProject.name = "panghusec-burp-extension"
-
+// PanghuSec Burp Suite extension — single-module Gradle build.
+rootProject.name = 'panghusec-burp-extension'

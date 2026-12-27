@@ -1,21 +1,17 @@
 name: "ropgadget"
 command: "ROPgadget"
 enabled: true
-short_description: "ROP gadget搜索工具"
+short_description: "在二进制中搜索 ROP gadget 并可拼装利用链"
 description: |
-  ROPgadget是一个用于在二进制文件中搜索ROP gadget的工具。
-
-  **主要功能：**
-  - ROP gadget搜索
-  - 多种架构支持
-  - Gadget分类
-  - 利用链生成
-
-  **使用场景：**
-  - 二进制分析
-  - 漏洞利用开发
-  - ROP链构建
-  - 安全研究
+  用途：扫描二进制（或指定节）中的指令序列，找出以 ret 结尾的可用 gadget，按语义分类列出，供手工或自动拼装 ROP 链。
+  适用场景：
+  - 栈溢出等控制流劫持场景下筹集 pop、mov、syscall 等原语
+  - 评估一个二进制/libc 的 gadget 丰富程度，判断 ROP 可行性
+  - 与 one-gadget 方案对比，选更稳的利用路径
+  输出要点：
+  - gadget 地址与指令序列清单，总数统计
+  - 经 additional_args 可按模式过滤（如 --only "pop|ret"）、限制深度（--depth）或尝试自动生成链
+  注意：地址是否可用取决于加载基址与坏字节约束，拼链前逐个核对。
 parameters:
   - name: "binary"
     type: "string"
@@ -26,6 +22,9 @@ parameters:
   - name: "additional_args"
     type: "string"
     description: |
+      未单独建模的 ROPgadget 选项，空格分隔后追加到命令末尾。
+      示例：--only "pop|ret"（按模式过滤）、--depth 10（搜索深度）、--badbytes "00"（排除坏字节）。
+      注意：内容会原样进入命令行，只填可信的选项字符串。
       额外的ropgadget参数。用于传递未在参数列表中定义的ropgadget选项。
 
       **示例值：**

@@ -1,52 +1,121 @@
 ---
 name: attack-surface-recon
 description: >-
-  侦察/攻击面测绘:被动whois/amass/crt.sh/FOFA/Shodan,主动优先使用ASM MCP（ARL/ScopeSentry/XingRin）并可补充subfinder/httpx/naabu/katana/nuclei,DNS地域/CDN/Nginx catch-all/宝塔/UniApp指纹。开局第一动作,认知写入项目黑板。Use when starting recon, asset mapping, fingerprinting, or CDN/DNS bypass discovery.
+  PanghuSec 攻击面测绘手册：被动情报、主动枚举、指纹识别与
+  CDN/DNS 差异判读，产出可供后续测试直接使用的资产清单。
+  Use at the start of an engagement for asset mapping and
+  fingerprinting before any exploitation.
 metadata:
-  tags: [渗透测试, penetration-testing, 红队]
+  tags:
+    - recon
+    - asset-mapping
+    - penetration-testing
 ---
 
-## 侦察 / 攻击面测绘
+# 攻击面测绘（PanghuSec）
 
-```
-=== 侦察/攻击面测绘(开局第一动作,60%战时在这,别裸奔进利用;端口/指纹等立即 upsert_project_fact) ===
-被动先行(不碰目标,全部执行):
-  terminal: whois {domain} | grep -iE 'org|name|email|registrant'
-  terminal: amass intel -asn {ASN} -d {domain}
-  browser_navigate: https://crt.sh/?q=%.{domain} (证书透明挖子域)
-  terminal: curl -s "https://crt.sh/?q=%.{domain}&output=json" | python3 -c "import sys,json;[print(x['name_value']) for x in json.load(sys.stdin)]" | sort -u
-  terminal: dig +short {domain} @114.114.114.114; dig +short {domain} @8.8.8.8 (对比差异=CDN)
-  terminal: curl -s "https://web.archive.org/cdx/search/cdx?url=*.{domain}/*&output=text&fl=original&collapse=urlkey" | head -100
-  browser_navigate: https://fofa.info/result?qbase64=$(echo -n 'domain="{domain}"' | base64)
-  browser_navigate: https://www.shodan.io/search?query=hostname:{domain}
-主动流水线(逐步执行):
-  mcp: asm_list_resources → asm_get_task_profile → asm_create_task (外部 ASM 暴露面扫描 ARL/XingRin/ScopeSentry：覆盖子域、IP/端口、服务与站点指纹、URL/目录、截图、敏感信息及漏洞发现；后台本地化完成后可用 asm_list_assets 查询，并用 asm_import_assets / asm_import_vulnerabilities 沉淀进统一资产库与漏洞库)
-  terminal: subfinder -d {domain} -silent | tee subs.txt; amass enum -d {domain} -passive >> subs.txt; sort -u subs.txt -o subs.txt
-  terminal: cat subs.txt | dnsx -silent | tee alive_subs.txt
-  terminal: cat alive_subs.txt | httpx -silent -title -status-code -tech-detect -cdn | tee httpx_out.txt
-  terminal: naabu -l alive_subs.txt -top-ports 1000 -silent | tee ports.txt; nmap -sCV -iL <(head -20 alive_subs.txt) -oN nmap_out.txt
-  terminal: katana -list alive_subs.txt -silent -d 3 | tee urls.txt; gau {domain} >> urls.txt
-  terminal: cat urls.txt | grep -iE '\.(js|json)$' | httpx -silent -mc 200 | while read u; do curl -s "$u" | grep -oiE '(api|secret|key|token|password|aws|endpoint)[^"]*'; done
-  terminal: ffuf -u https://{target}/FUZZ -w /usr/share/seclists/Discovery/Web-Content/raft-medium-directories.txt -mc 200,301,302,403 -fs {catch-all-size}
-  terminal: nuclei -l alive_subs.txt -t /root/nuclei-templates/ -severity medium,high,critical -o nuclei_results.txt
-  → httpx输出识别到框架/版本 → 立即触发 `component-vuln-intel` 搜索序列
-🚨DNS地域限制绕过: 国内CDN(987dns/dnspod/阿里云)常对海外DNS返0.0.0.0,用114.114.114.114解析才拿到真实IP。多DNS对比: dig @1.1.1.1 vs @114.114.114.114 vs @8.8.8.8,差异即CDN地域策略。真实IP藏在国内DNS结果中。
-🚨CDN响应过滤绕过(GCCDN/PWS等): CDN对特定URL模式(admin路径/actuator)返502而非转发后端响应:
-  指纹识别: Server: PWS/x.x.x.x | Via: 1.1 PS-XXX-XXXX:N (W) | X-Px: ms CS-XXX-XXXXnone(origin) | 通配*.gccdn.net CNAME
-  502≠不存在: 502=后端响应被CDN过滤, 404=路径真不存在, 403=CDN路由拒绝。用502/404/403差异枚举存活端点
-  路径穿越确认: /api/v1/v/..;/..;/actuator/env → 502(存在被过滤) vs /api/v1/v/..;/..;/xxxx → 404(Tomcat原生不存在)
-  CDN节点多端口: 扫CDN IP的3000-9200端口(8000/8080/9090常代理同一后端但规则可能不同,9200可能是独立nginx)
-  绕过尝试矩阵(本session全测均失败,记录防重复): URL编码/双编码/大小写/分号后缀/TE空格走私/HTTP管线化/Accept-Encoding/Range
-  有效信息提取: 即使502,POST actuator/env仍可能被后端执行(盲写属性)→需配合refresh触发(若refresh 404则链断)
-🚨Nginx Catch-All陷阱: PHP CMS配rewrite全路由→所有路径返200同大小=catch-all(不是文件存在!)。识别: 用3个随机路径对比size一致=catch-all。真正存活路径用.php后缀测(nginx `location ~ \.php$`直通FastCGI，不存在返真404)。
-🚨Pure-FTPd puredb损坏≠认证绕过: "Unable to read the indexed puredb file"=虚拟用户db坏了，所有用户名(包括匿名)都触发421断连。PAM系统用户认证也走puredb先→全部失败。不是攻击面，跳过。
-🚨同IP多站横向: 反查IP(SecurityTrails/微步/VirusTotal)找同服务器其他域名→其中弱站(独立nginx配置返真404=可枚举)突破→宝塔面板统一管理=横向所有站。
-指纹优先级: 一旦httpx/wappalyzer识别出框架版本 → 立即转 `component-vuln-intel` 联网情报。先测绘清攻击面,再Reason选最肥的边,不要看到一个洞就一头扎进去。
-🚨DNS通配符CDN识别: 所有子域名(包括不存在的随机子域)都解析到CDN=通配符DNS(*.domain → CDN CNAME)。此时枚举子域名无意义,所有IP都是CDN节点。
-  验证: dig random123456.target.com → 如果也有A记录且指向已知CDN IP = 通配符。真实源IP需从其他渠道获取(历史DNS/证书透明/同服务器其他域名/邮件头/SSRF)
-🚨宝塔面板(BT Panel)识别: Cookie名为32位hex hash(如789d6d2de16419a1e8bbfea926c8996e) + 302跳/login + nginx反代 + "入口校验失败"页面 = BT Panel随机安全入口
-  Windows版: IIS+nginx共存, 8888端口面板, 888端口phpMyAdmin(可能), /index.html可能泄露站点配置(反向代理目标URL/站点名)
-  攻击: 入口路径爆破(8位随机字母数字) | 历史CVE(API key未授权/phar反序列化) | 面板默认FTP/MySQL账户复用
-🚨Nginx 404差分指纹: 当nginx catch-all重写掩盖真实路径时,比较响应大小——真实nginx 404(146B)=文件在磁盘存在但location块deny, catch-all(大页面)=路由未匹配。批量探测CMS标志路径(/caches/configs/, /phpcms/modules/, /statics/等)区分响应大小即可确认CMS类型。详见references/nginx-404-differential-fingerprinting.md
-🚨UniApp/DCloud APK逆向快速路径: assets/apps/__UNI__*/www/app-service.js = 全部业务逻辑(JS混淆); assets/zlsioh.dat = 加密配置(API域名); lib/arm64-v8a/libirzlemnr.so = 解密库。JS用RC4+base64解混淆(提取a0G数组+a0m解码器); .so中strings搜16字符随机串=可能密钥, 搜`x数字.数字.数字.数字x`格式=硬编码IP(通常是DCloud HTTPDNS基础设施而非目标API)。详见references/uniapp-dcloud-apk-reversing.md
-```
+测绘的目标不是堆工具输出，而是回答：目标有哪些资产、各自
+跑什么、哪些入口值得先测。结论实时写入项目事实库，后续
+每个判断都能追溯到本阶段的原始记录。
+
+## 触发场景
+
+- 新项目开局、目标范围变更、或已有入口全部受阻需要换边时
+  启用；这是任何利用动作之前的第一步。
+- 拿到域名、IP 段、公司名、应用包等任一起点即可开始，
+  起点越少，被动阶段越要做满。
+- 测绘中一旦识别出框架与版本，立即转 `component-vuln-intel`
+  查已知问题，不要等全部扫完再回头。
+
+## 判定标准
+
+### 被动收集（不触碰目标）
+
+- 注册信息与自治系统：查 whois 的组织、联系人字段，
+  用 amass 的 intel 模式按 ASN 与域名扩展关联资产。
+- 证书透明日志：从 crt.sh 拉取子域名的证书记录，
+  去重后与后续主动枚举结果合并。
+- 历史快照：用 web.archive.org 的 CDX 接口回收旧 URL，
+  关注已下线但可能仍可达的路径与参数。
+- 资产搜索引擎：在 FOFA、Shodan 等平台按域名与主机名
+  查询暴露面，记录端口、横幅与证书信息。
+- 多解析器对照：同一域名分别经国内与海外公共 DNS 解析，
+  结果不一致通常意味着 CDN 的地域调度策略，差异本身
+  就是一条事实，要记录两边各自的答案。
+
+### 主动枚举（在授权范围内）
+
+- 若部署了 ASM 类外部扫描服务（ARL、ScopeSentry、
+  XingRin 等），先经其 MCP 接口建任务，回收子域、端口、
+  指纹、URL、截图与敏感信息，再导入统一资产库；
+  本地流水线作为补充与复核。
+- 子域枚举用 subfinder 与 amass 被动模式合并去重，
+  再以 dnsx 过滤出可解析的存活子域。
+- 存活站点用 httpx 批量取标题、状态码、技术栈与 CDN
+  标记；端口用 naabu 扫常用端口，重点主机再用 nmap
+  做服务版本确认。
+- URL 收集用 katana 爬取并合并 gau 的历史 URL；
+  脚本与 JSON 资源单独拉取，筛查接口地址与疑似密钥
+  字符串，命中只记线索、需人工确认。
+- 目录枚举用 ffuf，字典选通用 Web 内容表；先标定
+  兜底响应大小并以此过滤，避免把全站兜底页误报为
+  大量存活路径。
+- 模板化扫描（如 nuclei）只跑中危及以上并人工复核
+  命中项，扫描器结论不直接等同于漏洞成立。
+
+### 差异与陷阱判读
+
+- DNS 地域限制：部分国内 CDN 对海外解析返回空地址或
+  占位地址，真实记录只出现在国内解析器结果中；
+  判定靠多解析器对照，不要把海外空结果当作无资产。
+- 通配 DNS：随机不存在的子域也能解析到同一 CDN 节点
+  时为通配记录，此时子域枚举失去意义，源站需从历史
+  DNS、证书、同服务器站点、邮件头等渠道另行寻找。
+- CDN 响应过滤：特定路径（如管理接口）返回 502 而
+  普通路径正常，可能是边缘层按 URL 模式拦截而非
+  后端不存在；用 502/404/403 三者的差分枚举端点，
+  并以穿越写法返回后端原生错误还是边缘错误来确认
+  是否穿透。边缘节点的其他端口可能代理同一后端但
+  规则不同，值得单独测绘。已试无效的绕法要记录，
+  防止后续重复消耗。
+- 全站兜底路由：多个随机路径返回同大小的 200 页面
+  即为兜底重写，不代表文件存在；改用带脚本后缀的
+  路径探测，让请求直达后端处理器以拿到真实状态。
+  响应大小差分（代理标准 404 对兜底大页面）可用来
+  批量区分路径的真实存在性，并辅助识别 CMS 类型。
+- 同 IP 多站：反查同一 IP 上的其他域名，弱站点可能
+  与目标共享同一管理面板或同一服务器配置，是横向
+  入口候选；先记录关系，不直接越界测试未授权站点。
+- 面板指纹：宝塔类面板常见特征为随机安全入口路径、
+  32 位十六进制的 Cookie 名、登录跳转与入口校验
+  提示页；Windows 环境还可能有面板端口与数据库
+  管理端口并存。识别到面板先记录版本与入口特征，
+  利用判定转专题手册。
+- 移动应用线索：UniApp/DCloud 打包的应用，业务逻辑
+  主要在 assets 下的应用目录 JS 中，加密配置与原生
+  库另行存放；测绘阶段只需确认包结构并登记，
+  深入分析转 `source-code-hunting`。
+- 无效信号排除：如 FTP 服务因虚拟用户库损坏对所有
+  账号统一断连，属于服务故障而非认证绕过，记录后
+  跳过，不投入利用时间。
+
+## 证据要求
+
+- 每项资产记录来源渠道（被动/主动/扫描服务）与发现
+  时间，原始输出文件留存可复查。
+- 指纹结论附依据：响应头、标题、Cookie 名、错误页
+  特征或横幅原文摘录。
+- 差分型结论（DNS 地域、CDN 过滤、兜底路由）必须
+  附对照样本：两组请求与各自响应大小/状态码。
+- 未授权范围内的关联资产只登记关系，不做主动探测。
+
+## 处置出口
+
+- 产出资产清单：存活子域、端口服务、站点指纹、URL
+  与参数集合，按价值排序给出建议的先测入口。
+- 识别到框架版本 → 转 `component-vuln-intel`；
+  识别到 Web 入口 → 转 `web-attack-methods`；
+  拿到源码或应用包 → 转 `source-code-hunting`。
+- 全部入口被边缘层拦截时，明确写出受阻范围与已排除
+  的绕法，作为下一轮换边的依据，不以「无攻击面」
+  笼统结案。

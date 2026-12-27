@@ -1,21 +1,21 @@
 name: "falco"
 command: "falco"
 enabled: true
-short_description: "运行时安全监控工具"
+short_description: "盯住主机与容器的系统调用，实时发现异常行为并告警"
 description: |
-  Falco是一个运行时安全监控工具，用于检测容器和主机中的异常行为。
+  Falco 在内核层监听系统调用，按规则判断行为是否异常：容器里突然起
+  shell、进程去读 /etc/shadow、往外连陌生地址等，都会被记成一条带
+  优先级的安全事件。它是运行时防御工具，和扫漏洞的静态工具互补——
+  漏洞被利用的那一刻，它负责喊出来。
 
-  **主要功能：**
-  - 运行时监控
-  - 异常检测
-  - 规则引擎
-  - 实时告警
+  适用场景：容器/主机运行时的入侵检测；评估期间观察目标机器的异常
+  进程与文件访问；合规要求的运行时审计留痕。
 
-  **使用场景：**
-  - 运行时安全监控
-  - 异常检测
-  - 安全事件响应
-  - 合规性监控
+  输出要点：逐条事件包含时间、优先级、规则名与进程上下文，`json_output` 默认
+  json_output=true，方便被程序消费。`duration` 默认只跑 60 秒就退出，避免工具
+  调用无限挂起，需要更久请显式调大。注意：Falco 需要内核探针或 eBPF
+  权限，普通容器里多半跑不起来，默认镜像也未必预装；`config_file`
+  与规则文件路径须与实际部署一致，调用失败先查权限与路径。
 parameters:
   - name: "config_file"
     type: "string"
@@ -31,12 +31,12 @@ parameters:
     flag: "--rules"
     format: "flag"
   - name: "json_output"
-    type: "bool"
-    description: "以JSON格式输出（等同于 -o json_output=true）"
+    type: "string"
+    description: "Falco 选项键值对，默认 json_output=true 表示事件以 JSON 输出；改 json_output=false 则为文本格式"
     required: false
-    flag: "-o json_output=true"
+    flag: "-o"
     format: "flag"
-    default: true
+    default: "json_output=true"
   - name: "duration"
     type: "int"
     description: "监控持续时间（秒）"
@@ -46,15 +46,6 @@ parameters:
     default: 60
   - name: "additional_args"
     type: "string"
-    description: |
-      额外的falco参数。用于传递未在参数列表中定义的falco选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+    description: "透传给 falco 的其余选项，如 `-A` 输出全部事件字段。多个选项空格分隔，具体以本地版本 --help 为准。"
     required: false
     format: "positional"

@@ -1,21 +1,18 @@
 name: "gdb"
 command: "gdb"
 enabled: true
-short_description: "GNU调试器，用于二进制分析和调试"
+short_description: "在批处理模式下用 GDB 观察二进制的寄存器、内存与反汇编"
 description: |
-  GDB是GNU调试器，用于调试和分析二进制程序。
+  以非交互方式驱动 GDB 跑一段命令序列，适合把崩溃现场、函数入参或内存布局抓成文本证据，而不是开一个交互终端慢慢敲。
 
-  **主要功能：**
-  - 程序调试
-  - 内存分析
-  - 反汇编
-  - 断点设置
+  **何时用：**
+  - 复现崩溃后看寄存器、栈回溯和故障指令附近的反汇编
+  - 验证某个地址/偏移处的字节内容，或在断点处打印变量
+  - 把常用检查写成 script_file，反复对同类样本执行
 
-  **使用场景：**
-  - 二进制分析
-  - 漏洞研究
-  - 逆向工程
-  - 程序调试
+  **看什么输出：** commands 里每条 GDB 命令的回显按顺序输出；用分号串多条时注意 -ex 只接收一段命令串，复杂逻辑优先落到脚本文件再传 script_file。
+
+  **边界：** 这里只传 binary 路径、不自动运行目标程序；要 run 必须在 commands/脚本里显式写，并先确认样本来源可信、运行环境可隔离。
 parameters:
   - name: "binary"
     type: "string"
@@ -38,14 +35,6 @@ parameters:
   - name: "additional_args"
     type: "string"
     description: |
-      额外的gdb参数。用于传递未在参数列表中定义的gdb选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+      透传 GDB 其余开关，如 `-q` 静默横幅、`--args` 后接目标程序参数。空格分隔，拼在命令末尾。
     required: false
     format: "positional"

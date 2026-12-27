@@ -1,21 +1,30 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  PanghuSec Burp Suite extension — Maven build.
+
+  The extension has no runtime dependencies: JSON handling is implemented
+  in-tree (burp.JsonLite) and the Burp Extender API is provided by Burp
+  itself at load time, so it is a compile-time-only (provided) dependency.
+  The produced jar is loaded directly via Burp > Extensions > Add (Java).
+-->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>ai.panghu</groupId>
     <artifactId>panghusec-burp-extension</artifactId>
     <version>1.0.0</version>
     <name>PanghuSec Burp Suite Extension</name>
+    <description>Send captured Burp traffic to PanghuSec for streaming agent testing and save it to the evidence ledger.</description>
 
     <properties>
-        <maven.compiler.release>11</maven.compiler.release>
+        <java.release>11</java.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 
     <dependencies>
-        <!-- Compile-only: Burp provides these classes at runtime -->
+        <!-- Compile-only: Burp supplies these interfaces when the jar is loaded. -->
         <dependency>
             <groupId>net.portswigger.burp.extender</groupId>
             <artifactId>burp-extender-api</artifactId>
@@ -25,7 +34,17 @@
     </dependencies>
 
     <build>
+        <!-- Stable artifact name so build scripts and docs can point at one path. -->
+        <finalName>panghusec-burp-extension</finalName>
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.13.0</version>
+                <configuration>
+                    <release>${java.release}</release>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
@@ -33,6 +52,7 @@
                 <configuration>
                     <archive>
                         <manifest>
+                            <!-- Burp's legacy loader looks up burp.BurpExtender by name. -->
                             <mainClass>burp.BurpExtender</mainClass>
                         </manifest>
                     </archive>
@@ -41,4 +61,3 @@
         </plugins>
     </build>
 </project>
-

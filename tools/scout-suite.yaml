@@ -1,21 +1,17 @@
 name: "scout-suite"
 command: "scout"
 enabled: true
-short_description: "多云安全评估工具"
+short_description: "多云配置审计并生成 HTML 报告（AWS/Azure/GCP 等）"
 description: |
-  Scout Suite是一个多云安全评估工具，支持AWS、Azure、GCP、Aliyun和OCI。
-
-  **主要功能：**
-  - 多云安全评估
-  - 配置审计
-  - 安全最佳实践检查
-  - 详细报告生成
-
-  **使用场景：**
-  - 云安全审计
-  - 合规性检查
-  - 安全评估
-  - 云配置审计
+  用途：只读拉取云账号的资源配置，按规则集逐项检查安全问题，生成可离线浏览的 HTML 报告与原始数据。
+  适用场景：
+  - 云账号安全基线巡检，集中看存储、网络、IAM 等配置风险
+  - 向客户或团队交付一份可视化的审计报告
+  - 与 prowler 互补：一个偏报告呈现，一个偏合规条目明细
+  输出要点：
+  - 报告目录（report_dir）下的 HTML 报告与 JSON 原始结果
+  - 按服务分组的问题清单与危险等级统计
+  注意：需要目标云的只读凭据；services 可限定只查部分服务以缩短耗时。报告含账号配置细节，注意保管。
 parameters:
   - name: "provider"
     type: "string"
@@ -47,6 +43,9 @@ parameters:
   - name: "additional_args"
     type: "string"
     description: |
+      未单独建模的 Scout Suite 选项，空格分隔后追加到命令末尾。
+      示例：--no-browser（生成报告后不自动打开浏览器）等本机版本支持的选项；不确定时先查本机 scout --help。
+      注意：内容会原样进入命令行，只填可信的选项字符串。
       额外的scout-suite参数。用于传递未在参数列表中定义的scout-suite选项。
 
       **示例值：**

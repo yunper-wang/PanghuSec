@@ -27,10 +27,17 @@ args:
 
     exec(script_content, {})
 enabled: true
-short_description: "CTF和漏洞利用开发框架"
+short_description: "运行自定义 pwntools 利用脚本，目标信息经环境变量注入"
 description: |
-  执行自定义pwntools脚本，并通过环境变量注入常用目标信息：
-  - `PWN_BINARY`, `PWN_HOST`, `PWN_PORT`, `PWN_EXPLOIT_TYPE`
+  用途：执行传入的 Python 利用脚本（可使用 pwntools 库），并把目标二进制、主机、端口与利用类型标签注入为环境变量 PWN_BINARY、PWN_HOST、PWN_PORT、PWN_EXPLOIT_TYPE，脚本内自行读取。
+  适用场景：
+  - 本地调试或远程连接的漏洞利用脚本一次性执行
+  - 把已写好的 exp 交给平台托管运行并回收输出
+  - 快速验证偏移、ROP 链或格式化字符串 payload 是否生效
+  输出要点：
+  - 脚本自身的标准输出/错误输出原样返回，退出码随脚本结果
+  - 未提供的目标字段不注入对应环境变量，脚本需做缺省处理
+  注意：脚本在本机以当前权限直接执行，只运行来源可信的代码；连接远程目标前确认在授权范围内。
 parameters:
   - name: "script_content"
     type: "string"

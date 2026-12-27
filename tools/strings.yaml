@@ -1,20 +1,17 @@
 name: "strings"
 command: "strings"
 enabled: true
-short_description: "从二进制文件中提取字符串"
+short_description: "从二进制/任意文件中提取可打印字符串"
 description: |
-  Strings工具用于从二进制文件中提取可打印字符串。
-
-  **主要功能：**
-  - 字符串提取
-  - 可配置最小长度
-  - 支持多种文件格式
-
-  **使用场景：**
-  - 二进制分析
-  - 恶意软件分析
-  - 取证分析
-  - 逆向工程
+  用途：扫描文件字节流，提取长度不低于 min_len 的可打印字符串序列，快速窥见文件内嵌的文本信息。
+  适用场景：
+  - 陌生样本初筛：看 URL、路径、报错信息、命令片段等线索
+  - 逆向或取证时先定位关键字符串，再回到反汇编里追引用
+  - 判断文件类型、编译环境与可能的加壳情况
+  输出要点：
+  - 一行一条的字符串清单，min_len 调大可显著减少噪音
+  - 经 additional_args 可显示偏移（-t x）、扫全文件（-a）或按 UTF-16 等编码提取（-e）
+  注意：字符串可能被加密/压缩而不可见；命中内容需结合上下文判断，不要直接当结论。
 parameters:
   - name: "file_path"
     type: "string"
@@ -32,6 +29,9 @@ parameters:
   - name: "additional_args"
     type: "string"
     description: |
+      未单独建模的 strings 选项，空格分隔后追加到命令末尾。
+      示例：-t x（附带十六进制偏移）、-a（扫描整个文件）、-e l（按 UTF-16LE 提取）。
+      注意：内容会原样进入命令行，只填可信的选项字符串。
       额外的strings参数。用于传递未在参数列表中定义的strings选项。
 
       **示例值：**

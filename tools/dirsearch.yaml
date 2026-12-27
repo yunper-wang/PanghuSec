@@ -1,21 +1,21 @@
 name: "dirsearch"
 command: "dirsearch"
 enabled: true
-short_description: "高级目录和文件发现工具"
+short_description: "用字典逐个试探站点路径，找出没挂在导航上的目录与文件"
 description: |
-  Dirsearch是一个高级Web内容扫描器，用于发现目录和文件。
+  dirsearch 拿一份路径字典对目标站点逐条发请求，靠状态码和响应特征
+  判断哪些目录/文件真实存在：后台入口、备份文件、配置文件、旧版本页面
+  往往就是这样被翻出来的。`extensions` 决定给每个词条拼哪些后缀
+  （默认 php/html/js/txt/xml/json），`threads` 控制并发，`recursive`
+  打开后会对发现的目录继续往深处扫。
 
-  **主要功能：**
-  - 快速目录和文件发现
-  - 多线程支持
-  - 递归扫描
-  - 扩展名过滤
+  适用场景：Web 侦察阶段扩充攻击面；上线前自查有没有把备份、调试页
+  留在公网；为后续漏洞扫描提供端点清单。
 
-  **使用场景：**
-  - Web应用安全测试
-  - 目录枚举
-  - 文件发现
-  - 渗透测试
+  输出要点：命中的完整 URL、状态码与响应大小，403 也值得留意——
+  说明路径存在只是没权限。默认字典覆盖常见路径，针对性强的目标
+  建议用 `wordlist` 换自有字典。注意：请求量等于字典大小乘后缀数，
+  对目标有明显流量，只扫授权站点，必要时调低线程。
 parameters:
   - name: "url"
     type: "string"
@@ -52,15 +52,6 @@ parameters:
     default: false
   - name: "additional_args"
     type: "string"
-    description: |
-      额外的dirsearch参数。用于传递未在参数列表中定义的dirsearch选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+    description: "透传给 dirsearch 的其余选项，如 `-x 404,403` 排除状态码、`--random-agent` 随机 UA。多个选项空格分隔。"
     required: false
     format: "positional"

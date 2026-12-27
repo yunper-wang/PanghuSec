@@ -1,21 +1,18 @@
 name: "gau"
 command: "gau"
 enabled: true
-short_description: "从多个数据源获取所有URL"
+short_description: "汇总公开索引里留下的历史 URL（Wayback/CommonCrawl/OTX/URLScan）"
 description: |
-  Gau (Get All URLs) 从多个数据源获取目标域名的所有URL。
+  从公开归档与情报索引里捞某个域名曾经被收录过的 URL，给后续爬取、参数挖掘和失效接口排查提供种子清单。它只查第三方索引，不直接访问目标站点。
 
-  **主要功能：**
-  - 从Wayback Machine获取URL
-  - 从CommonCrawl获取URL
-  - 从OTX获取URL
-  - 从URLScan获取URL
+  **何时用：**
+  - 摸清一个域名历史暴露面：旧路径、带参数的接口、已下线页面
+  - 给 katana / nuclei 等主动工具准备待测 URL 池
+  - 默认带子域名（include_subs）；只要主域时关掉它收窄结果
 
-  **使用场景：**
-  - URL发现
-  - 历史URL收集
-  - Bug bounty侦察
-  - 安全测试
+  **看什么输出：** 一行一个 URL。先按扩展名和参数名去重、剔除静态资源，再挑动态路径深入；providers 可限定来源，某个数据源慢或报错时先缩小来源重试。
+
+  **边界：** 索引里有不等于现在还能访问，命中后必须实测；结果可能包含第三方托管的旧内容，别把历史 URL 当现行资产直接下结论。
 parameters:
   - name: "domain"
     type: "string"
@@ -39,16 +36,6 @@ parameters:
   - name: "additional_args"
     type: "string"
     description: |
-      额外的Gau参数。用于传递未在参数列表中定义的Gau选项。
-
-      **示例值：**
-      - "--o output.txt": 输出到文件
-      - "--threads 4": 线程数
-      - "--blacklist ttf,woff,svg,png": 黑名单扩展
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+      透传 gau 的其余开关，如 `--o urls.txt` 落盘、`--threads 4` 提速、`--blacklist ttf,woff,png` 滤静态资源。空格分隔，拼在命令末尾。
     required: false
     format: "positional"

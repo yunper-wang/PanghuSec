@@ -19,16 +19,19 @@ knowledge:
 
 ## 内容目录
 
-默认目录是 `knowledge_base/`。项目中已有示例：
+默认目录是 `knowledge_base/`。项目只内置分类骨架与原创说明，不预置第三方
+速查正文；条目由使用者自建（见 `knowledge_base/README.md`）：
 
 ```text
 knowledge_base/
+  README.md
   SQL Injection/
     README.md
-    MySQL Injection.md
   Prompt Injection/
     README.md
 ```
+
+删除条目文件后再次扫描，对应条目会同步从索引中移除。
 
 推荐用一级目录表示风险类型或知识域，如：
 

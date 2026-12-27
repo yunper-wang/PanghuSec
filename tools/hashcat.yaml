@@ -1,21 +1,18 @@
 name: "hashcat"
 command: "hashcat"
 enabled: true
-short_description: "高级密码破解工具，支持GPU加速"
+short_description: "离线跑哈希恢复：按类型编号选算法，字典/组合/掩码三路并进"
 description: |
-  Hashcat是一个高级密码恢复工具，支持多种哈希算法和攻击模式。
+  把已合法取得的哈希文件交给 GPU/CPU 离线比对，按 hash_type 编号选算法、attack_mode 选打法（0 字典、1 组合、3 掩码），验证口令强度或找回遗忘凭据。
 
-  **主要功能：**
-  - 支持多种哈希算法
-  - GPU加速
-  - 多种攻击模式（字典、组合、掩码等）
-  - 规则引擎
+  **何时用：**
+  - 审计一批哈希里有多少落在弱口令字典内
+  - 已知口令结构时用掩码（如 `?u?l?l?l?d?d?d?d`）缩小搜索空间
+  - 对比不同哈希算法的实际破解成本，给存储方案选型提供数据
 
-  **使用场景：**
-  - 密码恢复
-  - 哈希破解
-  - 安全测试
-  - 取证分析
+  **看什么输出：** 破解成功的 `哈希:明文` 行与进度/速度统计；没命中的哈希只说明不在本次字典与规则覆盖内，不能反推口令强度合格。mask 与 wordlist 二选一对应攻击模式，别同时堆。
+
+  **边界：** 只处理有权处置的哈希；默认 rockyou 字典体积大、耗时长，先用小字典和规则试跑估算速度再决定全量。
 parameters:
   - name: "hash_file"
     type: "string"
@@ -51,6 +48,7 @@ parameters:
     format: "positional"
   - name: "additional_args"
     type: "string"
-    description: "额外的Hashcat参数"
+    description: |
+      透传 hashcat 其余开关，如 `-r rules/best64.rule` 规则变形、`--show` 只看已破解结果、`-o cracked.txt` 落盘。空格分隔，拼在命令末尾。
     required: false
     format: "positional"

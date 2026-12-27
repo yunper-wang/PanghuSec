@@ -1,7 +1,40 @@
-# Skills 目录（Agent Skills）
+# 技能包目录说明
 
-- 每个技能为**子目录**，根上必须有 **`SKILL.md`**（YAML front matter：`name`、`description` + Markdown 正文），见 [agentskills.io](https://agentskills.io/specification.md)。
-- **目录名须与 `name` 一致**。
-- **运行时加载**：在 **Agent 单代理或多代理** 会话中由原生 **`skill` 工具**渐进披露（系统提示中列出各 skill 的 name/description，模型再调用 **`skill`** 工具拉取 `SKILL.md` 全文）。可选开启 **`multi_agent.skills.filesystem_tools`**，使用与本机相同的 `read_file` / `execute` 等访问包内脚本与资源。
-- **Web 管理**：HTTP `/api/skills/*` 仍用于列表、编辑、上传包内文件（实现为 `internal/skillpackage`，非 MCP）。
-- **运行时**：单代理与多代理均由原生 **`skill`** 工具按需加载。
+本目录存放 PanghuSec 内置的评估技能包，组织方式遵循
+[Agent Skills 规范](https://agentskills.io/specification.md)。
+
+## 触发场景
+
+- 新增、修改或审查一篇技能时，先对照本说明的格式约定。
+- 排查某个技能为何没有被加载、或加载到的内容与预期不符时。
+- 通过管理界面维护技能包文件时，确认各入口的职责边界。
+
+## 判定标准
+
+- 一篇技能一个子目录，目录根部必须有 `SKILL.md`；文件开头是
+  YAML front matter，至少包含 `name` 与 `description`，其后为
+  Markdown 正文。
+- front matter 里的 `name` 必须与所在目录名完全一致，
+  `description` 用一句话说清这篇技能解决什么问题、何时该用。
+- 正文统一采用四段式结构：触发场景、判定标准、证据要求、
+  处置出口；技术事实写判定口径，不堆命令清单。
+- 运行时采用渐进披露：系统提示先列出各技能的名称与描述，
+  模型判断相关后再用原生 `skill` 工具拉取全文；单代理与
+  多代理会话走同一条加载路径。
+- 需要访问技能包内附带文件时，可开启
+  `multi_agent.skills.filesystem_tools`，用与本机相同的文件
+  读取与执行工具访问包内资源。
+- 管理侧接口 `/api/skills/*` 只负责列表、编辑与上传包内文件，
+  实现位于 `internal/skillpackage`，不走 MCP 通道。
+
+## 证据要求
+
+- 提交新技能前自查：目录名与 `name` 一致、front matter 可被
+  YAML 解析、description 非空、正文四段齐全。
+- 修改既有技能时，说明改动属于事实修正、口径调整还是纯表述。
+
+## 处置出口
+
+- 格式不合规的技能不进入发布包，修正后重新自查再提交。
+- 加载异常先核对目录结构与 front matter，再看运行时开关，
+  最后才怀疑管理接口。

@@ -294,36 +294,17 @@ args:
         print(json.dumps(error_result, ensure_ascii=False, indent=2))
         sys.exit(1)
 enabled: false
-short_description: "Shodan网络空间搜索，支持search与count模式"
+short_description: "Shodan 资产检索与计数（需 API key，默认禁用）"
 description: |
-  Shodan 资产搜索工具，基于官方 Developer API 实现，支持快速检索和统计分析。
-
-  **主要功能：**
-  - 使用 `/shodan/host/search` 进行资产搜索
-  - 使用 `/shodan/host/count` 进行无明细统计（节省查询信用）
-  - 支持按 `size` 控制返回条数（自动翻页聚合）
-  - 支持分页（page）
-  - 支持分面统计（facets）
-  - 支持结果字段裁剪（fields）
-  - 支持 `minify` 控制返回数据体积
-
-  **鉴权方式：**
-  - Query 参数使用 `key`
-  - 可在本文件中填写 `SHODAN_API_KEY`，或通过环境变量 `SHODAN_API_KEY` 注入
-
-  **查询语法示例：**
-  - `product:nginx`
-  - `apache country:DE`
-  - `port:22`
-  - `org:"Amazon" port:443`
-  - `ssl.cert.subject.cn:example.com`
-
-  **注意事项：**
-  - 带过滤器的查询通常会消耗 query credits
-  - 翻页（超过第1页）会额外消耗额度
-  - `size` 大于 100 时会自动请求更多页（每页最多 100）
-  - `size` 最大限制为 1000（防止过量请求）
-  - `count_only=true` 使用统计接口，不返回 matches 明细
+  用途：调用 Shodan 接口按其过滤语法检索互联网资产明细，或只做计数与分面统计以节省查询额度。
+  适用场景：
+  - 侦察目标组织的暴露服务、证书与产品指纹
+  - 按产品/端口/地区圈定同类资产，评估批量风险（如某漏洞产品的存量）
+  - count_only 模式先摸清量级，再决定是否拉明细
+  输出要点：
+  - JSON 结果：匹配总数、资产明细（IP、端口、组织、主机名、标题等）
+  - facets 给出按组织/国家等维度的分布，fields 裁剪返回字段
+  注意：默认禁用（enabled: false）；key 只通过环境变量 SHODAN_API_KEY 注入，不要把 key 写进仓库文件。带过滤器的查询与翻页消耗 query credits。
 parameters:
   - name: "query"
     type: "string"

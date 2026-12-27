@@ -1,20 +1,72 @@
 ---
 name: initial-access-phishing
 description: >-
-  初始访问/钓鱼/社工:凭据喷洒,AiTM,设备码,OAuth同意钓鱼,载荷,vishing。Use when needing initial access, phishing, AiTM, device code, or social engineering.
+  初始访问判定：凭据喷洒、AiTM 中间人钓鱼、设备码与 OAuth 同意钓鱼、
+  钓鱼载荷投递与社会工程前置侦察。适用于外部评估需要取得第一个内部
+  立足点、且规则允许社工类手法时。
 metadata:
-  tags: [渗透测试, penetration-testing, 红队]
+  tags: [initial-access, phishing, social-engineering]
 ---
 
-## 初始访问 / 钓鱼 / 社工
+# 初始访问与钓鱼判定
 
-```
-=== 初始访问/钓鱼/社工(外部进内部第一跳,打点前的打点) ===
-凭据喷洒: 弱密码(Season+Year!/公司名123)喷全体账号(每账号1-2次避锁定) | 来源:泄露库/OSINT邮箱格式(f.last@)/默认凭据
-AiTM钓鱼(绕MFA): evilginx3/Modlishka反代真站→中间人偷session cookie+token(绕MFA) | phishlet配域名+证书
-设备码钓鱼(Azure/M365): device code flow→诱导受害者输码→拿access/refresh token(无需密码/MFA) | TokenTactics/AADInternals
-钓鱼载荷: gophish发信+落地页 | 载荷 lnk/iso/宏/HTA/OneNote | 绕网关:密码zip/云盘链接/HTML走私
-OAuth同意钓鱼(illicit consent): 恶意App请求过度scope(Mail.Read/offline_access)→受害者同意→长期访问令牌
-社工前戏: OSINT组织架构/供应商/口令习惯(LinkedIn/招聘/GitHub) | pretext借口(IT支持/供应商/HR) | vishing(deepfake声音)
-→ 初始access落地即转 `redteam-opsec`(别一进门就被EDR抓), 拿到的能力进 `capability-primitive-search` 凑链
-```
+## 触发场景
+
+- 外部打点无可用漏洞入口，需要从「人」这一面取得第一跳。
+- 目标暴露邮箱、VPN、云办公门户等身份入口，且演练规则允许社工手法。
+- 已有组织架构、邮箱格式等公开信息，需要评估身份面的抗钓鱼强度。
+
+## 判定标准
+
+### 凭据喷洒
+
+- 口令候选来自三处：历史泄露库、组织命名习惯（如季节加年份、
+  公司名加数字）、产品默认凭据；账号清单由 OSINT 确定的邮箱格式
+  （如 `f.last@`）生成。
+- 节奏是判定成败的关键：每账号每轮只试一到两次、轮次间拉开间隔，
+  先摸清锁定策略再决定密度，触发大面积锁定即判定此路成本过高。
+
+### 绕过 MFA 的钓鱼形态
+
+- **AiTM**：evilginx3、Modlishka 一类反向代理把真站透传给受害者，
+  在中间截获会话 cookie 与令牌，MFA 在真站完成也挡不住会话被盗；
+  前置条件是 phishlet 与域名、证书配置就绪。
+- **设备码钓鱼**：利用 Azure/M365 的 device code 流程，诱导受害者
+  在官方页面输入攻击者发起的码，换得 access/refresh token，
+  全程不需要受害者密码；TokenTactics、AADInternals 是常用工具链。
+- **OAuth 同意钓鱼**：恶意应用申请 `Mail.Read`、`offline_access`
+  等过度 scope，受害者点同意即授予长期访问令牌，改密码也未必失效，
+  判定危害时按「持久化邮箱访问」计。
+
+### 载荷与投递
+
+- 发送与落地页可用 gophish 统一管理，便于统计打开/点击/提交漏斗。
+- 载荷形态按网关策略选：lnk、iso、宏文档、HTA、OneNote 各有
+  拦截面；密码压缩包、云盘链接、HTML 走私是常见的网关绕过包装。
+- 投递前先小样本验证送达与拦截情况，再决定是否放量，避免一封
+  触发全域告警。
+
+### 社工前置侦察
+
+- 从 LinkedIn、招聘信息、GitHub 等公开渠道拼组织架构、供应商关系
+  与口令习惯，为 pretext（IT 支持、供应商、HR 等借口）提供细节。
+- vishing（含合成语音）只在规则明确允许且有录音留痕安排时启用，
+  判定重点是流程核验（回拨、工单号）而非个人警惕性。
+
+## 证据要求
+
+- 每条成功访问记录账号、入口、时间与取得的令牌类型，令牌本体
+  不进报告正文。
+- 钓鱼漏斗数据（发送、送达、点击、提交）完整留存，用于评估
+  组织整体抗钓鱼水平，而非只报个案。
+- 社工过程保留话术脚本与时间线，事后可向被测方完整复盘。
+
+## 处置出口
+
+- 立足点一经取得立即转 `redteam-opsec` 的节奏控制，避免刚进门
+  就被 EDR 或身份风控清退；到手的能力登记为原语，交
+  `capability-primitive-search` 规划下一步链。
+- 喷洒或钓鱼触发明显告警、锁定或用户举报时，暂停该通道并评估
+  是否已暴露演练意图，不硬冲。
+- 规则不允许社工、或目标身份面已全面抗钓鱼（如 FIDO2 硬件密钥
+  全覆盖）时，如实记录并转技术漏洞面。

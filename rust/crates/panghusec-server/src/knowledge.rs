@@ -1,5 +1,5 @@
 use std::cmp::Reverse;
-use std::collections::{BinaryHeap, HashMap};
+use std::collections::{BinaryHeap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
@@ -526,7 +526,12 @@ pub async fn scan_knowledge_files(db: &Database, base_path: &Path) -> Result<usi
     })
     .collect::<HashMap<_, _>>();
     let mut changed = 0;
-    for path in markdown_files(base_path) {
+    let scanned_files = markdown_files(base_path);
+    let scanned_paths = scanned_files
+        .iter()
+        .map(|path| path.to_string_lossy().into_owned())
+        .collect::<HashSet<_>>();
+    for path in scanned_files {
         let Ok(content) = std::fs::read_to_string(&path) else {
             continue;
         };
@@ -586,6 +591,31 @@ pub async fn scan_knowledge_files(db: &Database, base_path: &Path) -> Result<usi
             .execute(db.pool())
             .await?;
         }
+        changed += 1;
+    }
+    // Prune rows whose source file was removed from disk, so deleted
+    // knowledge (e.g. the removed third-party seed documents) stops being
+    // searchable after a rescan instead of lingering in the database.
+    // Only rows recorded under this base_path whose file is actually gone
+    // are touched; items recorded elsewhere are left alone. The missing
+    // base_path case returns early above, so an unmounted or not-yet-seeded
+    // directory can never trigger a mass prune.
+    for (file_path, (id, _)) in &existing {
+        if scanned_paths.contains(file_path) {
+            continue;
+        }
+        let recorded = Path::new(file_path);
+        if !recorded.starts_with(base_path) || recorded.exists() {
+            continue;
+        }
+        sqlx::query("DELETE FROM knowledge_embeddings WHERE item_id = ?")
+            .bind(id)
+            .execute(db.pool())
+            .await?;
+        sqlx::query("DELETE FROM knowledge_base_items WHERE id = ?")
+            .bind(id)
+            .execute(db.pool())
+            .await?;
         changed += 1;
     }
     if changed > 0 {
@@ -1834,6 +1864,71 @@ mod tests {
             fourth.iter().all(|result| result["title"] != "title-42"),
             "deleted item must not be served from cache"
         );
+    }
+
+    #[tokio::test]
+    async fn scan_prunes_removed_files_and_search_tolerates_readme_only_kb() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let db = Database::connect(temp.path().join("kb.db"))
+            .await
+            .expect("db");
+        let base = temp.path().join("knowledge_base");
+        let category = base.join("SQL Injection");
+        std::fs::create_dir_all(&category).expect("category dir");
+        std::fs::write(category.join("README.md"), "# SQL Injection（分类说明）\n")
+            .expect("readme");
+        let payload = category.join("Legacy Payload.md");
+        std::fs::write(&payload, "legacy third-party body marker\n").expect("payload");
+
+        // Missing directory: created, zero changes, no error.
+        let missing = temp.path().join("not-seeded-yet");
+        assert_eq!(
+            scan_knowledge_files(&db, &missing)
+                .await
+                .expect("scan missing"),
+            0
+        );
+        assert!(missing.is_dir());
+
+        assert_eq!(scan_knowledge_files(&db, &base).await.expect("scan"), 2);
+        let settings = KnowledgeConfig::default();
+        let hit = execute_tool_with_config(
+            &db,
+            "",
+            "search_knowledge_base",
+            &json!({"query": "legacy third-party body marker"}),
+            &settings,
+        )
+        .await
+        .expect("search before removal");
+        assert_eq!(hit["count"], 1);
+
+        // Remove the payload file; a rescan must prune its row so the
+        // removed content is no longer searchable, while the README-only
+        // skeleton keeps search working without error.
+        std::fs::remove_file(&payload).expect("remove payload");
+        assert_eq!(scan_knowledge_files(&db, &base).await.expect("rescan"), 1);
+        let gone = execute_tool_with_config(
+            &db,
+            "",
+            "search_knowledge_base",
+            &json!({"query": "legacy third-party body marker"}),
+            &settings,
+        )
+        .await
+        .expect("search after removal");
+        assert_eq!(gone["count"], 0);
+        let skeleton = execute_tool_with_config(
+            &db,
+            "",
+            "search_knowledge_base",
+            &json!({"query": "SQL Injection"}),
+            &settings,
+        )
+        .await
+        .expect("search readme skeleton");
+        assert_eq!(skeleton["count"], 1);
+        assert_eq!(skeleton["results"][0]["category"], "SQL Injection");
     }
 
     #[test]

@@ -1,21 +1,17 @@
 name: "ropper"
 command: "ropper"
 enabled: true
-short_description: "高级ROP/JOP gadget搜索工具"
+short_description: "ROP/JOP/SYS gadget 搜索与质量筛选"
 description: |
-  Ropper是一个高级ROP/JOP gadget搜索工具，用于漏洞利用开发。
-
-  **主要功能：**
-  - ROP/JOP gadget搜索
-  - Gadget质量评估
-  - 多种架构支持
-  - 利用链生成
-
-  **使用场景：**
-  - 漏洞利用开发
-  - ROP链构建
-  - 二进制分析
-  - 安全研究
+  用途：在二进制中搜索 ROP、JOP 或系统调用类 gadget，支持按架构、语义模式与质量等级筛选，结果可直接用于拼链。
+  适用场景：
+  - 需要 JOP 或 syscall gadget，而普通 ROP 搜索覆盖不足时
+  - gadget 数量庞大时用 search_string 精准定位所需指令组合
+  - 多架构样本（ARM/MIPS 等）的 gadget 筹集
+  输出要点：
+  - 命中的 gadget 地址与指令序列，quality 越高筛选越严、噪音越少
+  - gadget_type 可选 rop/jop/sys/all，arch 不填时自动识别
+  注意：质量等级过高可能漏掉可用 gadget，找不到时先放宽 quality 再试。
 parameters:
   - name: "binary"
     type: "string"
@@ -52,6 +48,9 @@ parameters:
   - name: "additional_args"
     type: "string"
     description: |
+      未单独建模的 ropper 选项，空格分隔后追加到命令末尾。
+      示例：--badbytes "00"（排除含坏字节的 gadget）等本机版本支持的选项；不确定时先查本机 ropper --help。
+      注意：内容会原样进入命令行，只填可信的选项字符串。
       额外的ropper参数。用于传递未在参数列表中定义的ropper选项。
 
       **示例值：**

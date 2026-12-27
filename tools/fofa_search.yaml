@@ -193,76 +193,27 @@ args:
         print(json.dumps(error_result, ensure_ascii=False, indent=2))
         sys.exit(1)
 enabled: false
-short_description: "FOFA网络空间搜索引擎，支持灵活的查询参数配置"
+short_description: "查 FOFA 网络空间测绘库，按指纹/端口/地区检索互联网资产（默认禁用）"
 description: |
-  FOFA是一个网络空间测绘搜索引擎，可以通过多种查询条件搜索互联网资产。
+  FOFA 是持续扫描全网的资产测绘服务：它把各 IP 上开着什么端口、跑着
+  什么服务、网页标题与证书长什么样都索引好了。fofa_search 就是它的
+  查询入口——写一句 FOFA 语法，就能捞出符合条件的资产清单，
+  不用自己先扫一遍互联网。
 
-  **主要功能：**
-  - 支持多种查询语法（app、title、domain、ip、port、country、city等）
-  - 灵活的字段返回配置
-  - 分页查询支持
-  - 完整数据模式（full参数）
+  常用语法速记：`app="Apache"` 按应用指纹、`title="登录"` 按网页标题、
+  `domain="example.com"` 按域名、`ip="1.1.1.1/24"` 按网段、
+  `port="443"` 按端口、`country="CN"` 按国家；`&&`/`||`/`!=` 组合条件，
+  `*=` 模糊匹配，括号定优先级，`after`/`before` 限时间范围。
+  字段全集（cert、header、icon_hash、asn 等）见 FOFA 官方文档。
 
-  **使用场景：**
-  - 资产发现和枚举
-  - 漏洞影响范围评估
-  - 安全态势感知
-  - 威胁情报收集
-  - Bug bounty信息收集
+  适用场景：评估某个漏洞组件在野的暴露规模；收集目标组织的公网资产；
+  威胁情报与态势感知的数据打底。
 
-  **查询语法说明：**
-
-  **基础查询：**
-  - 直接输入查询语句，将从标题、HTML内容、HTTP头信息、URL字段中搜索
-  - 如果查询表达式有多个与或关系，尽量在外面用括号包含起来，例如：`(app="Apache" || app="Nginx") && country="CN"`
-
-  **逻辑连接符：**
-  - `=` - 匹配，=""时，可查询不存在字段或者值为空的情况
-  - `==` - 完全匹配，==""时，可查询存在且值为空的情况
-  - `&&` - 与（AND）
-  - `||` - 或（OR）
-  - `!=` - 不匹配，!=""时，可查询值不为空的情况
-  - `*=` - 模糊匹配，使用*或者?进行搜索
-  - `()` - 确认查询优先级，括号内容优先级最高
-
-  **常用查询语法分类：**
-
-  **基础类：** `ip`（支持IPv4/IPv6/C段）、`port`、`domain`、`host`、`os`、`server`、`asn`、`org`、`is_domain`、`is_ipv6`
-
-  **标记类：** `app`（应用识别）、`fid`（站点指纹）、`product`、`product.version`、`category`、`type`（service/subdomain）、`cloud_name`、`is_cloud`、`is_fraud`、`is_honeypot`
-
-  **协议类（type=service）：** `protocol`、`banner`、`banner_hash`、`banner_fid`、`base_protocol`（tcp/udp）
-
-  **网站类（type=subdomain）：** `title`、`header`、`header_hash`、`body`、`body_hash`、`js_name`、`js_md5`、`cname`、`cname_domain`、`icon_hash`、`status_code`、`icp`、`sdk_hash`
-
-  **地理位置：** `country`（支持代码/中文）、`region`（支持英文/中文，中文仅限中国）、`city`
-
-  **证书类：** `cert`、`cert.subject`、`cert.issuer`、`cert.subject.org`、`cert.subject.cn`、`cert.issuer.org`、`cert.issuer.cn`、`cert.domain`、`cert.is_equal`、`cert.is_valid`、`cert.is_match`、`cert.is_expired`、`jarm`、`tls.version`、`tls.ja3s`、`cert.sn`、`cert.not_after.after/before`、`cert.not_before.after/before`
-
-  **时间类：** `after`（某时间之后更新）、`before`（某时间之前更新）
-
-  **独立IP语法（不可与其他语法共用）：** `port_size`、`port_size_gt`、`port_size_lt`、`ip_ports`、`ip_country`、`ip_region`、`ip_city`、`ip_after`、`ip_before`
-
-  **常用查询示例：**
-  - `app="Apache"` - 搜索Apache应用
-  - `title="登录"` - 搜索标题包含"登录"的页面
-  - `domain="example.com"` - 搜索特定域名
-  - `ip="1.1.1.1"` 或 `ip="220.181.111.1/24"` - 搜索IP或C段
-  - `port="80"` - 搜索开放80端口的资产
-  - `country="CN"` 或 `country="中国"` - 搜索中国境内的资产
-  - `city="Beijing"` - 搜索北京的资产
-  - `app="Apache" && country="CN"` - 组合查询
-  - `(app="Apache" || app="Nginx") && country="CN"` - 使用括号的复杂查询
-  - `title*="登录"` - 模糊匹配标题
-  - `after="2023-01-01" && before="2023-12-01"` - 时间范围查询
-
-  **详细语法文档：** 更多语法说明和组件列表请参考FOFA官方文档
-
-
-  **注意事项：**
-  - API调用有频率限制，请合理使用
-  - 查询结果数量受账户权限限制
-  - full参数需要高级权限
+  输出要点：JSON 返回命中总数与逐条资产，字段由 `fields` 控制
+  （默认 ip,port,domain），`size`/`page` 分页，`full` 拉完整数据
+  需更高权限。注意：默认 `enabled: false`，启用前先把 FOFA API Key
+  配到环境变量 FOFA_API_KEY（不要把密钥写进查询语句或聊天记录）；
+  调用有频率与配额限制，查询条件会发送给 FOFA 服务端。
 parameters:
   - name: "query"
     type: "string"

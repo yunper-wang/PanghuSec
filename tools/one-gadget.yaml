@@ -1,20 +1,17 @@
 name: "one-gadget"
 command: "one_gadget"
 enabled: true
-short_description: "在libc中查找one-shot RCE gadget的工具"
+short_description: "在 libc 中定位可直接 getshell 的 one-shot gadget 及其约束"
 description: |
-  One-gadget是一个用于在libc中查找one-shot RCE gadget的工具。
-
-  **主要功能：**
-  - One-shot gadget搜索
-  - 约束级别检查
-  - 多种libc支持
-
-  **使用场景：**
-  - CTF挑战
-  - 漏洞利用开发
-  - ROP链简化
-  - 安全研究
+  用途：扫描给定的 libc 文件，找出单次跳转即可执行 execve("/bin/sh") 的 gadget 偏移，并列出每个 gadget 成立所需的寄存器/栈约束。
+  适用场景：
+  - 已拿到 libc 基址、需要把一次任意跳转变成 shell 时
+  - CTF pwn 题中评估 one-gadget 是否可用、选哪条约束最容易满足
+  - 与 ROP 链方案对比，判断哪条利用路径更短
+  输出要点：
+  - 每个候选 gadget 的偏移、等效调用形式与约束条件清单
+  - level 参数控制约束宽严：级别越高，列出的候选越多、约束越苛刻
+  注意：偏移相对于所给 libc 文件，目标环境 libc 版本必须一致，否则偏移无效。
 parameters:
   - name: "libc_path"
     type: "string"
@@ -32,6 +29,9 @@ parameters:
   - name: "additional_args"
     type: "string"
     description: |
+      未单独建模的 one_gadget 选项，空格分隔后追加到命令末尾。
+      示例：指定 libc 加载基址等本机版本支持的选项；不确定时先查本机 one_gadget --help。
+      注意：内容会原样进入命令行，只填可信的选项字符串。
       额外的one-gadget参数。用于传递未在参数列表中定义的one-gadget选项。
 
       **示例值：**

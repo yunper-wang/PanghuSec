@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <link rel="stylesheet" href="popup.css">
@@ -8,20 +8,20 @@
   <header class="popup-header">
     <img src="../icons/icon48.png" alt="PanghuSec" width="40" height="40">
     <div>
-      <h1>PanghuSec</h1>
+      <h1>PanghuSec 守望台</h1>
       <p class="version" id="version"></p>
     </div>
   </header>
 
-  <div id="conn-status" class="conn-status conn-status--idle">Loading…</div>
+  <div id="conn-status" class="conn-status conn-status--idle">正在读取连接状态…</div>
 
-  <p class="hint">Main workspace is in DevTools: press <strong>F12</strong> → <strong>PanghuSec</strong></p>
+  <p class="hint">处置队列在 DevTools 里：按 <strong>F12</strong> → <strong>PanghuSec</strong> 面板</p>
 
   <ul class="tips">
-    <li>Connection and Validate are in the DevTools panel</li>
-    <li>Captures XHR/Fetch by default</li>
-    <li>Test History stores recent sends</li>
-    <li><strong>Latest XHR</strong> sends the most recent API request</li>
+    <li>连接与校验在 DevTools 面板的值守带里</li>
+    <li>默认只捕获 XHR/Fetch，进入「待你处置」队列</li>
+    <li>作业记录保留最近送出的处置</li>
+    <li><strong>最近 XHR</strong> 把最新一条 API 请求送入作业</li>
   </ul>
 
   <script src="../lib/constants.js"></script>

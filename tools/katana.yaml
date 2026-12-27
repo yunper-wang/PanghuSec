@@ -1,21 +1,18 @@
 name: "katana"
 command: "katana"
 enabled: true
-short_description: "下一代Web爬虫和蜘蛛工具"
+short_description: "爬取站点端点与表单，含 JS 渲染发现的动态路由"
 description: |
-  Katana是一个快速、智能的Web爬虫工具，用于发现Web应用中的端点和资源。
+  从入口 URL 出发系统化爬取：跟随链接、解析脚本里藏的路由、提取表单，产出可供后续扫描与手工测试的端点清单。默认深度 3、开 JS 爬取与表单提取。
 
-  **主要功能：**
-  - 智能Web爬虫
-  - JavaScript渲染支持
-  - 表单提取
-  - 端点发现
+  **何时用：**
+  - 对新站点做攻击面摸底，先有端点清单再谈漏洞
+  - SPA 类应用普通抓取看不到路由时靠 JS 爬取补齐
+  - 给 nuclei / jaeles 等工具喂真实存在的路径而非字典猜测
 
-  **使用场景：**
-  - Web应用侦察
-  - 端点发现
-  - 内容爬取
-  - 安全测试
+  **看什么输出：** 一行一个发现的 URL/端点；先按路径模式去重、剔除静态资源，再挑带参数与表单的入口深入。爬取范围默认同域，跨域与深度靠 additional_args 收放。
+
+  **边界：** JS 渲染与表单提取会真实加载页面、可能触发前端逻辑，目标有写操作入口时先确认爬取不会误触；深度与并发别无节制放大。
 parameters:
   - name: "url"
     type: "string"
@@ -47,17 +44,6 @@ parameters:
   - name: "additional_args"
     type: "string"
     description: |
-      额外的Katana参数。用于传递未在参数列表中定义的Katana选项。
-
-      **示例值：**
-      - "-headless": 使用无头浏览器
-      - "-output-template '{{url}}'": 自定义输出格式
-      - "-output output.txt": 输出到文件
-      - "-c 20": 并发数
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+      透传 katana 其余开关，如 `-headless` 无头浏览器、`-c 20` 并发、`-o urls.txt` 落盘、`-fs fqdn` 限定范围。空格分隔，拼在命令末尾。
     required: false
     format: "positional"

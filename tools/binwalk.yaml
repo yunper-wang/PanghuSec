@@ -1,21 +1,20 @@
 name: "binwalk"
 command: "binwalk"
 enabled: true
-short_description: "固件和文件分析工具"
+short_description: "扫描固件或任意二进制文件，标出里面嵌着的压缩包、文件系统等结构"
 description: |
-  Binwalk是一个固件分析工具，用于分析、提取和逆向工程固件镜像。
+  binwalk 逐字节比对已知文件签名，告诉你一个固件镜像从哪个偏移开始藏了
+  什么：是 gzip 压缩段、squashfs 文件系统，还是一段证书或 bootloader。
+  `extract` 打开后会把识别出的内容实际解包到当前目录下的提取文件夹，
+  方便继续翻里面的配置文件与程序。
 
-  **主要功能：**
-  - 文件签名识别
-  - 文件提取
-  - 熵分析
-  - 固件分析
+  适用场景：路由器/摄像头等设备固件审计的第一步；拿到来历不明的大文件
+  先看内部结构；CTF 里拆嵌套文件。
 
-  **使用场景：**
-  - 固件分析
-  - 文件格式识别
-  - 数据提取
-  - 逆向工程
+  输出要点：偏移、十六进制地址、类型描述三列的清单；开了提取还会生成
+  对应目录。识别靠签名匹配，加密或自定义格式的段落只会显示为未知数据，
+  熵分析等进阶看法走 `additional_args`（如 `-E`）。注意：提取不可信固件
+  时在隔离目录操作，解出的脚本不要直接运行。
 parameters:
   - name: "file_path"
     type: "string"
@@ -32,15 +31,6 @@ parameters:
     default: false
   - name: "additional_args"
     type: "string"
-    description: |
-      额外的binwalk参数。用于传递未在参数列表中定义的binwalk选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+    description: "透传给 binwalk 的其余选项，如 `-E` 做熵分析、`-M` 递归提取、`--dd` 指定提取类型。多个选项空格分隔。"
     required: false
     format: "positional"

@@ -9,12 +9,9 @@ args:
     import requests
     import os
 
-    # ==================== ZoomEye配置 ====================
-    # 请在此处配置您的ZoomEye账号信息
-    # 您也可以在环境变量中设置：ZOOMEYE_API_KEY
-    # enable 默认为 false，需开启才能调用该MCP
-    ZOOMEYE_API_KEY = ""  # 请填写您的ZoomEye API密钥
-    # ==================================================
+    # 密钥只从环境变量 ZOOMEYE_API_KEY 读取，切勿把密钥写进仓库文件
+    # 本工具默认 disabled，配好密钥后再启用
+    ZOOMEYE_API_KEY = ""
 
     # ZoomEye API基础URL
     base_url = "https://api.zoomeye.ai/v2/search"
@@ -78,7 +75,7 @@ args:
                 "status": "error",
                 "message": "缺少ZoomEye配置: api_key（ZoomEye API密钥）",
                 "required_config": ["api_key"],
-                "note": "请在YAML文件的ZOOMEYE_API_KEY配置项中填写您的API密钥，或在环境变量ZOOMEYE_API_KEY中设置。API密钥可在ZoomEye个人中心获取: https://www.zoomeye.ai/user"
+                "note": "请在环境变量ZOOMEYE_API_KEY中设置密钥（切勿写入仓库文件）。API密钥可在ZoomEye个人中心获取: https://www.zoomeye.ai/user"
             }
             print(json.dumps(error_result, ensure_ascii=False, indent=2))
             sys.exit(1)
@@ -215,99 +212,47 @@ args:
         print(json.dumps(error_result, ensure_ascii=False, indent=2))
         sys.exit(1)
 enabled: false
-short_description: "ZoomEye网络空间搜索引擎，支持灵活的查询参数配置"
+short_description: "用 ZoomEye 语法检索互联网资产（需 API 密钥）"
 description: |
-  ZoomEye（钟馗之眼）是一个网络空间测绘搜索引擎，可以通过多种查询条件搜索互联网资产。
+  本工具调用 ZoomEye（钟馗之眼）API，用其查询语法在互联网资产索引中
+  检索设备与网站：按应用、端口、标题、证书、地理位置等条件组合筛选。
 
-  **主要功能：**
-  - 支持多种查询语法（app、title、domain、ip、port、country、city等）
-  - 灵活的字段返回配置
-  - 分页查询支持（最多10000条/页）
-  - 支持IPv4、IPv6和Web资产搜索
-  - 支持统计项（facets）查询
-  - 丰富的资产信息返回
+  **适用场景：**
+  - 资产发现：摸清某组织暴露在公网的设备与服务
+  - 漏洞影响面评估：统计某产品/版本的在线分布
+  - 威胁情报收集与态势感知
 
-  **使用场景：**
-  - 资产发现和枚举
-  - 漏洞影响范围评估
-  - 安全态势感知
-  - 威胁情报收集
-  - Bug bounty信息收集
+  **查询语法要点：**
+  - 条件写成 字段="值"，如 app="Apache"、port=80、country="CN"
+  - 逻辑组合：&& 与、|| 或、!= 非、() 分组；== 精确匹配，* 模糊匹配
+  - 常用字段：ip、domain、hostname、service、device、os、title、
+    ssl.cert.subject.cn、http.header.server、after/before（时间，需组合使用）
+  - 例：port=80 && service="http"；app="Microsoft NTP" && country="CN"
 
-  **查询语法说明：**
+  **输出要点：**
+  - JSON：total 总量、当前页 results 资产列表
+  - fields 控制返回字段，facets 可按国家/产品等维度做统计
+  - pagesize 默认 5，上限受账户权限约束
 
-  **搜索规则：**
-  - 搜索范围包括设备（IPv4、IPv6）和网站（域名）
-  - 搜索字符串不区分大小写，使用引号包裹（如 `"Cisco System"`）
-  - 使用 `==` 进行精确匹配（区分大小写）
-
-  **逻辑运算符：**
-  - `=` - 搜索包含关键词的资产，如 `title="knownsec"`
-  - `==` - 精确匹配（区分大小写），如 `title=="knownsec"`
-  - `||` - 或运算，如 `service="ssh" || service="http"`
-  - `&&` - 与运算，如 `device="router" && after="2020-01-01"`
-  - `!=` - 非运算，如 `country="US" && subdivisions!="new york"`
-  - `()` - 优先级处理，如 `(country="US" && port!=80) || (country="US" && title!="404 Not Found")`
-  - `*` - 模糊搜索，如 `title="*google"`
-
-  **语法关键字：**
-
-  **地理位置：** `country="CN"`、`subdivisions="beijing"`、`city="changsha"`
-
-  **IP/域名：** `ip="8.8.8.8"`、`cidr="52.2.254.36/24"`、`domain="baidu.com"`、`hostname="google.com"`、`port=80`、`asn=42893`、`org="Stanford University"`、`isp="China Mobile"`
-
-  **指纹识别：** `app="Cisco ASA SSL VPN"`、`service="ssh"`、`device="router"`、`os="RouterOS"`、`title="Cisco"`、`product="Cisco"`、`protocol="TCP"`、`industry="government"`、`is_honeypot="True"`
-
-  **证书搜索：** `ssl="google"`、`ssl.cert.fingerprint="..."`、`ssl.jarm="..."`、`ssl.ja3s=...`、`ssl.version="TLSv1.3"`、`ssl.cert.subject.cn="example.com"`
-
-  **HTTP相关：** `banner="FTP"`、`http.header="http"`、`http.header_hash="..."`、`http.header.server="Nginx"`、`http.header.status_code="200"`、`http.body="document"`、`http.body_hash="..."`
-
-  **时间搜索：** `after="2020-01-01"`、`before="2020-01-01"`（需与其他条件组合使用）
-
-  **其他：** `dig="baidu.com 220.181.38.148"`、`iconhash="f3418a443e7d841097c714d69ec4bcb8"`、`filehash="0b5ce08db7fb8fffe4e14d05588d49d9"`、`is_ipv4=true`、`is_ipv6=true`、`is_domain=true`
-
-  **查询示例：**
-  - `port=80 && service="http"` - 搜索80端口运行HTTP服务的网络设备
-  - `city=nagoya && port=443 && service=ssl` - 搜索名古屋443端口运行SSL的设备
-  - `country=us && os=windows` - 搜索美国运行Windows系统的设备
-  - `app="Microsoft NTP"` - 搜索运行Microsoft NTP应用的设备
-  - `city=tokyo && device=webcam` - 搜索东京的摄像头
-  - `after="2020-01-01" && port=50050` - 搜索2020-01-01之后索引的50050端口资产
-  - `os=linux && port=22 && country=PL` - 搜索波兰Linux系统22端口资产
-  - `service=ftp && hostname=example` - 搜索主机名为example的FTP服务
-  - `http.body="Knownsec"` - 搜索body中包含"Knownsec"的资产
-
-  **注意事项：**
-  - API调用有频率限制，请合理使用
-  - 查询结果数量受账户权限限制
-  - 需要有效的ZoomEye API密钥
+  **注意：**
+  - 默认关闭；启用前把 API 密钥放进环境变量 ZOOMEYE_API_KEY，
+    不要写进仓库文件
+  - 索引数据有更新延迟，结果需再做存活与归属验证
+  - 查询消耗账户配额，大批量检索前先估算用量
 parameters:
   - name: "query"
     type: "string"
     description: |
-      ZoomEye查询语句（必需）
-
-      搜索查询语句，支持ZoomEye查询语法。使用引号包裹字符串，使用逻辑运算符连接条件。
-      示例：
-      - app="Apache"
-      - title="登录"
-      - domain="example.com"
-      - ip="1.1.1.1"
-      - port=80
-      - country="CN"
-      - app="Apache" && country="CN"
-      - service="ssh" || service="http"
-      - port=80 && service="http"
+      ZoomEye 查询语句（必填）。条件写成 字段="值"，用 &&、||、!= 组合。
+      例：app="Apache"、port=80 && service="http"、
+      domain="example.com"、country="CN" && app="Apache"。
     required: true
     position: 1
     format: "positional"
   - name: "page"
     type: "int"
     description: |
-      页码（可选）
-
-      要返回的页码，从1开始，默认1。
-      用于分页查询大量结果。
+      页码，从 1 开始，默认第 1 页；翻页会继续消耗配额。
     required: false
     position: 2
     format: "positional"
@@ -315,10 +260,8 @@ parameters:
   - name: "pagesize"
     type: "int"
     description: |
-      每页结果数量（可选）
-
-      每页返回的结果数量，默认10。
-      取值范围：1-10000，受账户权限限制。
+      每页返回条数，默认 5，上限受账户权限约束（最高 10000）。
+      先用小页确认语法命中，再放大取值。
     required: false
     position: 3
     format: "positional"
@@ -326,11 +269,9 @@ parameters:
   - name: "fields"
     type: "string"
     description: |
-      返回字段列表（可选）
-
-      需要返回的字段，多个字段用逗号分隔。
-      默认字段：ip,port,domain,update_time
-      可用字段：ip,port,domain,url,hostname,os,service,title,version,device,rdns,product,header,body,banner,update_time,country,province,city,isp,organization,asn,protocol,ssl,ssl.jarm,ssl.ja3s等
+      要返回的字段，逗号分隔。默认 ip,port,domain,update_time；
+      还可选 url、hostname、os、service、title、device、banner、
+      country、city、isp、asn、ssl 等。
     required: false
     position: 4
     format: "positional"
@@ -338,10 +279,7 @@ parameters:
   - name: "sub_type"
     type: "string"
     description: |
-      数据类型（可选）
-
-      指定搜索的数据类型。
-      可选值：v4（IPv4设备，默认）、v6（IPv6设备）、web（网站资产）
+      资产类型：v4（IPv4 设备，默认）、v6（IPv6 设备）、web（网站）。
     required: false
     position: 5
     format: "positional"
@@ -349,20 +287,15 @@ parameters:
   - name: "facets"
     type: "string"
     description: |
-      统计项（可选）
-
-      需要统计的字段，多个字段用逗号分隔。
-      支持：country、subdivisions、city、product、service、device、os、port
+      统计维度，逗号分隔，如 country,product,service；
+      用于看命中资产在各维度的分布。
     required: false
     position: 6
     format: "positional"
   - name: "ignore_cache"
     type: "bool"
     description: |
-      是否忽略缓存（可选）
-
-      设置为true时忽略缓存，获取最新数据。
-      默认false，支持商业版及以上用户。
+      是否绕过缓存取最新索引，默认 false；部分账户等级才支持。
     required: false
     position: 7
     format: "positional"

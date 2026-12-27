@@ -1,22 +1,18 @@
 name: "nuclei"
 command: "nuclei"
 enabled: true
-short_description: "快速漏洞扫描器，使用YAML模板进行漏洞检测"
+short_description: "按 YAML 模板批量核查已知漏洞与配置问题"
 description: |
-  Nuclei是一个基于模板的快速漏洞扫描器，使用社区维护的YAML模板进行漏洞检测。
+  把社区与自维护的 YAML 模板当检查清单，对目标逐条发探测请求并按模板判定命中，覆盖 HTTP/TCP/DNS 等协议，适合已知问题的规模化回归。
 
-  **主要功能：**
-  - 快速漏洞扫描
-  - 基于模板的检测
-  - 支持多种协议（HTTP, TCP, DNS等）
-  - 实时结果输出
-  - 支持自定义模板
+  **何时用：**
+  - 一批资产统一回归 CVE 与暴露面模板
+  - 新漏洞披露后用对应 tags/severity 快速筛受影响面
+  - 把人工验证过的检查写成 template 纳入巡检
 
-  **使用场景：**
-  - 漏洞扫描和发现
-  - 安全评估
-  - 渗透测试
-  - 漏洞验证
+  **看什么输出：** 命中的模板名、严重度、目标与证据行；severity/tags 先收窄再扩，template 指定自有模板路径。不填过滤等于全模板集，请求量与耗时都大，先小范围试。
+
+  **边界：** 模板判定可能误报，命中逐条实测；部分模板带侵入性探测，只对授权目标运行并控制速率。
 parameters:
   - name: "target"
     type: "string"
@@ -44,6 +40,7 @@ parameters:
     format: "flag"
   - name: "additional_args"
     type: "string"
-    description: "额外的Nuclei参数"
+    description: |
+      透传 nuclei 其余开关，如 `-rl 50` 限速、`-o hits.txt` 落盘、`-H "键: 值"` 带请求头。空格分隔，拼在命令末尾。
     required: false
     format: "positional"

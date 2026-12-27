@@ -1,85 +1,85 @@
-# Pent Claude Agent MCP
+# Pentest Agent MCP
 
 [中文](README_CN.md)
 
-AI-powered **penetration testing engineer** MCP server. PanghuSec can command it to run pentest tasks, analyze vulnerabilities, and perform security diagnostics. The agent runs a Claude-based AI internally and can be configured with its own MCP servers and tools.
+An MCP server that fronts a Claude-backed penetration-testing engineer. The
+calling client hands over a task; internally one agent session runs with its
+own tools, optional nested MCP servers, and system prompt from
+`pent_claude_agent_config.yaml`, then returns its final report as text.
+Tasks execute one at a time; status stays answerable while a task runs.
 
 ## Tools
 
-| Tool | Description |
-|------|-------------|
-| `pent_claude_run_pentest_task` | Run a penetration testing task. The agent executes independently and returns results. |
-| `pent_claude_analyze_vulnerability` | Analyze vulnerability information and provide remediation suggestions. |
-| `pent_agent_execute` | Execute a task. The agent chooses appropriate tools and methods. |
-| `pent_agent_diagnose` | Diagnose a target (URL, IP, domain) for security assessment. |
-| `pent_claude_status` | Get the current status of pent_claude_agent. |
+| Tool | Parameters | Returns |
+|------|------------|---------|
+| `pent_claude_run_pentest_task` | `task` (string) | Result of the penetration-testing task. |
+| `pent_claude_analyze_vulnerability` | `vuln_info` (string) | Risk rating, impact, exploitation prerequisites, remediation. |
+| `pent_agent_execute` | `task` (string) | Result of a general task; the agent picks its own tools. |
+| `pent_agent_diagnose` | `target` (string: URL, IP, or domain) | Preliminary security assessment of the target. |
+| `pent_claude_status` | — | Task count, last task/result preview, SDK and config availability. |
 
 ## Requirements
 
 - Python 3.10+
-- `mcp`, `claude-agent-sdk`, `pyyaml` (included if using the project venv; otherwise: `pip install mcp claude-agent-sdk pyyaml`)
+- `claude-agent-sdk` and `pyyaml` in the interpreter that launches the
+  server (`pip install claude-agent-sdk pyyaml`, or use the project venv).
+
+Both packages are imported lazily: without them the server still starts,
+lists tools, and answers `pent_claude_status`, while task tools return a
+message naming the missing piece instead of failing the connection.
 
 ## Configuration
 
-The agent uses `pent_claude_agent_config.yaml` in this directory by default. You can override via:
+Default: `pent_claude_agent_config.yaml` beside the script. Override with
+`--config /path/to/config.yaml` or the `PENT_CLAUDE_AGENT_CONFIG`
+environment variable. Recognized keys:
 
-- `--config /path/to/config.yaml` when starting the MCP server
-- Environment variable `PENT_CLAUDE_AGENT_CONFIG`
+- `cwd` — agent working directory
+- `allowed_tools` / `disallowed_tools` — agent tool allow/deny lists
+- `mcp_servers` — nested MCP servers the agent may call (for example the
+  sibling `reverse_shell` server)
+- `env` — environment for the agent process (API key, model, base URL);
+  values are passed through as strings
+- `system_prompt` — role and rules for the agent
+- `setting_sources` — where the agent loads its own settings from
 
-Config options (see `pent_claude_agent_config.yaml`):
-
-- `cwd`: Working directory for the agent
-- `allowed_tools`: Tools the agent can use (Read, Write, Bash, Grep, Glob, etc.)
-- `mcp_servers`: MCP servers the agent can use (e.g. reverse_shell)
-- `env`: Environment variables (API keys, etc.)
-- `system_prompt`: Role and behavior definition
-
-Path placeholders: `${PROJECT_ROOT}` = PanghuSec root, `${SCRIPT_DIR}` = this script's directory.
+`${PROJECT_ROOT}` (repository root) and `${SCRIPT_DIR}` (this directory)
+are expanded in `cwd` and anywhere inside `mcp_servers`.
 
 ## Setup in PanghuSec
 
-1. **Paths**  
-   Example: project root `/path/to/PanghuSec-main`  
-   Script: `/path/to/PanghuSec-main/mcp-servers/pent_claude_agent/mcp_pent_claude_agent.py`
-
-2. **Web UI** → **Settings** → **External MCP** → **Add External MCP**. Paste JSON (replace paths with yours):
+**Settings → External MCP → Add**, then paste (with your real paths):
 
 ```json
 {
   "pent-claude-agent": {
-    "command": "/path/to/PanghuSec-main/venv/bin/python3",
+    "command": "/absolute/path/to/PanghuSec/venv/bin/python3",
     "args": [
-      "/path/to/PanghuSec-main/mcp-servers/pent_claude_agent/mcp_pent_claude_agent.py",
+      "/absolute/path/to/PanghuSec/mcp-servers/pent_claude_agent/mcp_pent_claude_agent.py",
       "--config",
-      "/path/to/PanghuSec-main/mcp-servers/pent_claude_agent/pent_claude_agent_config.yaml"
+      "/absolute/path/to/PanghuSec/mcp-servers/pent_claude_agent/pent_claude_agent_config.yaml"
     ],
-    "description": "Penetration testing engineer: run pentest tasks, analyze vulnerabilities, get status",
+    "description": "Penetration-testing engineer agent",
     "timeout": 300,
     "external_mcp_enable": true
   }
 }
 ```
 
-   - `command`: Prefer the project **venv** Python; or use system `python3`.
-   - `args`: **Must be absolute path** to `mcp_pent_claude_agent.py`. Add `--config` and config path if needed.
-   - `timeout`: 300 recommended (pentest tasks can be long).
-   - Save, then click **Start** for this MCP to use the tools in chat.
+Save and click **Start**. A generous `timeout` matters: real tasks run for
+minutes. Other MCP clients take the same stdio `command`/`args`.
 
-3. **Typical workflow**
-   - PanghuSec calls `pent_claude_run_pentest_task("Scan target 192.168.1.1 for open ports")`.
-   - pent_claude_agent starts a Claude agent internally, which may use Bash, nmap, etc.
-   - Results are returned to PanghuSec.
-
-## Run locally (optional)
+## Run standalone
 
 ```bash
-# From project root, with venv
-./venv/bin/python mcp-servers/pent_claude_agent/mcp_pent_claude_agent.py
+python3 mcp-servers/pent_claude_agent/mcp_pent_claude_agent.py [--config PATH]
 ```
 
-The process talks MCP over stdio; PanghuSec starts it the same way when using External MCP.
+The process then speaks MCP on stdin/stdout.
 
 ## Security
 
-- Use only in authorized, isolated test environments.
-- API keys in config should be kept secure; prefer environment variables for production.
+- Authorized targets and scope only; state them in every task.
+- The agent can run shell commands via its allowed tools. Treat the config
+  (especially `allowed_tools`, `mcp_servers`, and `env`) as privileged, keep
+  real API keys out of version control, and prefer environment variables.

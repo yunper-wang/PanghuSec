@@ -1,49 +1,32 @@
-# MCP Servers
+# PanghuSec MCP Servers
 
 [中文](README_CN.md)
 
-This directory contains **standalone MCP (Model Context Protocol) servers**. They speak the standard MCP protocol over stdio (or HTTP/SSE when a server supports it), so **any MCP client** can use them—not only PanghuSec, but also **Cursor**, **VS Code** (with an MCP extension), **Claude Code**, and other clients that support MCP.
+Standalone [Model Context Protocol](https://modelcontextprotocol.io/) servers
+that ship with PanghuSec. Each one is a single Python file speaking MCP over
+stdio (newline-delimited JSON-RPC 2.0), so any MCP client can spawn it —
+PanghuSec itself, Cursor, VS Code with an MCP extension, Claude Code, or your
+own tooling. Nothing here needs the PanghuSec backend to be running.
 
-**We will keep adding useful MCP servers here.** New servers will cover security testing, automation, and integration scenarios. Stay tuned for updates.
+## Servers
 
-## Available servers
+| Directory | Purpose | Extra dependencies |
+|-----------|---------|--------------------|
+| [reverse_shell](reverse_shell/) | TCP listener for an authorized reverse-shell session: start/stop, status, send commands, disconnect. | None — Python 3.10+ standard library only. |
+| [pent_claude_agent](pent_claude_agent/) | Claude-backed penetration-testing engineer: run tasks, analyze vulnerabilities, diagnose targets. | `claude-agent-sdk`, `pyyaml` |
 
-| Server | Description |
-|--------|-------------|
-| [reverse_shell](reverse_shell/) | Reverse shell listener: start/stop listener, send commands to connected targets, full interactive workflow. |
+## Wiring a server into a client
 
-## How to use
+Stdio servers are launched by the client, so `command` and every path in
+`args` must be absolute. PanghuSec: **Settings → External MCP → Add**, paste
+the JSON from the server's own README, save, then **Start**. Other clients
+take the same `command`/`args` pair in their own MCP config file
+(`~/.cursor/mcp.json`, `.mcp.json`, …); consult that client's documentation
+for the exact location.
 
-These MCPs are configured per client. Use **absolute paths** for `command` and `args` when using stdio.
+## Ground rules
 
-### PanghuSec
-
-1. Open Web UI → **Settings** → **External MCP**.
-2. Add a new external MCP and fill in the JSON config (see each server’s README for the exact config).
-3. Save and click **Start**; the tools will appear in conversations.
-
-### Cursor
-
-Add the server to Cursor’s MCP config (e.g. **Settings → Tools & MCP → Add Custom MCP**, or edit `~/.cursor/mcp.json` / project `.cursor/mcp.json`). Example for a stdio server:
-
-```json
-{
-  "mcpServers": {
-    "reverse-shell": {
-      "command": "/absolute/path/to/venv/bin/python3",
-      "args": ["/absolute/path/to/PanghuSec-main/mcp-servers/reverse_shell/mcp_reverse_shell.py"]
-    }
-  }
-}
-```
-
-Replace the paths with your actual paths. Cursor will spawn the process and talk MCP over stdio.
-
-### VS Code (MCP extension) / Claude Code / other clients
-
-Configure the client to run the server via **stdio**: set the **command** to your Python executable and **args** to the script path (see each server’s README). The client will launch the process and communicate over stdin/stdout. Refer to your client’s docs for where to put the config (e.g. `.mcp.json`, `~/.claude.json`, or the extension’s settings).
-
-## Requirements
-
-- Python 3.10+ for Python-based servers.
-- Use the project’s `venv` when possible: e.g. `venv/bin/python3` and the script under `mcp-servers/`.
+- Authorized, isolated test environments only. These tools execute commands
+  and probe targets; keep every target inside the agreed scope.
+- Secrets (API keys) belong in environment variables or the agent config file
+  on your own machine — never commit real keys.

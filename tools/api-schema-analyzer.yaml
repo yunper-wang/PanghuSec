@@ -2,9 +2,20 @@ name: "api-schema-analyzer"
 command: "spectral"
 args: ["lint"]
 enabled: true
-short_description: "API模式分析工具，识别潜在安全问题"
+short_description: "拿 Spectral 规则 lint 一遍 OpenAPI/GraphQL 模式文件，挑出规范与安全问题"
 description: |
-  调用 `spectral lint` 对 OpenAPI/Swagger/GraphQL 模式进行静态分析，可结合自定义规则集或输出格式。
+  底层跑的是 `spectral lint`：把一份 OpenAPI/Swagger 或 GraphQL 模式文件
+  （本地路径或 URL）喂给它，按规则集逐项检查，报告哪里不合规范、哪里可能
+  埋了安全隐患，比如缺少鉴权声明、响应里暴露敏感字段、服务器地址写死内网等。
+
+  适用场景：拿到目标 API 文档先做静态体检；上线前检查自家接口定义；
+  给后续的接口模糊测试摸清端点与参数结构。
+
+  输出要点：逐条列出命中的规则、所在位置（JSON 路径）和严重级别；没有
+  输出通常意味着全部通过。默认用 Spectral 内置规则，想加自有规则或改输出
+  格式（json/junit 等）走 `additional_args` 传 `--ruleset`、`--format`、
+  `--fail-severity`。注意：默认镜像未必预装 spectral，调用前先确认命令可用；
+  模式文件若含内部地址，传 URL 前留意它会被拉取。
 parameters:
   - name: "schema_url"
     type: "string"
@@ -14,7 +25,6 @@ parameters:
     format: "positional"
   - name: "additional_args"
     type: "string"
-    description: |
-      额外的 Spectral 参数，例如 `--ruleset`, `--format`, `--fail-severity` 等。
+    description: "透传给 spectral lint 的选项，常用 `--ruleset <文件>` 指定规则集、`--format json` 改输出格式、`--fail-severity error` 控制何种级别算失败。"
     required: false
     format: "positional"

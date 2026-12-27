@@ -1,21 +1,21 @@
 name: "foremost"
 command: "foremost"
 enabled: true
-short_description: "文件恢复工具"
+short_description: "按文件头尾特征从磁盘镜像或大文件中雕刻恢复出完整文件"
 description: |
-  Foremost是一个基于文件头和尾的文件恢复工具。
+  foremost 不看文件系统，只认文件本身的头尾签名：在一整块数据里
+  逐字节找 JPEG、PNG、PDF、ZIP 等格式的起始与结束标记，把中间的
+  内容切出来还原成文件。文件被删了、文件系统坏了、或者文件被藏进
+  另一个大文件里时，它都能试着把东西挖回来。
 
-  **主要功能：**
-  - 文件恢复
-  - 多种文件类型支持
-  - 磁盘镜像分析
-  - 数据恢复
+  适用场景：取证中的已删除文件恢复；从内存/磁盘镜像里提取文档图片；
+  CTF 里从杂数据中雕文件。
 
-  **使用场景：**
-  - 数据恢复
-  - 取证分析
-  - 文件提取
-  - 磁盘分析
+  输出要点：恢复出的文件按类型分目录落在 `output_dir`
+  （默认 /tmp/foremost_output），并生成 audit.txt 记录每个文件的
+  来源偏移与大小。`file_types` 可限定只雕某几类（如 jpg,pdf）。
+  注意：碎片化严重的文件只能恢复一部分；输出目录已存在且非空时
+  可能报错，先换个空目录；只对有权处置的镜像操作。
 parameters:
   - name: "input_file"
     type: "string"
@@ -38,15 +38,6 @@ parameters:
     format: "flag"
   - name: "additional_args"
     type: "string"
-    description: |
-      额外的foremost参数。用于传递未在参数列表中定义的foremost选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+    description: "透传给 foremost 的其余选项，如 `-q` 安静模式、`-v` 显示详细进度、`-c` 指定自定义配置文件。多个选项空格分隔。"
     required: false
     format: "positional"

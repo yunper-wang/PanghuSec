@@ -34,21 +34,18 @@ args:
         sys.stderr.write(proc.stderr)
     sys.exit(proc.returncode)
 enabled: true
-short_description: "libc识别和偏移查找工具"
+short_description: "凭符号偏移反查 libc 版本，并取对应文件与偏移表"
 description: |
-  Libc-database是一个用于libc识别和偏移查找的工具。
+  已知目标进程里几个 libc 符号的泄露地址低位时，用 find 反查是哪一版 libc，再用 dump 看偏移、download 取文件，为后续利用开发对齐基址计算。
 
-  **主要功能：**
-  - libc识别
-  - 符号偏移查找
-  - libc下载
-  - 数据库查询
+  **何时用：**
+  - 远程服务只泄露了 puts/printf 等地址，需要锁定 libc 版本
+  - 本地复现环境要与目标用同一版 libc
+  - 核对 system、/bin/sh 等关键偏移
 
-  **使用场景：**
-  - CTF挑战
-  - 漏洞利用开发
-  - libc识别
-  - 安全研究
+  **看什么输出：** find 给候选 libc 列表，symbols 按 `符号:偏移` 空格分隔多给几个能显著缩小候选；dump 输出该版符号偏移表，download 把文件拉到本地库目录。
+
+  **边界：** 依赖本机已备好的 libc-database 工具与数据；偏移只给低位时候选可能不止一个，别拿第一个就当定论。
 parameters:
   - name: "action"
     type: "string"
@@ -73,15 +70,7 @@ parameters:
   - name: "additional_args"
     type: "string"
     description: |
-      额外的libc-database参数。用于传递未在参数列表中定义的libc-database选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+      追加给 libc-database 子命令的其余参数，空格分隔，拼在命令末尾。
     required: false
     default: ""
     position: 3

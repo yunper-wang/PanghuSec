@@ -1,21 +1,20 @@
 name: "exiftool"
 command: "exiftool"
 enabled: true
-short_description: "元数据提取工具"
+short_description: "读出图片/文档等文件的元数据：拍摄设备、时间、GPS、作者一目了然"
 description: |
-  ExifTool用于读取、写入和编辑各种文件格式的元数据。
+  exiftool 能解析上百种文件格式的元数据：照片的 EXIF（相机型号、拍摄
+  时间、GPS 坐标）、文档的作者与修订信息、PDF 的生成工具等。它既能帮
+  取证时还原文件来历，也能在发布前自查有没有把定位、姓名等隐私带出去。
+  `output_json`/`output_xml`/`output_csv` 三选一控制结构化输出，
+  `tags` 只抽指定字段（如 GPSPosition）。
 
-  **主要功能：**
-  - 元数据提取
-  - 多种文件格式支持
-  - 元数据编辑
-  - 批量处理
+  适用场景：图片/文档取证与溯源；对外发布文件前的隐私自查；
+  批量核对文件真实类型与扩展名是否相符。
 
-  **使用场景：**
-  - 取证分析
-  - 元数据检查
-  - 隐私保护
-  - 文件分析
+  输出要点：标签名与值逐行列出，JSON 模式下为数组结构方便程序处理。
+  注意：本封装以读取为主，写/改元数据需走 `additional_args` 并先备份
+  原文件；元数据可被伪造，只能作线索不能作铁证。
 parameters:
   - name: "file_path"
     type: "string"
@@ -52,15 +51,6 @@ parameters:
     template: "-{value}"
   - name: "additional_args"
     type: "string"
-    description: |
-      额外的exiftool参数。用于传递未在参数列表中定义的exiftool选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+    description: "透传给 exiftool 的其余选项，如 `-r` 递归处理目录、`-s3` 只输出值、`-overwrite_original` 写回时不留备份（慎用）。多个选项空格分隔。"
     required: false
     format: "positional"

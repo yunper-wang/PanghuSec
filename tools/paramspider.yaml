@@ -1,21 +1,17 @@
 name: "paramspider"
 command: "paramspider"
 enabled: true
-short_description: "从Web档案中挖掘参数"
+short_description: "从历史 URL 档案中挖掘带参数的链接"
 description: |
-  ParamSpider从Web档案中挖掘参数，用于发现隐藏的参数。
-
-  **主要功能：**
-  - 参数挖掘
-  - Web档案查询
-  - 多级深度支持
-  - 扩展名过滤
-
-  **使用场景：**
-  - 参数发现
-  - Bug bounty侦察
-  - Web应用安全测试
-  - 安全测试
+  用途：查询公开的 Web 档案索引，收集目标域名历史上出现过的带查询参数 URL，去重后输出参数化链接清单。
+  适用场景：
+  - 侦察阶段扩充攻击面，找当前站点已下线但仍可能响应的旧接口
+  - 为注入、XSS 等参数类测试准备候选 URL 池
+  - 资产测绘时补充子域名与路径发现的盲区
+  输出要点：
+  - 一行一条的参数化 URL，参数值通常被替换为占位符便于后续填充
+  - level 控制挖掘深度，exclude 按扩展名剔除静态资源噪音
+  注意：数据来自第三方档案，可能包含已失效链接；命中后需再做存活验证。
 parameters:
   - name: "domain"
     type: "string"
@@ -45,6 +41,9 @@ parameters:
   - name: "additional_args"
     type: "string"
     description: |
+      未单独建模的 paramspider 选项，空格分隔后追加到命令末尾。
+      示例：占位符、代理等本机版本支持的选项；不确定时先查本机 paramspider --help。
+      注意：内容会原样进入命令行，只填可信的选项字符串。
       额外的paramspider参数。用于传递未在参数列表中定义的paramspider选项。
 
       **示例值：**

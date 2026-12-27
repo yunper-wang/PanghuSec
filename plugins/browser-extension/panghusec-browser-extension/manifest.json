@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "PanghuSec",
-  "version": "0.3.11",
-  "description": "Capture browser HTTP traffic and send to PanghuSec for AI-assisted security testing.",
+  "version": "0.4.0",
+  "description": "守望台处置队列：捕获浏览器 HTTP 流量，送入 PanghuSec 作业处置并存入证据账本。",
   "devtools_page": "devtools.html",
   "permissions": ["storage"],
   "optional_host_permissions": ["http://*/*", "https://*/*"],
@@ -11,7 +11,12 @@
   },
   "action": {
     "default_popup": "popup/popup.html",
-    "default_title": "PanghuSec"
+    "default_title": "PanghuSec 守望台",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
   },
   "icons": {
     "16": "icons/icon16.png",

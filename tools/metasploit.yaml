@@ -34,9 +34,18 @@ args:
 
     subprocess.run(cmd, check=False)
 enabled: true
-short_description: "Metasploit渗透测试框架"
+short_description: "非交互执行单个 Metasploit 模块，选项以 JSON 传入"
 description: |
-  通过 `msfconsole -q -x` 非交互执行模块。可提供JSON格式的模块选项，脚本自动构建 `set` 与 `run` 指令。
+  把模块名与选项拼成 `use / set / run` 序列喂给 msfconsole 非交互执行，适合把已验证的模块调用固化成可复现的一步，而不是开交互控制台手工敲。
+
+  **何时用：**
+  - 演练中重复执行同一模块、只换目标参数
+  - 验证某个模块对目标的实际效果并留存输出
+  - 把模块执行嵌入更大的自动化流程
+
+  **看什么输出：** msfconsole 的完整执行日志；options 是 JSON 对象，键名与模块选项一一对应，写错键名模块会报错或用默认值，先核对模块的 show options。
+
+  **边界：** 只对授权目标运行模块；exploit 类模块可能影响目标稳定性，运行前确认窗口与回滚手段，凭据类选项注意日志脱敏。
 parameters:
   - name: "module"
     type: "string"
@@ -53,7 +62,8 @@ parameters:
     format: "positional"
   - name: "additional_args"
     type: "string"
-    description: "额外的 msfconsole 参数（追加在命令末尾）"
+    description: |
+      追加给 msfconsole 的其余参数，空格分隔，拼在命令末尾。
     required: false
     default: ""
     position: 2

@@ -32,18 +32,22 @@ args:
     # 执行用户脚本，提供上下文变量
     exec(script_content, context)
 enabled: true
-short_description: "符号执行和二进制分析框架"
+short_description: "用符号执行跑自定义 Python 脚本，自动求解二进制的到达条件"
 description: |
-  Angr是一个符号执行和二进制分析框架，用于自动化漏洞发现和利用。
+  这不是直接调用某个现成命令，而是把你写的 Python 脚本交给 angr 框架执行：
+  脚本里可直接 `import angr`，并能读到 PanghuSec 预置的变量——`binary_path`
+  （目标文件）、`find_address`（想到达的地址）、`avoid_addresses`（要绕开的
+  地址列表）、`analysis_type`（自定标签，默认 symbolic）和 `additional_args`
+  （拆好的额外参数列表）。求解过程完全由脚本控制，用 `print()` 把找到的
+  输入、路径约束或 CFG 信息打出来。
 
-  **使用方式：**
-  - 通过 `script_content` 参数提供Python脚本，可直接导入 `angr` 并访问以下变量：
-    - `binary_path`: 目标二进制路径
-    - `find_address`: 待寻找的地址（可为空）
-    - `avoid_addresses`: 需要避开的地址列表
-    - `analysis_type`: 自定义分析类型标记（默认symbolic）
-    - `additional_args`: 额外参数列表（通过 `additional_args` 传入）
-  - 在脚本中自行控制分析流程，可调用 `print()` 输出结果。
+  适用场景：CTF 或漏洞研究中自动求解 crackme 的正确输入；探索某函数在何种
+  输入下会被触发；对小体积二进制做可达性分析。
+
+  输出要点：只输出脚本自己打印的内容，没有固定格式，写脚本时把关键结论
+  （求解出的输入、状态数、耗时）明确 print 出来。符号执行容易路径爆炸，
+  务必在脚本内设步数/超时上限。注意：angr 体积大，默认镜像未预装，
+  需先在环境里装好才能用；脚本以当前进程权限运行，只跑自己写的代码。
 parameters:
   - name: "script_content"
     type: "string"
@@ -81,14 +85,7 @@ parameters:
     format: "positional"
   - name: "additional_args"
     type: "string"
-    description: |
-      额外参数，脚本中可通过 `additional_args` 列表访问。
-
-      **示例：**
-      - "--max-depth 8 --timeout 60"
-
-      **注意事项：**
-      - 参数会按照shell规则拆分
+    description: "额外字符串，脚本内通过 `additional_args` 列表读取；当前封装只取第一个词，多值请用逗号拼成一个词（如 depth=8,timeout=60）再在脚本里拆。"
     required: false
     default: ""
     position: 5

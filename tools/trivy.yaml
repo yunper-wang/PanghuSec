@@ -1,44 +1,46 @@
 name: "trivy"
 command: "trivy"
 enabled: true
-short_description: "容器和文件系统漏洞扫描器"
+short_description: "给镜像、文件系统、仓库和配置做漏洞与密钥体检"
 description: |
-  Trivy是一个简单而全面的容器和文件系统漏洞扫描器。
+  Trivy 是个多面手扫描器：一套命令既能查容器镜像里的已知漏洞，也能扫
+  文件系统、代码仓库和 IaC 配置，还能顺带发现误提交的密钥。
 
-  **主要功能：**
-  - 容器镜像扫描
-  - 文件系统扫描
-  - 代码仓库扫描
-  - 配置文件扫描
+  **适用场景：**
+  - 镜像上线前体检：基础镜像和应用依赖有没有已公开的 CVE
+  - 仓库巡检：依赖清单、Dockerfile、K8s 清单的配置问题
+  - 流水线门禁：配合 additional_args 里的 --exit-code 让高危漏洞阻断发布
 
-  **使用场景：**
-  - 容器安全扫描
-  - CI/CD集成
-  - 漏洞检测
-  - 安全审计
+  **输出要点：**
+  - 默认 JSON，按目标列出漏洞编号、严重程度、受影响版本与修复版本
+  - severity 可只保留 HIGH,CRITICAL 等关心的等级
+  - 首次运行会下载漏洞库，离线环境需提前准备缓存
+
+  **注意：** scan_type 决定 target 的解释方式（image/fs/repo/config），
+  两者要对上；扫私有镜像前先确保本机已完成仓库登录。
 parameters:
   - name: "scan_type"
     type: "string"
-    description: "扫描类型（image, fs, repo, config）"
+    description: "扫描对象类型：image（镜像）、fs（文件系统）、repo（仓库）、config（配置）"
     required: false
     default: "image"
     position: 0
     format: "positional"
   - name: "target"
     type: "string"
-    description: "扫描目标（镜像名、目录、仓库）"
+    description: "扫描目标，与 scan_type 对应：镜像名、目录路径或仓库地址"
     required: true
     position: 1
     format: "positional"
   - name: "severity"
     type: "string"
-    description: "严重程度过滤（UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL）"
+    description: "只保留所列严重程度，逗号分隔，如 HIGH,CRITICAL"
     required: false
     flag: "--severity"
     format: "flag"
   - name: "output_format"
     type: "string"
-    description: "输出格式（json, table, sarif）"
+    description: "报告格式：json、table 或 sarif"
     required: false
     flag: "--format"
     format: "flag"
@@ -46,17 +48,10 @@ parameters:
   - name: "additional_args"
     type: "string"
     description: |
-      额外的Trivy参数。用于传递未在参数列表中定义的Trivy选项。
-
-      **示例值：**
-      - "--exit-code 1": 发现漏洞时退出码为1
-      - "--skip-dirs": 跳过目录
-      - "--skip-files": 跳过文件
-      - "--no-progress": 不显示进度条
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+      未单列的 trivy 选项从这里透传，空格分隔，拼在命令末尾。
+      例：--exit-code 1（发现漏洞时以非零码退出，适合流水线门禁）、
+      --ignore-unfixed（只报已有修复版本的漏洞）、
+      --scanners vuln,secret（限定扫描器类型）、--timeout 10m（放宽超时）。
+      注意：参数名以本机 trivy --help 为准，不要拼接 shell 元字符。
     required: false
     format: "positional"

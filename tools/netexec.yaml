@@ -1,21 +1,18 @@
 name: "netexec"
 command: "netexec"
 enabled: true
-short_description: "网络枚举和利用框架（原CrackMapExec）"
+short_description: "多协议网络枚举与凭据验证（SMB/SSH/WinRM 等）"
 description: |
-  NetExec（原CrackMapExec）是一个网络枚举和利用框架，支持多种协议。
+  一个协议多路复用的枚举框架：选 protocol（默认 smb）、给目标，可带用户名口令或 NTLM 哈希验证凭据有效性、盘点共享与会话，并可挂模块做进一步检查。
 
-  **主要功能：**
-  - 多协议支持（SMB, SSH, WinRM等）
-  - 凭证验证
-  - 横向移动
-  - 模块化架构
+  **何时用：**
+  - 域/内网环境批量验证一组凭据在哪些主机上有效
+  - 盘点 SMB 签名、共享与主机信息
+  - Pass-the-Hash 路径验证（hash_value 传 NTLM 哈希）
 
-  **使用场景：**
-  - 网络渗透测试
-  - 域环境测试
-  - 横向移动测试
-  - 凭证验证
+  **看什么输出：** 每台主机的协议横幅、鉴权成败与模块结果逐行输出；先看鉴权成功行再跟进，失败要区分凭据错误与协议不可达。
+
+  **边界：** 批量鉴权可能触发账户锁定策略，先小范围试、控制节奏；哈希与口令按凭据保管，报告脱敏。
 parameters:
   - name: "protocol"
     type: "string"
@@ -56,6 +53,7 @@ parameters:
     format: "flag"
   - name: "additional_args"
     type: "string"
-    description: "额外的NetExec参数"
+    description: |
+      透传 netexec 其余开关，如 `--shares` 列共享、`--users` 列用户、模块选项 `-o 键=值`。空格分隔，拼在命令末尾。
     required: false
     format: "positional"

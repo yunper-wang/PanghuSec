@@ -10,7 +10,7 @@ args:
 
     interface = sys.argv[1] if len(sys.argv) > 1 else "eth0"
     analyze = sys.argv[2].lower() == "true" if len(sys.argv) > 2 else False
-    wpad = sys.argv[3].lower() == "true" if len(sys.argv) > 3 else True
+    wpad = sys.argv[3].lower() == "true" if len(sys.argv) > 3 else False
     fingerprint = sys.argv[4].lower() == "true" if len(sys.argv) > 4 else False
     duration = int(sys.argv[5]) if len(sys.argv) > 5 and sys.argv[5] else 300
     extra = sys.argv[6] if len(sys.argv) > 6 else ""
@@ -37,9 +37,17 @@ args:
         proc.terminate()
         proc.wait(timeout=10)
 enabled: true
-short_description: "LLMNR/NBT-NS/MDNS投毒和凭据收集工具"
+short_description: "局域网名称解析投毒与凭据哈希收集（限时自动停止）"
 description: |
-  封装 Responder，支持自动在指定持续时间后停止进程，避免占用网络。
+  用途：在指定网卡上应答 LLMNR/NBT-NS/MDNS 等名称解析请求，诱使局域网主机向本机发起认证，从而收集 NetNTLM 哈希等凭据材料；封装层在 duration 秒后自动终止进程。
+  适用场景：
+  - 已获授权的内网渗透中，验证名称解析投毒是否可达、能否拿到可破解/中继的哈希
+  - 评估 WPAD、SMB 签名等内网加固措施的实际效果
+  - analyze 模式下只观察不投毒，先摸清网内解析请求情况
+  输出要点：
+  - 捕获到的认证事件与哈希（同时落盘到 Responder 日志目录）
+  - 被投毒主机的 IP、请求名称与协议类型
+  注意：会真实干扰局域网解析，仅限授权演练网络；WPAD 恶意代理默认关闭，需显式开启。需要 root 权限与合适的网卡。
 parameters:
   - name: "interface"
     type: "string"
@@ -59,7 +67,7 @@ parameters:
     type: "bool"
     description: "启用WPAD恶意代理（-w）"
     required: false
-    default: true
+    default: false
     position: 2
     format: "positional"
   - name: "fingerprint"
@@ -78,7 +86,10 @@ parameters:
     format: "positional"
   - name: "additional_args"
     type: "string"
-    description: "额外的Responder参数（直接追加）"
+    description: |
+      未单独建模的 Responder 选项，空格分隔后追加到命令末尾。
+      示例：-b（Basic 认证降级）、--disable-ess 等本机版本支持的选项；不确定时先查本机 responder --help。
+      注意：内容会原样进入命令行，只填可信的选项字符串。
     required: false
     default: ""
     position: 5

@@ -1,66 +1,63 @@
 name: "terrascan"
 command: "terrascan"
 enabled: true
-short_description: "基础设施即代码安全扫描工具"
+short_description: "扫描 Terraform/K8s 等 IaC 配置里的不安全写法"
 description: |
-  Terrascan是一个基础设施即代码安全扫描工具，用于检测IaC配置中的安全问题。
+  Terrascan 面向基础设施即代码（IaC）：把 Terraform、Kubernetes 清单、Helm、
+  Dockerfile 等声明式配置逐条对照内置策略，挑出公开存储桶、过宽的安全组、
+  未加密卷这类“写错了就会裸奔”的配置。
 
-  **主要功能：**
-  - IaC安全扫描
-  - 多种框架支持
-  - 策略检查
-  - 合规性验证
+  **适用场景：**
+  - 上云前给 IaC 仓库做一次配置体检，问题拦在部署之前
+  - 审计存量云配置与合规基线（CIS 等策略集）之间的差距
+  - 在流水线里对每次配置变更做增量把关
 
-  **使用场景：**
-  - IaC安全扫描
-  - 云配置审计
-  - 安全策略检查
-  - 合规性检查
+  **输出要点：**
+  - 默认 JSON，逐条给出命中的规则、严重程度、文件与行号
+  - 可按 severity 只看高危项，减少噪音
+  - 扫描对象是本地文件，不连接云账号、不改动任何资源
+
+  **注意：** iac_dir 默认是当前目录，调用时建议显式指向 IaC 代码目录，
+  避免把无关文件一起扫进来。
 parameters:
   - name: "scan_type"
     type: "string"
-    description: "扫描类型（all, terraform, k8s等）"
+    description: "扫描范围类型，如 all、terraform、k8s（以所装版本 --help 为准）"
     required: false
     flag: "--scan-type"
     format: "flag"
     default: "all"
   - name: "iac_dir"
     type: "string"
-    description: "IaC目录"
+    description: "待扫描的 IaC 代码目录，默认当前目录，建议显式指定"
     required: false
     flag: "-d"
     format: "flag"
     default: "."
   - name: "policy_type"
     type: "string"
-    description: "要使用的策略类型"
+    description: "策略集类型，如 aws、azure、gcp、k8s"
     required: false
     flag: "--policy-type"
     format: "flag"
   - name: "output_format"
     type: "string"
-    description: "输出格式（json, yaml, xml）"
+    description: "报告格式：json、yaml 或 xml"
     required: false
     flag: "--output"
     format: "flag"
     default: "json"
   - name: "severity"
     type: "string"
-    description: "严重程度过滤（high, medium, low）"
+    description: "只保留不低于该严重程度的结果：high、medium、low"
     required: false
     flag: "--severity"
     format: "flag"
   - name: "additional_args"
     type: "string"
     description: |
-      额外的terrascan参数。用于传递未在参数列表中定义的terrascan选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+      未单列的 terrascan 选项从这里透传，空格分隔，拼在命令末尾。
+      例：--skip-rules AC_AWS_0053（跳过指定规则）、--verbose（详细日志）。
+      注意：参数名以本机 terrascan --help 为准，不要拼接 shell 元字符。
     required: false
     format: "positional"

@@ -1,0 +1,18 @@
+# PanghuSec Burp extension — build outputs and local inputs.
+# (The repository root .gitignore already covers target/ and .gradle/;
+#  these entries keep the extension self-contained when copied out.)
+
+# Maven / Gradle outputs
+target/
+build/
+.gradle/
+
+# Offline build (build.sh) scratch and packaged jar
+.build/
+dist/
+
+# Locally supplied compile-time Burp API jar — never commit it
+lib/
+
+# Compiled classes anywhere else
+*.class

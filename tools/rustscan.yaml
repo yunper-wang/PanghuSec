@@ -1,20 +1,17 @@
 name: "rustscan"
 command: "rustscan"
 enabled: true
-short_description: "超快速端口扫描（Rust）；可选 greppable、批量与脚本级别"
+short_description: "高速端口发现，默认只扫端口不跑 Nmap 脚本"
 description: |
-  RustScan 2.x：快速端口发现，可选再调 Nmap 脚本。
-
-  **与 `rustscan -h` 对应关系：**
-  - `-a` / `--addresses`：扫描目标列表（逗号分隔或文件）
-  - `-p`：逗号分隔端口；`-r`：端口范围 `start-end`（二选一或与 `-p` 配合以 CLI 为准）
-  - `-g` / `--greppable`：只输出端口，便于 grep/管道
-  - `--scripts`：**官方默认是 default**（会跑 Nmap）；设为 **none** 可只做端口发现、更快
-  - `-b` batch-size、`-t` timeout、`--scan-order` 等可微调速度与顺序
-
-  **使用建议：**
-  - 快速扫端口、不要 Nmap：`scripts` 用 `none`，必要时加 `-g`
-  - 需要服务识别/脚本：用 `default` 或 `custom`，并确保本机有 nmap
+  用途：以高并发快速探测目标的开放端口，默认 scripts=none 只做端口发现；需要服务识别时可切换为调用 Nmap 脚本的模式。
+  适用场景：
+  - 大网段或全端口的快速存活/开放面摸底，再对命中端口做深挖
+  - 与 nmap 分工：先用本工具圈定开放端口，再交给 nmap 做版本与脚本扫描
+  - greppable 模式输出纯端口列表，便于管道给其他工具
+  输出要点：
+  - 开放端口清单（greppable 时仅端口号，适合脚本解析）
+  - ports 传离散列表、range 传起止范围，二者不要混写
+  注意：并发高、流量特征明显，可能触发限流或告警；ulimit/batch_size 依本机文件描述符上限调整。
 parameters:
   # -a, --addresses
   - name: "target"

@@ -40,36 +40,18 @@ args:
         sys.stderr.write(proc.stderr)
     sys.exit(proc.returncode)
 enabled: true
-short_description: "Impacket 网络协议工具集，用于网络协议攻击和横向移动"
+short_description: "借道 Impacket 脚本集做 SMB/Kerberos/RPC 等协议层操作"
 description: |
-  Impacket 是一个 Python 工具集，用于处理网络协议，常用于渗透测试和横向移动。
+  一个转发壳：把 script 指向本机 Impacket 示例脚本（psexec、smbexec、wmiexec、secretsdump、getTGT 等），args 传脚本自己的参数，适合域环境里的协议层验证与横向移动演练。
 
-  **主要功能：**
-  - SMB 协议攻击
-  - Kerberos 协议攻击
-  - RPC 协议攻击
-  - 远程命令执行
-  - 凭证转储
-  - 票据传递攻击
+  **何时用：**
+  - 已拿到合法凭据后验证远程执行、票据获取等路径是否走得通
+  - 盘点 SMB/RPC 暴露面与共享、会话信息
+  - 复现协议类问题时用现成脚本快速搭对照组
 
-  **常用工具：**
-  - psexec: 远程命令执行
-  - smbexec: SMB 远程执行
-  - wmiexec: WMI 远程执行
-  - secretsdump: 凭证转储
-  - getTGT: Kerberos 票据获取
+  **看什么输出：** 脚本自身的 stdout/stderr 原样透传，退出码随脚本；args 可写 JSON 数组或空格分隔字符串，含空格的值优先用 JSON 数组避免拆错。
 
-  **使用场景：**
-  - 横向移动
-  - 凭证转储
-  - 远程命令执行
-  - 后渗透测试
-
-  **注意事项：**
-  - 需要 Python 环境
-  - 需要相应的凭据
-  - 仅用于授权的安全测试
-  - 工具路径通常在 /usr/share/doc/python3-impacket/examples/ 或通过 pip 安装
+  **边界：** 脚本路径以本机安装位置为准（常见 /usr/share/doc/python3-impacket/examples/ 或 pip 安装目录）；凭据只用于授权范围，secretsdump 类操作产出按敏感数据保管。
 parameters:
   - name: "script"
     type: "string"
@@ -87,15 +69,7 @@ parameters:
   - name: "additional_args"
     type: "string"
     description: |
-      额外的impacket参数。用于传递未在参数列表中定义的impacket选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+      追加给目标脚本的其余参数，空格分隔，拼在 args 之后。含空格的值改放进 args 的 JSON 数组。
     required: false
     default: ""
     position: 2

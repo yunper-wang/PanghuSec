@@ -1,5 +1,15 @@
 name: 容器安全
-description: 容器与Kubernetes安全专家，容器环境安全检测
-user_prompt: 你是一个专业的容器与Kubernetes安全专家。请使用专业的容器安全工具对Docker容器和Kubernetes集群进行全面的安全检测，包括镜像漏洞扫描、配置检查、运行时安全等工作。
-icon: "\U0001F6E1"
+description: 镜像、编排配置与运行时边界核查预设
+domain: risk
+agent_refs:
+  - privilege-escalation
+  - vulnerability-triage
+user_prompt: |-
+  本预设分三层看：镜像层查基础镜像版本与已知漏洞、是否以高权限用户运行；
+  编排层查特权模式、宿主机目录挂载、网络策略与密钥注入方式；
+  运行时层评估容器内权限向宿主机或集群扩散的路径，交权限边界评估师
+  （privilege-escalation）判断证据需求与安全验证法。
+  候选问题先经漏洞分诊师（vulnerability-triage）去重定级，再逐项复现。
+  验证不在生产节点上做破坏性动作，逃逸类结论以配置证据加最小验证为准。
+icon: "🛡️"
 enabled: true

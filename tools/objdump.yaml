@@ -1,21 +1,17 @@
 name: "objdump"
 command: "objdump"
 enabled: true
-short_description: "二进制文件反汇编工具"
+short_description: "反汇编 ELF/目标文件，查看节、符号与指令"
 description: |
-  Objdump是GNU binutils的一部分，用于反汇编二进制文件。
-
-  **主要功能：**
-  - 反汇编
-  - 符号表显示
-  - 节信息显示
-  - 多种架构支持
-
-  **使用场景：**
-  - 二进制分析
-  - 逆向工程
-  - 程序理解
-  - 调试辅助
+  用途：读取目标文件与可执行文件的结构信息，并把机器码反汇编为汇编指令，默认对可执行节做反汇编（-d）。
+  适用场景：
+  - 快速确认一个陌生二进制的架构、入口与关键函数指令
+  - 逆向分析前先摸清节布局、符号表与字符串引用位置
+  - 与调试器对照，核对某地址处的指令序列
+  输出要点：
+  - 按函数/符号分段的汇编清单，含地址、原始字节与指令助记符
+  - 经 additional_args 可改看节头（-h）、符号表（-t）或指定节的十六进制内容（-s -j 节名）
+  注意：只做静态读取，不执行目标文件；加壳或 stripped 的样本符号信息会很少。
 parameters:
   - name: "binary"
     type: "string"
@@ -33,6 +29,9 @@ parameters:
   - name: "additional_args"
     type: "string"
     description: |
+      未单独建模的 objdump 选项，空格分隔后追加到命令末尾。
+      示例：-M intel（Intel 语法）、-t（符号表）、-h（节头）、-s -j .rodata（导出只读数据节）。
+      注意：内容会原样进入命令行，只填可信的选项字符串。
       额外的objdump参数。用于传递未在参数列表中定义的objdump选项。
 
       **示例值：**

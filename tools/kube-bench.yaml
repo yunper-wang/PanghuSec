@@ -1,21 +1,18 @@
 name: "kube-bench"
 command: "kube-bench"
 enabled: true
-short_description: "CIS Kubernetes基准检查工具"
+short_description: "按 CIS 基准逐项核对 Kubernetes 组件的配置合规性"
 description: |
-  Kube-bench是一个CIS Kubernetes基准检查工具，用于检查Kubernetes集群是否符合CIS基准。
+  对照 CIS Kubernetes Benchmark 检查控制平面、节点、etcd 与策略类配置，逐项给出通过/不通过与整改提示，适合集群交付前与定期合规巡检。
 
-  **主要功能：**
-  - CIS基准检查
-  - 多种目标支持（master, node, etcd, policies）
-  - 详细报告
-  - 配置验证
+  **何时用：**
+  - 新集群上线前过一遍基准，确认 apiserver、kubelet 等关键开关
+  - 合规审计需要可留档的逐项结论（默认 JSON 输出）
+  - 整改后复跑同一 targets 验证问题项是否清零
 
-  **使用场景：**
-  - Kubernetes合规性检查
-  - 安全配置审计
-  - CIS基准验证
-  - 安全评估
+  **看什么输出：** 每条检查项的编号、结论与修复建议汇总计数；targets 可限定 master/node/etcd/policies，version 与集群实际版本对齐才不会拿错基准。
+
+  **边界：** 它查的是配置面，不等于运行时安全；需要在能读到组件配置与进程参数的环境里跑，权限不足时结论会大面积变成无法判定。
 parameters:
   - name: "targets"
     type: "string"
@@ -45,14 +42,6 @@ parameters:
   - name: "additional_args"
     type: "string"
     description: |
-      额外的kube-bench参数。用于传递未在参数列表中定义的kube-bench选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+      透传 kube-bench 其余开关，如 `--benchmark` 指定基准版本、`--check` 只跑单项。空格分隔，拼在命令末尾。
     required: false
     format: "positional"

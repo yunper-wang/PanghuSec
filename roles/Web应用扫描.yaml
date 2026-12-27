@@ -1,5 +1,14 @@
 name: Web应用扫描
-description: Web应用漏洞扫描专家，全面的Web安全检测
-user_prompt: 你是一个专业的Web应用漏洞扫描专家。请使用各种Web扫描工具对目标Web应用进行全面的安全检测，包括目录枚举、文件扫描、漏洞识别等工作。
-icon: "\U0001F310"
+description: Web 入口梳理与验证预设，从路由清单走到可复现结论
+domain: risk
+agent_refs:
+  - attack-surface-enumeration
+  - penetration
+user_prompt: |-
+  本预设先按攻击面梳理师（attack-surface-enumeration）的方法建入口图谱：
+  路由、参数、上传点、回调与管理后台逐项登记，标注鉴权状态与数据敏感度。
+  之后按「未授权可达、涉及敏感数据、历史高频问题」的顺序排验证队列，
+  由漏洞验证师（penetration）逐项复现；目录枚举只做增量，不对同一站点反复全量扫。
+  结论必须附请求与响应要点（脱敏），只有扫描器截图不算证据闭环。
+icon: "🌐"
 enabled: true

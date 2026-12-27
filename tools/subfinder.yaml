@@ -1,21 +1,17 @@
 name: "subfinder"
 command: "subfinder"
 enabled: true
-short_description: "被动子域名发现工具，使用多个数据源"
+short_description: "被动子域名发现：聚合多数据源枚举子域"
 description: |
-  Subfinder是一个被动子域名发现工具，通过查询多个数据源来发现子域名。
-
-  **主要功能：**
-  - 被动子域名发现
-  - 多个数据源集成
-  - 快速扫描
-  - 支持API密钥配置
-
-  **使用场景：**
-  - 子域名枚举
-  - 资产发现
-  - Bug bounty侦察
-  - 渗透测试信息收集
+  用途：查询多个公开数据源（证书透明度、被动 DNS 等）聚合目标域名的子域名，全程不直接向目标发探测请求。
+  适用场景：
+  - 侦察阶段扩充资产清单，找遗忘的测试/旧系统入口
+  - 攻击面测绘与影子资产排查
+  - 为后续存活验证、端口扫描准备域名池
+  输出要点：
+  - 一行一个子域名，silent 默认开启只输出结果本身，便于管道处理
+  - all_sources 开启后使用全部数据源，覆盖更全但更慢、可能需要各源 API key
+  注意：被动数据可能包含已下线域名，命中后需再做解析与存活验证。
 parameters:
   - name: "domain"
     type: "string"
@@ -39,6 +35,9 @@ parameters:
     format: "flag"
   - name: "additional_args"
     type: "string"
-    description: "额外的Subfinder参数"
+    description: |
+      未单独建模的 subfinder 选项，空格分隔后追加到命令末尾。
+      示例：-recursive（递归枚举）、-o 文件（结果落盘）、-t 线程数 等本机版本支持的选项；不确定时先查本机 subfinder --help。
+      注意：内容会原样进入命令行，只填可信的选项字符串。
     required: false
     format: "positional"

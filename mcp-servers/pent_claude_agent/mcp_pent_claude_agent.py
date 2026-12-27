@@ -1,227 +1,414 @@
 #!/usr/bin/env python3
-"""
-Pent Claude Agent MCP Server - 渗透测试工程师 MCP 服务
+"""PanghuSec pentest-agent MCP server.
 
-通过 MCP 协议暴露 AI 渗透测试能力：PanghuSec 可指挥 pent_claude_agent 执行渗透测试任务。
-pent_claude_agent 内部使用 Claude Agent SDK，可独立配置 MCP、工具等，作为独立的渗透测试工程师运行。
+Exposes a Claude-backed penetration-testing engineer as MCP tools over stdio
+(JSON-RPC 2.0, newline-delimited). Each task tool builds one prompt, runs a
+single agent session with the options from the YAML config next to this file
+(overridable with ``--config`` or ``PENT_CLAUDE_AGENT_CONFIG``), and returns
+the agent's final text. Tasks run one at a time; ``pent_claude_status``
+reports the most recent run without starting the agent.
 
-依赖：pip install mcp claude-agent-sdk（或使用项目 venv）
-运行：python mcp_pent_claude_agent.py [--config /path/to/config.yaml]
+Dependencies: ``claude-agent-sdk`` for execution and ``pyyaml`` for the
+config file. Both are imported lazily, so the server still starts, lists its
+tools, and answers status when they are absent; task tools then return an
+explanatory message instead of crashing the transport.
+
+Authorized testing only: keep targets inside the agreed scope.
 """
 
 from __future__ import annotations
 
 import argparse
 import asyncio
+import copy
+import json
 import os
-from typing import Any
+import sys
+import threading
+from typing import Any, Callable
 
-import yaml
-from mcp.server.fastmcp import FastMCP
-
-# 延迟导入，避免未安装时影响 MCP 启动
-_claude_sdk_available = False
-try:
-    from claude_agent_sdk import ClaudeAgentOptions, query
-
-    _claude_sdk_available = True
-except ImportError:
-    pass
-
-# ---------------------------------------------------------------------------
-# 路径与配置
-# ---------------------------------------------------------------------------
-
+SERVER_NAME = "pent-claude-agent"
+SERVER_VERSION = "1.0.0"
+DEFAULT_PROTOCOL_VERSION = "2024-11-05"
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(os.path.dirname(SCRIPT_DIR))
-_DEFAULT_CONFIG_PATH = os.path.join(SCRIPT_DIR, "pent_claude_agent_config.yaml")
+DEFAULT_CONFIG_PATH = os.path.join(SCRIPT_DIR, "pent_claude_agent_config.yaml")
+CONFIG_ENV_VAR = "PENT_CLAUDE_AGENT_CONFIG"
+STATUS_PREVIEW_CHARS = 200
 
-# Agent 运行状态（简单内存状态，用于 status）
-_last_task: str | None = None
-_last_result: str | None = None
-_task_count: int = 0
+try:  # optional at transport level; required to actually run tasks
+    from claude_agent_sdk import ClaudeAgentOptions, query
+
+    SDK_AVAILABLE = True
+except ImportError:  # pragma: no cover - depends on environment
+    ClaudeAgentOptions = None  # type: ignore[assignment]
+    query = None  # type: ignore[assignment]
+    SDK_AVAILABLE = False
+
+try:
+    import yaml
+
+    YAML_AVAILABLE = True
+except ImportError:  # pragma: no cover - depends on environment
+    yaml = None  # type: ignore[assignment]
+    YAML_AVAILABLE = False
 
 
-def _load_config(config_path: str | None) -> dict[str, Any]:
-    """加载 YAML 配置，合并默认值与用户配置。"""
-    defaults: dict[str, Any] = {
+# --------------------------------------------------------------------------
+# Configuration
+# --------------------------------------------------------------------------
+
+def _default_config() -> dict[str, Any]:
+    return {
         "cwd": PROJECT_ROOT,
         "allowed_tools": ["Read", "Write", "Bash", "Grep", "Glob"],
+        "disallowed_tools": [],
+        "mcp_servers": {},
         "env": {
             "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
             "DISABLE_TELEMETRY": "1",
             "DISABLE_ERROR_REPORTING": "1",
             "DISABLE_BUG_COMMAND": "1",
         },
-        "mcp_servers": {},
         "system_prompt": (
-            "你是一名专业的渗透测试工程师。根据用户给出的任务，进行安全测试、漏洞分析、信息收集等。"
-            "请按步骤执行，输出清晰、可复现的结果。仅在授权范围内进行测试。"
+            "你是一名渗透测试工程师，在已授权的测试范围内工作。"
+            "根据任务进行信息收集、安全测试与漏洞分析，按步骤执行，"
+            "输出清晰、可复现的结果，并注明证据与修复建议。"
+            "目标或范围不明确时先说明假设，不要扩大到未授权目标。"
         ),
+        "setting_sources": ["user", "project"],
     }
-    path = config_path or os.environ.get("PENT_CLAUDE_AGENT_CONFIG", _DEFAULT_CONFIG_PATH)
-    if not os.path.isfile(path):
-        return defaults
+
+
+def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
+    merged = copy.deepcopy(base)
+    for key, value in override.items():
+        if isinstance(merged.get(key), dict) and isinstance(value, dict):
+            merged[key] = _deep_merge(merged[key], value)
+        else:
+            merged[key] = copy.deepcopy(value)
+    return merged
+
+
+def load_config(config_path: str | None) -> dict[str, Any]:
+    """Defaults overlaid with the YAML file; unreadable files keep defaults."""
+    config = _default_config()
+    path = config_path or os.environ.get(CONFIG_ENV_VAR) or DEFAULT_CONFIG_PATH
+    if not YAML_AVAILABLE or not os.path.isfile(path):
+        return config
     try:
-        with open(path, "r", encoding="utf-8") as f:
-            user = yaml.safe_load(f) or {}
-        # 深度合并
-        def merge(base: dict, override: dict) -> dict:
-            out = dict(base)
-            for k, v in override.items():
-                if k in out and isinstance(out[k], dict) and isinstance(v, dict):
-                    out[k] = merge(out[k], v)
-                else:
-                    out[k] = v
-            return out
-
-        return merge(defaults, user)
+        with open(path, encoding="utf-8") as handle:
+            user_config = yaml.safe_load(handle) or {}
     except Exception:
-        return defaults
+        return config
+    if isinstance(user_config, dict):
+        config = _deep_merge(config, user_config)
+    return config
 
 
-def _resolve_path(s: str) -> str:
-    """解析路径占位符。"""
-    return s.replace("${PROJECT_ROOT}", PROJECT_ROOT).replace("${SCRIPT_DIR}", SCRIPT_DIR)
+def _expand_placeholders(value: Any) -> Any:
+    """Expand ${PROJECT_ROOT} / ${SCRIPT_DIR} in strings, lists, and dicts."""
+    if isinstance(value, str):
+        return value.replace("${PROJECT_ROOT}", PROJECT_ROOT).replace(
+            "${SCRIPT_DIR}", SCRIPT_DIR
+        )
+    if isinstance(value, list):
+        return [_expand_placeholders(item) for item in value]
+    if isinstance(value, dict):
+        return {key: _expand_placeholders(item) for key, item in value.items()}
+    return value
 
 
-def _build_agent_options(config: dict[str, Any], cwd_override: str | None = None) -> ClaudeAgentOptions:
-    """从配置构建 ClaudeAgentOptions。"""
-    raw_cwd = cwd_override or config.get("cwd", PROJECT_ROOT)
-    cwd = _resolve_path(str(raw_cwd)) if isinstance(raw_cwd, str) else str(raw_cwd)
+def build_agent_options(config: dict[str, Any]) -> Any:
+    """Translate the merged config into ClaudeAgentOptions (SDK required)."""
     env = dict(os.environ)
-    env.update(config.get("env", {}))
-    mcp_servers = config.get("mcp_servers") or {}
-    # 解析路径占位符
-    for name, cfg in list(mcp_servers.items()):
-        if isinstance(cfg, dict):
-            args = cfg.get("args") or []
-            cfg = dict(cfg)
-            cfg["args"] = [_resolve_path(str(a)) for a in args]
-            mcp_servers[name] = cfg
-
+    env.update({str(k): str(v) for k, v in (config.get("env") or {}).items()})
     return ClaudeAgentOptions(
-        cwd=cwd,
-        allowed_tools=config.get("allowed_tools", ["Read", "Write", "Bash", "Grep", "Glob"]),
-        disallowed_tools=config.get("disallowed_tools", []),
-        mcp_servers=mcp_servers,
+        cwd=_expand_placeholders(str(config.get("cwd") or PROJECT_ROOT)),
+        allowed_tools=list(config.get("allowed_tools") or []),
+        disallowed_tools=list(config.get("disallowed_tools") or []),
+        mcp_servers=_expand_placeholders(config.get("mcp_servers") or {}),
         env=env,
         system_prompt=config.get("system_prompt"),
         setting_sources=config.get("setting_sources", ["user", "project"]),
     )
 
 
-async def _run_claude_agent(prompt: str, config_path: str | None = None, cwd: str | None = None) -> str:
-    """内部执行 Claude Agent，返回最后一轮文本结果。"""
-    global _last_task, _last_result, _task_count
-    _last_task = prompt
-    _task_count += 1
+# --------------------------------------------------------------------------
+# Agent runner (serialized; keeps last-run bookkeeping for status)
+# --------------------------------------------------------------------------
 
-    if not _claude_sdk_available:
-        _last_result = "错误：未安装 claude-agent-sdk，请执行 pip install claude-agent-sdk"
-        return _last_result
+class PentAgentRunner:
+    def __init__(self, config_path: str | None = None) -> None:
+        self.config_path = config_path
+        self._lock = threading.Lock()
+        self.task_count = 0
+        self.last_task: str | None = None
+        self.last_result: str | None = None
 
-    config = _load_config(config_path)
-    options = _build_agent_options(config, cwd_override=cwd)
+    def run(self, prompt: str) -> str:
+        with self._lock:
+            self.task_count += 1
+            self.last_task = prompt
+            if not SDK_AVAILABLE:
+                self.last_result = (
+                    "错误：未安装 claude-agent-sdk，无法执行任务。"
+                    "请在运行本服务的 Python 环境中安装：pip install claude-agent-sdk"
+                )
+                return self.last_result
+            try:
+                options = build_agent_options(load_config(self.config_path))
+                messages = asyncio.run(self._collect(prompt, options))
+            except Exception as exc:
+                self.last_result = f"Agent 执行异常: {exc}"
+                return self.last_result
+            self.last_result = _extract_final_text(messages)
+            return self.last_result
 
-    messages: list[Any] = []
-    try:
-        async for message in query(prompt=prompt, options=options):
-            messages.append(message)
-    except Exception as e:
-        _last_result = f"Agent 执行异常: {e}"
-        return _last_result
+    @staticmethod
+    async def _collect(prompt: str, options: Any) -> list[Any]:
+        return [message async for message in query(prompt=prompt, options=options)]
 
+    def status_text(self) -> str:
+        result = self.last_result or "-"
+        if len(result) > STATUS_PREVIEW_CHARS:
+            result = result[:STATUS_PREVIEW_CHARS] + "..."
+        task = self.last_task or "-"
+        if len(task) > STATUS_PREVIEW_CHARS:
+            task = task[:STATUS_PREVIEW_CHARS] + "..."
+        return "\n".join(
+            [
+                f"任务执行次数: {self.task_count}",
+                f"最近任务: {task}",
+                f"最近结果摘要: {result}",
+                f"Claude SDK 可用: {SDK_AVAILABLE}",
+                f"PyYAML 可用: {YAML_AVAILABLE}",
+                f"配置文件: {self.config_path or os.environ.get(CONFIG_ENV_VAR) or DEFAULT_CONFIG_PATH}",
+            ]
+        )
+
+
+def _extract_final_text(messages: list[Any]) -> str:
+    """Prefer the last result message; fall back to trailing text blocks."""
     if not messages:
-        _last_result = "(无输出)"
-        return _last_result
-
-    # 多轮迭代时，取最后一个 ResultMessage（最后一波结果）
-    result_msgs = [m for m in messages if hasattr(m, "result") and getattr(m, "result", None) is not None]
-    last = result_msgs[-1] if result_msgs else messages[-1]
-    # 提取文本内容，优先 ResultMessage.result，避免输出 metadata
-    if hasattr(last, "result") and last.result is not None:
-        text = last.result
-    elif hasattr(last, "content") and last.content:
-        parts = []
-        for block in last.content:
-            if hasattr(block, "text") and block.text:
-                parts.append(block.text)
-        text = "\n".join(parts) if parts else "(无输出)"
-    else:
-        text = "(无输出)"
-    _last_result = text
-    return _last_result
-
-
-# ---------------------------------------------------------------------------
-# MCP 服务与工具
-# ---------------------------------------------------------------------------
-
-app = FastMCP(
-    name="pent-claude-agent",
-    instructions="渗透测试工程师 MCP：接收任务后，内部启动 Claude Agent 独立执行渗透测试、漏洞分析等，并返回结果。",
-)
+        return "(无输出)"
+    for message in reversed(messages):
+        result = getattr(message, "result", None)
+        if isinstance(result, str) and result.strip():
+            return result
+    for message in reversed(messages):
+        content = getattr(message, "content", None)
+        if isinstance(content, str) and content.strip():
+            return content
+        if isinstance(content, list):
+            parts = [
+                block.text
+                for block in content
+                if isinstance(getattr(block, "text", None), str) and block.text.strip()
+            ]
+            if parts:
+                return "\n".join(parts)
+    return "(无输出)"
 
 
-@app.tool(
-    description="执行渗透测试任务。下发任务描述后，pent_claude_agent 会作为独立的渗透测试工程师，使用 Claude Agent 执行任务并返回结果。支持：端口扫描、漏洞探测、Web 安全测试、信息收集等。",
-)
-async def pent_claude_run_pentest_task(task: str) -> str:
-    """Run a penetration testing task. The agent executes independently and returns results."""
-    return await _run_claude_agent(task)
+RUNNER = PentAgentRunner()
 
 
-@app.tool(
-    description="分析漏洞信息。传入漏洞描述、PoC、影响范围等，由 Agent 进行专业分析并给出修复建议。",
-)
-async def pent_claude_analyze_vulnerability(vuln_info: str) -> str:
-    """Analyze vulnerability information and provide remediation suggestions."""
-    prompt = f"请对以下漏洞信息进行专业分析，包括：风险等级、影响范围、利用方式、修复建议。\n\n{vuln_info}"
-    return await _run_claude_agent(prompt)
+# --------------------------------------------------------------------------
+# Tool surface (names and parameters are the public contract)
+# --------------------------------------------------------------------------
+
+def _require_text(args: dict[str, Any], field: str) -> str | None:
+    value = args.get(field)
+    return value.strip() if isinstance(value, str) and value.strip() else None
 
 
-@app.tool(
-    description="执行指定任务。通用任务执行入口，Agent 会根据任务内容自动选择合适的工具和方法。",
-)
-async def pent_agent_execute(task: str) -> str:
-    """Execute a task. The agent chooses appropriate tools and methods."""
-    return await _run_claude_agent(task)
+def _tool_run_pentest_task(args: dict[str, Any]) -> str:
+    task = _require_text(args, "task")
+    return RUNNER.run(task) if task else "task 需为非空字符串。"
 
 
-@app.tool(
-    description="对目标进行安全诊断。可传入 URL、IP、域名等，Agent 会进行初步的安全评估和诊断。",
-)
-async def pent_agent_diagnose(target: str) -> str:
-    """Diagnose a target (URL, IP, domain) for security assessment."""
-    prompt = f"请对以下目标进行安全诊断和初步评估：{target}\n\n包括：可达性、开放服务、常见漏洞面等。"
-    return await _run_claude_agent(prompt)
+def _tool_analyze_vulnerability(args: dict[str, Any]) -> str:
+    info = _require_text(args, "vuln_info")
+    if not info:
+        return "vuln_info 需为非空字符串。"
+    return RUNNER.run(
+        "请分析以下漏洞信息，给出风险等级、影响范围、利用前提与修复建议，"
+        f"并区分已证实事实与推测：\n\n{info}"
+    )
 
 
-@app.tool(
-    description="获取 pent_claude_agent 的当前状态：最近任务、结果摘要、执行次数等。",
-)
-def pent_claude_status() -> str:
-    """Get the current status of pent_claude_agent."""
-    global _last_task, _last_result, _task_count
-    lines = [
-        f"任务执行次数: {_task_count}",
-        f"最近任务: {_last_task or '-'}",
-        f"最近结果摘要: {(str(_last_result or '-')[:200] + '...') if _last_result and len(str(_last_result)) > 200 else (_last_result or '-')}",
-        f"Claude SDK 可用: {_claude_sdk_available}",
-    ]
-    return "\n".join(lines)
+def _tool_execute(args: dict[str, Any]) -> str:
+    task = _require_text(args, "task")
+    return RUNNER.run(task) if task else "task 需为非空字符串。"
 
 
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Pent Claude Agent MCP Server")
+def _tool_diagnose(args: dict[str, Any]) -> str:
+    target = _require_text(args, "target")
+    if not target:
+        return "target 需为非空字符串。"
+    return RUNNER.run(
+        f"请对以下已授权目标做初步安全诊断：{target}\n\n"
+        "覆盖可达性、开放服务与常见漏洞面，列出证据和下一步建议，"
+        "不要对范围外目标发起测试。"
+    )
+
+
+def _string_schema(field: str, description: str) -> dict[str, Any]:
+    return {
+        "type": "object",
+        "properties": {field: {"type": "string", "description": description}},
+        "required": [field],
+    }
+
+
+TOOLS: list[dict[str, Any]] = [
+    {
+        "name": "pent_claude_run_pentest_task",
+        "description": "执行渗透测试任务：内部 Agent 独立完成信息收集、漏洞探测等并返回结果。",
+        "inputSchema": _string_schema("task", "渗透测试任务描述（含已授权目标与范围）"),
+        "handler": _tool_run_pentest_task,
+    },
+    {
+        "name": "pent_claude_analyze_vulnerability",
+        "description": "分析漏洞信息（描述、PoC、影响范围），给出风险评级与修复建议。",
+        "inputSchema": _string_schema("vuln_info", "漏洞信息"),
+        "handler": _tool_analyze_vulnerability,
+    },
+    {
+        "name": "pent_agent_execute",
+        "description": "通用任务执行入口，Agent 按任务内容自行选择工具与方法。",
+        "inputSchema": _string_schema("task", "任务描述"),
+        "handler": _tool_execute,
+    },
+    {
+        "name": "pent_agent_diagnose",
+        "description": "对已授权目标（URL、IP、域名）做初步安全诊断与评估。",
+        "inputSchema": _string_schema("target", "目标 URL、IP 或域名"),
+        "handler": _tool_diagnose,
+    },
+    {
+        "name": "pent_claude_status",
+        "description": "查看运行状态：执行次数、最近任务与结果摘要、SDK/配置可用性。",
+        "inputSchema": {"type": "object", "properties": {}},
+        "handler": lambda args: RUNNER.status_text(),
+    },
+]
+
+
+# --------------------------------------------------------------------------
+# Minimal MCP stdio transport (JSON-RPC 2.0, one message per line)
+# --------------------------------------------------------------------------
+
+class StdioMcpServer:
+    """Dispatches initialize / ping / tools/list / tools/call.
+
+    Each request runs on its own thread so status stays answerable while a
+    task is executing; agent tasks themselves are serialized by the runner.
+    Replies are serialized with a write lock and carry the request id.
+    """
+
+    def __init__(self, name: str, version: str, instructions: str, tools: list[dict[str, Any]]):
+        self._name = name
+        self._version = version
+        self._instructions = instructions
+        self._tools = {tool["name"]: tool for tool in tools}
+        self._write_lock = threading.Lock()
+
+    def serve(self) -> None:
+        for line in sys.stdin:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                message = json.loads(line)
+            except json.JSONDecodeError:
+                self._reply_error(None, -32700, "Parse error")
+                continue
+            if not isinstance(message, dict):
+                self._reply_error(None, -32600, "Invalid Request")
+                continue
+            if "id" not in message:  # notification: never answered
+                continue
+            threading.Thread(target=self._dispatch, args=(message,), daemon=True).start()
+
+    def _dispatch(self, message: dict[str, Any]) -> None:
+        request_id = message.get("id")
+        method = message.get("method")
+        params = message.get("params") or {}
+        if not isinstance(params, dict):
+            self._reply_error(request_id, -32602, "Invalid params")
+            return
+        if method == "initialize":
+            requested = params.get("protocolVersion")
+            self._reply(request_id, {
+                "protocolVersion": requested if isinstance(requested, str) else DEFAULT_PROTOCOL_VERSION,
+                "capabilities": {"tools": {"listChanged": False}},
+                "serverInfo": {"name": self._name, "version": self._version},
+                "instructions": self._instructions,
+            })
+        elif method == "ping":
+            self._reply(request_id, {})
+        elif method == "tools/list":
+            self._reply(request_id, {"tools": [
+                {key: tool[key] for key in ("name", "description", "inputSchema")}
+                for tool in self._tools.values()
+            ]})
+        elif method == "tools/call":
+            self._call_tool(request_id, params)
+        else:
+            self._reply_error(request_id, -32601, f"Method not found: {method}")
+
+    def _call_tool(self, request_id: Any, params: dict[str, Any]) -> None:
+        tool = self._tools.get(params.get("name"))
+        if tool is None:
+            self._reply_error(request_id, -32602, f"Unknown tool: {params.get('name')}")
+            return
+        arguments = params.get("arguments") or {}
+        if not isinstance(arguments, dict):
+            self._reply_error(request_id, -32602, "arguments must be an object")
+            return
+        handler: Callable[[dict[str, Any]], str] = tool["handler"]
+        try:
+            text = handler(arguments)
+            is_error = False
+        except Exception as exc:  # surfaced to the client, never to stdout raw
+            text, is_error = f"工具执行异常: {exc}", True
+        self._reply(request_id, {
+            "content": [{"type": "text", "text": text}],
+            "isError": is_error,
+        })
+
+    def _reply(self, request_id: Any, result: dict[str, Any]) -> None:
+        self._write({"jsonrpc": "2.0", "id": request_id, "result": result})
+
+    def _reply_error(self, request_id: Any, code: int, message: str) -> None:
+        self._write({"jsonrpc": "2.0", "id": request_id,
+                     "error": {"code": code, "message": message}})
+
+    def _write(self, payload: dict[str, Any]) -> None:
+        with self._write_lock:
+            sys.stdout.write(json.dumps(payload, ensure_ascii=False) + "\n")
+            sys.stdout.flush()
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description="PanghuSec pentest-agent MCP server")
     parser.add_argument(
         "--config",
         default=None,
-        help="Path to pent_claude_agent config YAML (env: PENT_CLAUDE_AGENT_CONFIG)",
+        help=f"Path to the agent config YAML (env: {CONFIG_ENV_VAR})",
     )
-    args, _ = parser.parse_known_args()
-    # 将 config 路径存入环境，供工具调用时使用
+    args, _unknown = parser.parse_known_args(argv)
     if args.config:
-        os.environ["PENT_CLAUDE_AGENT_CONFIG"] = args.config
-    app.run(transport="stdio")
+        RUNNER.config_path = args.config
+    StdioMcpServer(
+        name=SERVER_NAME,
+        version=SERVER_VERSION,
+        instructions="渗透测试工程师 MCP：接收已授权范围内的任务，内部 Agent 独立执行并返回结果。",
+        tools=TOOLS,
+    ).serve()
+
+
+if __name__ == "__main__":
+    main()
