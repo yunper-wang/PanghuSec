@@ -471,11 +471,11 @@ def check_ci_quality(wf: Workflow) -> list[str]:
             continue
         body_lines = wf.jobs[job]
         for line in body_lines:
-            if re.match(r"^    if\s*:", line):
+            if re.match(r"^    [\"']?if[\"']?\s*:", line):
                 problems.append(
                     f"ci-quality.yml: job {job!r} has a job-level if: "
                     "(gate must not be conditional)")
-            elif re.match(r"^\s+(?:-\s+)?if\s*:", line):
+            elif re.match(r"^\s+(?:-\s+)?[\"']?if[\"']?\s*:", line):
                 problems.append(
                     f"ci-quality.yml: job {job!r} has a step-level if: "
                     "(gate step must not be conditional)")
@@ -483,7 +483,7 @@ def check_ci_quality(wf: Workflow) -> list[str]:
                 problems.append(
                     f"ci-quality.yml: job {job!r} uses continue-on-error "
                     "(gate must not be softened)")
-            if re.match(r"^\s+(?:-\s+)?(shell|needs|defaults)\s*:", line):
+            if re.match(r"^\s+(?:-\s+)?[\"']?(shell|needs|defaults)[\"']?\s*:", line):
                 problems.append(
                     f"ci-quality.yml: job {job!r} sets "
                     f"{line.strip().split(':')[0]!r} "

@@ -388,6 +388,24 @@ class CheckF1Test(unittest.TestCase):
             "        if: github.event_name == 'push'\n")
         self.assertRed(wf, "step-level if")
 
+    def test_quoted_step_level_if_is_red(self):
+        # YAML `"if": false` / `'if': false` is the same key as `if:`.
+        for key in ('"if"', "'if'"):
+            wf = good_workflows()
+            wf["ci-quality.yml"] = CI_QUALITY.replace(
+                "      - name: Audit API contract (strict)\n",
+                "      - name: Audit API contract (strict)\n"
+                f"        {key}: false\n")
+            self.assertRed(wf, "step-level if")
+
+    def test_quoted_shell_override_on_gate_step_is_red(self):
+        wf = good_workflows()
+        wf["ci-quality.yml"] = CI_QUALITY.replace(
+            "        run: npm run audit:api",
+            "        \"shell\": bash -c 'exit 0' {0}\n"
+            "        run: npm run audit:api")
+        self.assertRed(wf, "shell")
+
     def test_echo_audit_run_is_red(self):
         wf = good_workflows()
         wf["ci-quality.yml"] = CI_QUALITY.replace(
