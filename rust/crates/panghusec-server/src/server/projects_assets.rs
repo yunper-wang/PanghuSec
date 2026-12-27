@@ -1053,14 +1053,14 @@ fn split_authority(value: &str) -> (String, i64) {
         .rsplit_once('@')
         .map(|(_, rest)| rest)
         .unwrap_or(authority);
-    if let Some(rest) = authority.strip_prefix('[') {
-        if let Some((name, tail)) = rest.split_once(']') {
-            let port = tail
-                .strip_prefix(':')
-                .and_then(|raw| raw.parse::<i64>().ok())
-                .unwrap_or(0);
-            return (name.to_owned(), port);
-        }
+    if let Some(rest) = authority.strip_prefix('[')
+        && let Some((name, tail)) = rest.split_once(']')
+    {
+        let port = tail
+            .strip_prefix(':')
+            .and_then(|raw| raw.parse::<i64>().ok())
+            .unwrap_or(0);
+        return (name.to_owned(), port);
     }
     match authority.rsplit_once(':') {
         Some((name, raw))
@@ -1083,10 +1083,10 @@ fn parse_ip_target(candidate: &str) -> Result<(String, i64, String), ApiError> {
         None => (String::new(), candidate),
     };
     // 裸 IPv6（无括号、无端口）先整体尝试，避免被冒号拆坏。
-    if protocol.is_empty() {
-        if let Ok(ip) = rest.parse::<std::net::IpAddr>() {
-            return Ok((ip.to_string(), 0, protocol));
-        }
+    if protocol.is_empty()
+        && let Ok(ip) = rest.parse::<std::net::IpAddr>()
+    {
+        return Ok((ip.to_string(), 0, protocol));
     }
     let (name, port) = split_authority(rest);
     let ip = name.parse::<std::net::IpAddr>().map_err(|_| invalid())?;
