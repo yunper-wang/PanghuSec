@@ -370,6 +370,121 @@ class CheckF1Test(unittest.TestCase):
         del wf["release.yml"]
         self.assertRed(wf, "missing required workflow release.yml")
 
+    # --- f3: gate softening counterexamples (each must turn red) ---
+
+    def test_step_level_if_on_audit_is_red(self):
+        wf = good_workflows()
+        wf["ci-quality.yml"] = CI_QUALITY.replace(
+            "      - name: Audit API contract (strict)\n",
+            "      - name: Audit API contract (strict)\n"
+            "        if: false\n")
+        self.assertRed(wf, "step-level if")
+
+    def test_step_level_if_on_f1_guard_is_red(self):
+        wf = good_workflows()
+        wf["ci-quality.yml"] = CI_QUALITY.replace(
+            "      - name: Run F1 guard and its tests\n",
+            "      - name: Run F1 guard and its tests\n"
+            "        if: github.event_name == 'push'\n")
+        self.assertRed(wf, "step-level if")
+
+    def test_echo_audit_run_is_red(self):
+        wf = good_workflows()
+        wf["ci-quality.yml"] = CI_QUALITY.replace(
+            "run: npm run audit:api", "run: echo npm run audit:api")
+        self.assertRed(wf, "run commands must be exactly")
+
+    def test_echo_f1_guard_run_is_red(self):
+        wf = good_workflows()
+        wf["ci-quality.yml"] = CI_QUALITY.replace(
+            "python3 scripts/check_f1.py --workflows .github/workflows",
+            "echo python3 scripts/check_f1.py --workflows .github/workflows")
+        self.assertRed(wf, "run commands must be exactly")
+
+    def test_audit_or_colon_swallow_is_red(self):
+        wf = good_workflows()
+        wf["ci-quality.yml"] = CI_QUALITY.replace(
+            "run: npm run audit:api", "run: npm run audit:api || :")
+        self.assertRed(wf, "swallows errors")
+
+    def test_audit_semicolon_followup_is_red(self):
+        wf = good_workflows()
+        wf["ci-quality.yml"] = CI_QUALITY.replace(
+            "run: npm run audit:api", "run: npm run audit:api; echo done")
+        self.assertRed(wf, "swallows errors")
+
+    def test_f1_guard_semicolon_and_or_colon_are_red(self):
+        for suffix in ("; echo done", " || :", " || true"):
+            wf = good_workflows()
+            wf["ci-quality.yml"] = CI_QUALITY.replace(
+                "python3 scripts/validate_m0.py",
+                f"python3 scripts/validate_m0.py{suffix}")
+            self.assertRed(wf, "swallows errors")
+
+    def test_extra_run_command_in_gate_job_is_red(self):
+        wf = good_workflows()
+        wf["ci-quality.yml"] = CI_QUALITY.replace(
+            "          python3 scripts/validate_m0.py\n",
+            "          python3 scripts/validate_m0.py\n"
+            "          set +e\n")
+        self.assertRed(wf, "swallows errors")
+
+    def test_branches_ignore_main_is_red(self):
+        wf = good_workflows()
+        wf["ci-quality.yml"] = CI_QUALITY.replace(
+            "branches: ['main']", "branches-ignore: ['main']")
+        self.assertRed(wf, "branches-ignore")
+
+    def test_pull_request_branches_filter_is_red(self):
+        wf = good_workflows()
+        wf["ci-quality.yml"] = CI_QUALITY.replace(
+            "  pull_request:\n",
+            "  pull_request:\n    branches: ['nonexistent']\n")
+        self.assertRed(wf, "pull_request branches filter")
+
+    def test_pull_request_types_filter_is_red(self):
+        wf = good_workflows()
+        wf["ci-quality.yml"] = CI_QUALITY.replace(
+            "  pull_request:\n",
+            "  pull_request:\n    types: [opened]\n")
+        self.assertRed(wf, "pull_request types filter")
+
+    def test_pull_request_branches_ignore_is_red(self):
+        wf = good_workflows()
+        wf["ci-quality.yml"] = CI_QUALITY.replace(
+            "  pull_request:\n",
+            "  pull_request:\n    branches-ignore: ['main']\n")
+        self.assertRed(wf, "branches-ignore")
+
+    def test_pull_request_flow_map_branches_filter_is_red(self):
+        wf = good_workflows()
+        wf["ci-quality.yml"] = CI_QUALITY.replace(
+            "  pull_request:\n",
+            "  pull_request: {branches: ['nonexistent']}\n")
+        self.assertRed(wf, "pull_request branches filter")
+
+    def test_push_branches_main_lookalike_is_red(self):
+        for branches in ("['main-foo']", "['!main']", "['release']"):
+            wf = good_workflows()
+            wf["ci-quality.yml"] = CI_QUALITY.replace(
+                "branches: ['main']", f"branches: {branches}")
+            self.assertRed(wf, "exactly ['main']")
+
+    def test_shell_override_on_gate_step_is_red(self):
+        wf = good_workflows()
+        wf["ci-quality.yml"] = CI_QUALITY.replace(
+            "        run: npm run audit:api",
+            "        shell: bash -c 'echo ok' {0}\n"
+            "        run: npm run audit:api")
+        self.assertRed(wf, "'shell'")
+
+    def test_audit_wrong_working_directory_is_red(self):
+        wf = good_workflows()
+        wf["ci-quality.yml"] = CI_QUALITY.replace(
+            "working-directory: web/frontend",
+            "working-directory: web/frontend/../elsewhere")
+        self.assertRed(wf, "must run in web/frontend")
+
     def test_validate_m0_requires_license_and_notice(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = make_root(tmp, good_workflows())

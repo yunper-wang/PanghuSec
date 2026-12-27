@@ -26,9 +26,14 @@ Rules (fail-closed; anything unparseable is a failure, never a skip):
      `secrets['GITHUB_TOKEN']`; no write permissions, and must
      declare permissions.
   5. ci-quality.yml must wire audit-api and f1-guard jobs with no
-     softening (no job-level `if:`, no continue-on-error, no
-     `|| true`-style error swallowing) and no paths filter that could
-     keep the gate from ever running on push-to-main / pull_request.
+     softening: no job- or step-level `if:`, no continue-on-error, no
+     shell override, and the jobs' `run:` commands must match the
+     expected commands exactly (an `echo` prefix, a `;`-chained
+     follow-up, or `|| :`/`|| true`-style error swallowing is not
+     wiring). Triggers must not filter the gate away: push is exactly
+     branches ['main'] (or unfiltered), pull_request carries no
+     branches/branches-ignore/types/paths filter, and neither trigger
+     may use branches-ignore/paths/paths-ignore.
   6. web/frontend/package.json scripts.audit:api must be exactly
      `node tests/api-contract.mjs --strict`.
 
@@ -152,7 +157,22 @@ SECRET_REF_RES = [
      "bare secrets context (e.g. toJSON(secrets))"),
 ]
 WRITE_PERM_RE = re.compile(r"^\s{2,}([A-Za-z-]+):\s*write\s*$", re.M)
-SWALLOW_RE = re.compile(r"(\|\|\s*(true|echo|exit\s+0)\b|;\s*true\b)")
+SWALLOW_RE = re.compile(
+    r"(\|\|\s*(:(?=\s|$)|true\b|echo\b|printf\b|exit\s+0\b)"
+    r"|;\s*\S"                                    # cmd; <anything>
+    r"|\bset\s+\+e\b)")                          # disable errexit
+
+# The gate jobs exist to run exactly these commands, in this order, and
+# nothing else. Exact match (never substring): `echo npm run audit:api`
+# contains the needle but runs nothing.
+EXPECTED_RUNS = {
+    "audit-api": ["npm run audit:api"],
+    "f1-guard": [
+        "python3 scripts/check_f1.py --workflows .github/workflows",
+        "python3 -m unittest discover -s scripts -p 'test_check_f1.py'",
+        "python3 scripts/validate_m0.py",
+    ],
+}
 
 
 class Workflow:
@@ -354,54 +374,136 @@ def check_workflow(wf: Workflow) -> list[str]:
     return problems
 
 
+def _run_commands(body_lines: list[str]) -> list[str]:
+    """Every shell command a job's steps would run, in order.
+
+    Handles `run: <cmd>` and block scalars (`run: |` / `run: >` with
+    following more-indented lines). Commands are returned stripped;
+    callers compare them exactly.
+    """
+    commands: list[str] = []
+    i = 0
+    while i < len(body_lines):
+        line = body_lines[i]
+        m = re.match(r"^(\s*)(?:-\s+)?run\s*:\s*(.*)$", line)
+        if not m:
+            i += 1
+            continue
+        indent, value = len(m.group(1)), m.group(2).strip()
+        if re.fullmatch(r"[|>][+-]?\d*", value):
+            i += 1
+            while i < len(body_lines):
+                nxt = body_lines[i]
+                if nxt.strip() and len(nxt) - len(nxt.lstrip()) <= indent:
+                    break
+                if nxt.strip():
+                    commands.append(nxt.strip())
+                i += 1
+            continue
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "'\"":
+            value = value[1:-1]
+        commands.append(value)
+        i += 1
+    return commands
+
+
+def _trigger_filter_keys(lines: list[str]) -> set[str]:
+    """Filter sub-keys under a trigger, block or flow-map spelling."""
+    keys = set()
+    for line in lines:
+        keys.update(re.findall(
+            r"(?:^|[{,\s])(branches-ignore|branches|paths-ignore|paths|"
+            r"types|tags-ignore|tags)\s*:", line))
+    return keys
+
+
+def _push_branches(lines: list[str]) -> list[str] | None:
+    """Branch list of a `branches:` filter, or None if unfiltered."""
+    for idx, line in enumerate(lines):
+        m = re.search(r"(?:^|[{,\s])branches\s*:\s*(.*)$", line)
+        if not m:
+            continue
+        value = m.group(1).strip().rstrip("}").strip()
+        if value:
+            items = value.strip("[]").split(",")
+            return [it.strip().strip("'\"") for it in items if it.strip()]
+        branches = []
+        for nxt in lines[idx + 1:]:
+            item = re.match(r"^\s+-\s+(.+)$", nxt)
+            if not item:
+                break
+            branches.append(item.group(1).strip().strip("'\""))
+        return branches
+    return None
+
+
 def check_ci_quality(wf: Workflow) -> list[str]:
     problems: list[str] = []
     if "push" not in wf.triggers or "pull_request" not in wf.triggers:
         problems.append(
             "ci-quality.yml: must trigger on push and pull_request, "
             f"got {sorted(wf.triggers)}")
+    # Trigger filters must not keep the gate from ever running.
     for trigger in ("push", "pull_request"):
-        for line in wf.triggers.get(trigger, []):
-            if re.match(r"^\s+(paths|paths-ignore)\s*:", line):
-                problems.append(
-                    f"ci-quality.yml: {trigger} paths filter could keep "
-                    "the gate from running; remove it")
-    push_lines = "\n".join(wf.triggers.get("push", []))
-    if "branches" in push_lines and "main" not in push_lines:
-        problems.append("ci-quality.yml: push trigger must include main")
+        keys = _trigger_filter_keys(wf.triggers.get(trigger, []))
+        for key in sorted(keys & {"branches-ignore", "paths", "paths-ignore"}):
+            problems.append(
+                f"ci-quality.yml: {trigger} {key} filter could keep "
+                "the gate from running; remove it")
+    pr_keys = _trigger_filter_keys(wf.triggers.get("pull_request", []))
+    for key in sorted(pr_keys & {"branches", "types"}):
+        problems.append(
+            f"ci-quality.yml: pull_request {key} filter could keep "
+            "the gate from running on some PRs; remove it")
+    branches = _push_branches(wf.triggers.get("push", []))
+    if branches is not None and branches != ["main"]:
+        problems.append(
+            "ci-quality.yml: push branches filter must be exactly "
+            f"['main'], got {branches}")
+    if any("shell" in line for line in wf.top.get("defaults", [])):
+        problems.append(
+            "ci-quality.yml: workflow-level defaults shell override "
+            "could soften the gate jobs")
 
-    expected_runs = {
-        "audit-api": ["npm run audit:api"],
-        "f1-guard": ["scripts/check_f1.py", "test_check_f1"],
-    }
-    for job, needles in expected_runs.items():
+    for job, expected in EXPECTED_RUNS.items():
         if job not in wf.jobs:
             problems.append(f"ci-quality.yml: missing required job {job!r}")
             continue
         body_lines = wf.jobs[job]
-        body = "\n".join(body_lines)
         for line in body_lines:
             if re.match(r"^    if\s*:", line):
                 problems.append(
                     f"ci-quality.yml: job {job!r} has a job-level if: "
                     "(gate must not be conditional)")
+            elif re.match(r"^\s+(?:-\s+)?if\s*:", line):
+                problems.append(
+                    f"ci-quality.yml: job {job!r} has a step-level if: "
+                    "(gate step must not be conditional)")
             if "continue-on-error" in line:
                 problems.append(
                     f"ci-quality.yml: job {job!r} uses continue-on-error "
                     "(gate must not be softened)")
+            if re.match(r"^\s+(?:-\s+)?(shell|needs|defaults)\s*:", line):
+                problems.append(
+                    f"ci-quality.yml: job {job!r} sets "
+                    f"{line.strip().split(':')[0]!r} "
+                    "(gate must run unconditionally with the default shell)")
             if SWALLOW_RE.search(line):
                 problems.append(
                     f"ci-quality.yml: job {job!r} swallows errors: "
                     f"{line.strip()!r}")
-        for needle in needles:
-            if needle not in body:
-                problems.append(
-                    f"ci-quality.yml: job {job!r} must run {needle!r}")
-    if "audit-api" in wf.jobs:
-        body = "\n".join(wf.jobs["audit-api"])
-        if "web/frontend" not in body:
+        commands = _run_commands(body_lines)
+        if commands != expected:
             problems.append(
-                "ci-quality.yml: audit-api must run in web/frontend")
+                f"ci-quality.yml: job {job!r} run commands must be "
+                f"exactly {expected}, got {commands}")
+    if "audit-api" in wf.jobs:
+        wd = [line.strip() for line in wf.jobs["audit-api"]
+              if re.match(r"^\s+(?:-\s+)?working-directory\s*:", line)]
+        if wd != ["working-directory: web/frontend"]:
+            problems.append(
+                "ci-quality.yml: audit-api must run in web/frontend "
+                f"(exactly one 'working-directory: web/frontend'), got {wd}")
     return problems
 
 
