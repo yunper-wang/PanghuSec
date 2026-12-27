@@ -387,6 +387,17 @@ async fn boots_complete_schema_and_serves_health_and_auth() {
     let (status, body) = call(&app, Method::GET, "/api/rbac/me", Some(&token), None).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["roles"][0], "管理员");
+
+    // /api/auth/me is a same-handler alias of the canonical /api/rbac/me
+    // (including the trailing-slash form); it must not 404, must return the
+    // identical payload, and must stay authenticated (401, not public).
+    for alias in ["/api/auth/me", "/api/auth/me/"] {
+        let (status, alias_body) = call(&app, Method::GET, alias, Some(&token), None).await;
+        assert_eq!(status, StatusCode::OK, "{alias}: {alias_body}");
+        assert_eq!(alias_body, body, "{alias} payload differs from /api/rbac/me");
+        let (status, _) = call(&app, Method::GET, alias, None, None).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED, "{alias} unauthenticated");
+    }
 }
 
 #[tokio::test]
@@ -2343,6 +2354,104 @@ async fn asset_library_deduplicates_filters_updates_and_binds_projects() {
     .await;
     assert_eq!(status, StatusCode::OK, "{deleted}");
     assert_eq!(deleted["success"], true);
+}
+
+#[tokio::test]
+async fn typed_asset_creation_endpoints_create_dedupe_and_validate() {
+    // 回归：POST /api/assets/asset|url|ip 此前无路由，落到
+    // /api/assets/{id}（仅 PUT/DELETE）返回 405。现为 import 的单条别名。
+    let app = test_app().await;
+    let token = login(&app, "admin", "admin-password").await;
+
+    let (status, created) = call(
+        &app,
+        Method::POST,
+        "/api/assets/asset",
+        Some(&token),
+        Some(json!({ "host": "typed.example.test", "title": "Typed" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{created}");
+    assert_eq!(created["created"], 1);
+    assert_eq!(created["asset"]["domain"], "typed.example.test");
+    assert!(created["id"].as_str().is_some_and(|id| !id.is_empty()));
+
+    let (status, created) = call(
+        &app,
+        Method::POST,
+        "/api/assets/url",
+        Some(&token),
+        Some(json!({ "url": "https://url.example.test:8443/login" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{created}");
+    assert_eq!(created["created"], 1);
+    assert_eq!(created["asset"]["domain"], "url.example.test");
+    assert_eq!(created["asset"]["protocol"], "https");
+    assert_eq!(created["asset"]["port"], 8443);
+
+    let (status, created) = call(
+        &app,
+        Method::POST,
+        "/api/assets/ip",
+        Some(&token),
+        Some(json!({ "ip": "192.0.2.10", "port": 22, "protocol": "ssh" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{created}");
+    assert_eq!(created["created"], 1);
+    assert_eq!(created["asset"]["ip"], "192.0.2.10");
+    assert_eq!(created["asset"]["port"], 22);
+
+    // 同一目标经别名重复创建走 upsert 去重（updated），不新增。
+    let (status, again) = call(
+        &app,
+        Method::POST,
+        "/api/assets/ip",
+        Some(&token),
+        Some(json!({ "target": "192.0.2.10:22", "protocol": "ssh" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{again}");
+    assert_eq!(again["created"], 0);
+    assert_eq!(again["updated"], 1);
+
+    let (status, listed) = call(
+        &app,
+        Method::GET,
+        "/api/assets?page=1&page_size=100",
+        Some(&token),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{listed}");
+    assert_eq!(listed["total"], 3);
+
+    // 校验失败是 400 而非 405/假成功。
+    for (path, body) in [
+        ("/api/assets/asset", json!({})),
+        ("/api/assets/url", json!({ "url": "" })),
+        ("/api/assets/ip", json!({ "ip": "999.1.1.1" })),
+        ("/api/assets/ip", json!({ "ip": "not-an-ip.example.test" })),
+        (
+            "/api/assets/asset",
+            json!({ "host": "x.example.test", "port": 70000 }),
+        ),
+    ] {
+        let (status, body) = call(&app, Method::POST, path, Some(&token), Some(body)).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{path}: {body}");
+    }
+
+    // 未登录仍走统一鉴权，不因新路由放行。
+    let (status, _) = call(
+        &app,
+        Method::POST,
+        "/api/assets/asset",
+        None,
+        Some(json!({ "host": "anon.example.test" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
 }
 
 #[tokio::test]
