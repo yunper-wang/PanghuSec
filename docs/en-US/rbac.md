@@ -290,6 +290,7 @@ Management routes require `rbac:read` or `rbac:write`; the resource picker requi
 | Method | Path | Purpose |
 |--------|------|---------|
 | GET | `/api/rbac/me` | Current user, roles, permissions, overall scope, per-permission scopes |
+| GET | `/api/auth/me` | Alias of `/api/rbac/me` (trailing slash also accepted), same response and `auth:self` permission |
 | GET | `/api/rbac/metadata` | Permission catalog, roles, grants, and scopes |
 | GET/POST | `/api/rbac/users` | List/create users |
 | PUT/DELETE | `/api/rbac/users/:id` | Update/delete a user |
