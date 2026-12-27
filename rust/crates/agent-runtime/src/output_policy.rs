@@ -289,6 +289,18 @@ fn isolate_untrusted_output(call: &ToolCall, content: &str) -> String {
         replace_ascii_case_insensitive(&neutralized, "PANGHU_DATA", "panghu-data-marker-removed");
     // exempt-guard（#672 §7）：改名前数据信封标记只中和、不识别，
     // 历史存量回放不得借旧标记伪造可信信封；明文登记，不藏匿。
+    if neutralized.to_ascii_lowercase().contains("csai_data") {
+        // M6 observation hit (format: scripts/deprecation_report.py).
+        // Anti-spoofing guard: zero hits alone never justify removal.
+        let ts = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        eprintln!(
+            "PANGHU_DEPRECATION v=1 ts={ts} \
+             item=legacy-envelope-marker-neutralize detail=tool-output"
+        );
+    }
     neutralized =
         replace_ascii_case_insensitive(&neutralized, "CSAI_DATA", "panghu-data-marker-removed");
     let mut nonce = [0_u8; 16];
