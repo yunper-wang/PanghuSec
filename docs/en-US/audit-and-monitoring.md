@@ -22,6 +22,8 @@ audit:
   max_detail_bytes: 8192
 ```
 
+Entries are written by middleware for every `/api` write operation and login success/failure (plugin proxy/gateway forwarding excluded), recording only method, path, status, actor and source — never request bodies, query strings, tokens or passwords; permission-denied write attempts are recorded too. `audit.enabled: false` disables writing; `retention_days` (default 15, 0 keeps everything) prunes older entries on write.
+
 Endpoints:
 
 - `GET /api/audit/meta`

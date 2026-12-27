@@ -36,6 +36,12 @@ add_header Referrer-Policy no-referrer;
 add_header X-Frame-Options DENY;
 ```
 
+Note: the server itself already sends CSP, `X-Content-Type-Options: nosniff`,
+`X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: same-origin` and
+`Permissions-Policy` (plus HSTS on TLS connections; plugin proxy/gateway UIs
+skip CSP). Avoid duplicating these headers at the proxy; a stricter
+`X-Frame-Options: DENY` breaks same-origin plugin iframe embedding.
+
 ## HITL Allowlist Baseline
 
 Minimal allowlist:
