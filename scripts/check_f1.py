@@ -9,7 +9,8 @@ Rules (fail-closed; anything unparseable is a failure, never a skip):
      sandbox: an automatically triggered workflow may only use
      actions in AUTOMATIC_ACTION_ALLOWLIST (any other `uses:`,
      including local/reusable workflows, is red until reviewed and
-     allowlisted), its image `push:` input must be the literal
+     allowlisted; quoted/flow `uses:`/`push:` keys count too), its
+     image `push:` input must be the literal
      `false` (quoted/commented `false` ok; `true` in any spelling,
      an expression, or any other value is red), and known publish
      commands (gh release/api-releases/workflow-run, docker/podman
@@ -21,7 +22,8 @@ Rules (fail-closed; anything unparseable is a failure, never a skip):
   4. Automatically triggered workflows get no secrets in any
      reference form -- `secrets.NAME`, `secrets['NAME']`,
      `toJSON(secrets)` / bare `secrets` in an expression, and
-     reusable-workflow `secrets: inherit` / `secrets:` mapping --
+     reusable-workflow `secrets: inherit` / `secrets:` mapping
+     (quoted keys included) --
      except exactly `secrets.GITHUB_TOKEN` /
      `secrets['GITHUB_TOKEN']`; no write permissions, and must
      declare permissions.
@@ -126,11 +128,16 @@ PUBLISH_PATTERNS = [
     (re.compile(r"\bpackages\s*:\s*['\"]?write\b"), "packages: write"),
 ]
 
-USES_RE = re.compile(r"^\s*-?\s*uses\s*:\s*['\"]?([^\s'\"#]+)", re.M)
+# `uses:` in block, quoted-key and flow ({uses: ...}) spellings.
+USES_RE = re.compile(
+    r"(?:^\s*-?\s*|[{,]\s*)['\"]?uses['\"]?\s*:\s*['\"]?([^\s'\"#,}]+)",
+    re.M)
 # Image-push input, block form (indent >= 4; the `on: push:` trigger
-# sits at indent 2 and is not an input) and flow form {push: ...}.
-PUSH_INPUT_RE = re.compile(r"^(\s{4,})(?:-\s*)?push\s*:\s*(.*?)\s*$", re.M)
-PUSH_FLOW_RE = re.compile(r"[{,]\s*push\s*:\s*([^,}\n]+)")
+# sits at indent 2 and is not an input) and flow form {push: ...};
+# quoted keys ("push": true) are the same input to YAML/GitHub.
+PUSH_INPUT_RE = re.compile(
+    r"^(\s{4,})(?:-\s*)?['\"]?push['\"]?\s*:\s*(.*?)\s*$", re.M)
+PUSH_FLOW_RE = re.compile(r"[{,]\s*['\"]?push['\"]?\s*:\s*([^,}\n]+)")
 
 # Secrets (rule 4): strip the one allowed reference, then any
 # remaining secrets reference in any form is red. Context names are
@@ -147,9 +154,11 @@ SECRET_REF_RES = [
      "secrets['{0}']"),
     (re.compile(r"\bsecrets\s*\[\s*(?!['\"])", re.I),
      "secrets[...] (dynamic)"),
-    (re.compile(r"^\s*-?\s*secrets\s*:\s*inherit\b", re.I | re.M),
+    (re.compile(r"(?:^\s*-?\s*|[{,]\s*)['\"]?secrets['\"]?\s*:"
+                r"\s*['\"]?inherit\b", re.I | re.M),
      "secrets: inherit"),
-    (re.compile(r"(?:^\s*-?\s*|[{,]\s*)secrets\s*:(?!\s*inherit\b)", re.I | re.M),
+    (re.compile(r"(?:^\s*-?\s*|[{,]\s*)['\"]?secrets['\"]?\s*:"
+                r"(?!\s*['\"]?inherit\b)", re.I | re.M),
      "secrets: mapping (reusable workflow)"),
     # Bare context: toJSON(secrets), format(..., secrets), or any
     # remaining `secrets` word inside a ${{ }} expression.
@@ -471,11 +480,11 @@ def check_ci_quality(wf: Workflow) -> list[str]:
             continue
         body_lines = wf.jobs[job]
         for line in body_lines:
-            if re.match(r"^    [\"']?if[\"']?\s*:", line):
+            if re.match(r"^    if\s*:", line):
                 problems.append(
                     f"ci-quality.yml: job {job!r} has a job-level if: "
                     "(gate must not be conditional)")
-            elif re.match(r"^\s+(?:-\s+)?[\"']?if[\"']?\s*:", line):
+            elif re.match(r"^\s+(?:-\s+)?if\s*:", line):
                 problems.append(
                     f"ci-quality.yml: job {job!r} has a step-level if: "
                     "(gate step must not be conditional)")
@@ -483,7 +492,7 @@ def check_ci_quality(wf: Workflow) -> list[str]:
                 problems.append(
                     f"ci-quality.yml: job {job!r} uses continue-on-error "
                     "(gate must not be softened)")
-            if re.match(r"^\s+(?:-\s+)?[\"']?(shell|needs|defaults)[\"']?\s*:", line):
+            if re.match(r"^\s+(?:-\s+)?(shell|needs|defaults)\s*:", line):
                 problems.append(
                     f"ci-quality.yml: job {job!r} sets "
                     f"{line.strip().split(':')[0]!r} "

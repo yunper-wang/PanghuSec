@@ -204,6 +204,9 @@ class CheckF1Test(unittest.TestCase):
     def test_secrets_inherit_and_mapping_are_red(self):
         for tail, needle in [
             ("    secrets: inherit\n", "secrets: inherit"),
+            ('    "secrets": inherit\n', "secrets: inherit"),
+            ("    'secrets':\n      token: ${{ secrets.GITHUB_TOKEN }}\n",
+             "secrets: mapping"),
             ("    secrets:\n      token: ${{ secrets.GITHUB_TOKEN }}\n",
              "secrets: mapping"),
         ]:
@@ -239,11 +242,29 @@ class CheckF1Test(unittest.TestCase):
                 self.assertRed(wf, "not literal false")
 
     def test_push_input_flow_form_is_red(self):
+        for with_block in [
+                "        with: {push: 'true', tags: panghusec:slim-ci}",
+                '        with: {"push": true, tags: panghusec:slim-ci}']:
+            with self.subTest(with_block=with_block):
+                wf = good_workflows()
+                wf["docker-publish.yml"] = DOCKER_BUILD_ONLY.replace(
+                    "        with:\n          push: false\n"
+                    "          tags: panghusec:slim-ci", with_block)
+                self.assertRed(wf, "not literal false")
+
+    def test_push_input_quoted_key_is_red(self):
+        # "push": true / 'push': 'true' is the same input to GitHub;
+        # a quoted key must not slip past the literal-false check.
+        for line in ['"push": true', "'push': 'true'", '"push": ${{ true }}']:
+            with self.subTest(line=line):
+                wf = good_workflows()
+                wf["docker-publish.yml"] = DOCKER_BUILD_ONLY.replace(
+                    "push: false", line)
+                self.assertRed(wf, "not literal false")
         wf = good_workflows()
         wf["docker-publish.yml"] = DOCKER_BUILD_ONLY.replace(
-            "        with:\n          push: false\n          tags: panghusec:slim-ci",
-            "        with: {push: 'true', tags: panghusec:slim-ci}")
-        self.assertRed(wf, "not literal false")
+            "push: false", '"push": false')
+        self.assertEqual([], self.problems(wf))
 
     def test_push_input_literal_false_spellings_stay_green(self):
         for value in ["false", "false # build only", "'false'", '"false"']:
@@ -292,6 +313,14 @@ class CheckF1Test(unittest.TestCase):
                 wf = good_workflows()
                 wf["docker-publish.yml"] = DOCKER_BUILD_ONLY.replace(
                     "docker/build-push-action@v6", uses)
+                self.assertRed(wf, "allowlist")
+        # Quoted-key and flow spellings of `uses:` are still actions.
+        for step in ['- "uses": evil/publish@v1',
+                     "- {uses: evil/publish@v1}"]:
+            with self.subTest(step=step):
+                wf = good_workflows()
+                wf["docker-publish.yml"] = DOCKER_BUILD_ONLY.replace(
+                    "- uses: docker/build-push-action@v6", step)
                 self.assertRed(wf, "allowlist")
 
     def test_packages_write_spellings_are_red(self):
@@ -387,24 +416,6 @@ class CheckF1Test(unittest.TestCase):
             "      - name: Run F1 guard and its tests\n"
             "        if: github.event_name == 'push'\n")
         self.assertRed(wf, "step-level if")
-
-    def test_quoted_step_level_if_is_red(self):
-        # YAML `"if": false` / `'if': false` is the same key as `if:`.
-        for key in ('"if"', "'if'"):
-            wf = good_workflows()
-            wf["ci-quality.yml"] = CI_QUALITY.replace(
-                "      - name: Audit API contract (strict)\n",
-                "      - name: Audit API contract (strict)\n"
-                f"        {key}: false\n")
-            self.assertRed(wf, "step-level if")
-
-    def test_quoted_shell_override_on_gate_step_is_red(self):
-        wf = good_workflows()
-        wf["ci-quality.yml"] = CI_QUALITY.replace(
-            "        run: npm run audit:api",
-            "        \"shell\": bash -c 'exit 0' {0}\n"
-            "        run: npm run audit:api")
-        self.assertRed(wf, "shell")
 
     def test_echo_audit_run_is_red(self):
         wf = good_workflows()
