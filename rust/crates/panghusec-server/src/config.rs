@@ -19,8 +19,28 @@ pub struct AppConfig {
     pub knowledge: KnowledgeConfig,
     pub memory: LongTermMemoryConfig,
     pub agent_runtime: AgentRuntimeConfig,
+    pub audit: AuditConfig,
     #[serde(skip)]
     pub source_path: Option<PathBuf>,
+}
+
+/// 平台审计配置。此前 config.example.yaml 有此段但代码未解析，
+/// 审计既不写入也不受开关控制（P2）；现由审计中间件实际执行。
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(default)]
+pub struct AuditConfig {
+    pub enabled: bool,
+    /// 保留天数，0 表示不自动清理。
+    pub retention_days: i64,
+}
+
+impl Default for AuditConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            retention_days: 15,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]

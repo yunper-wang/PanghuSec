@@ -53,6 +53,10 @@ pub fn neutralize_data_marker(input: &str) -> String {
 /// target/tool text keeps a data boundary without any old marker being
 /// recognized or honored.
 pub fn neutralize_envelope_markers(input: &str) -> String {
+    // M5 埋点：改名前信封标记命中计数（只计数、不识别其内容），供 M6 零调用判定。
+    if input.contains("CSAI_DATA") {
+        crate::legacy_contract::record_hit("data_envelope_marker");
+    }
     let mut output = String::with_capacity(input.len());
     let mut cursor = 0usize;
     while cursor < input.len() {

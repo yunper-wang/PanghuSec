@@ -1,5 +1,26 @@
 # Changelog
 
+## 2026-12-27 · PanghuSec v1.0.0 深度解耦收尾（M0–M4 合入 main）
+
+- **深度解耦完成并合入 main**：M0 出口门禁、M1 品牌清零、M2–M4 内容换血依次合入（`8ff35f3`、`5375397`），CI 全绿；合并本身不触发镜像推送或 Release 发布。Apache 2.0 `LICENSE` 与 `NOTICE` 上游归属声明按法律要求保留，是全仓仅存的上游名称出处之一（其余为环境变量护栏、存储键清理与防回流测试代码）。
+- **M0 发布与 CI 门禁**：`docker-publish.yml` 改为纯构建（push main / PR / 手动触发均不登录注册表、无 `packages:write`、`push: false` 硬编码），镜像发布改为独立的人工批准操作；`release.yml` 改为仅 `workflow_dispatch` 手动触发且要求 tag 已存在，推 tag 不再自动发布 Release；`ci-quality.yml` 新增 `audit:api`（前端调用与 Rust 路由契约校验，`--strict`）与 F1 防回流守卫（`scripts/check_f1.py`，含 45 项自测）两道硬门禁，任一被移除或软化即 CI 失败。
+- **M1 品牌清零**：旧品牌文件名清零（153 → 0），UI、文档、i18n、配置示例、容器入口与扩展清单统一为 PanghuSec / 胖虎安全自有表述；命名体系（`panghusec-server`、`PANGHU_*` 环境变量、`X-Panghu-Plugin-Ready`、`.panghu-backup` / `PANGHUB1`、`panghusec_*` 指标、`PANGHU_DATA` 包络）与 2026-12-25 章节一致，未再变更。
+- **M2–M4 内容换血**：`agents/`（16 个文件）、`roles/`（14 个文件）、`skills/`（31 个文件）、`tools/`（92 个工具配方）、`mcp-servers/`（9 个文件）与 `plugins/`（40 个文件）全部按 PanghuSec 自有表述重写；浏览器扩展重写并补齐自有图标与 API 测试；Burp Suite 扩展保留并整体重写（新类 `PanghuSecApiClient` / `PanghuSecPanel` / `PanghuSecTls` / `JsonLite` / `MarkdownHtml` / `CapturedMessageText` / `SendRequestDialog`，旧类全部删除）。
+- **知识库第三方正文删除、骨架保留**：`knowledge_base/` 目录与分类骨架保留（`knowledge_base/README.md`、`Prompt Injection/README.md`、`SQL Injection/README.md` 为自有原创说明，含来源署名与自建条目指南）；早期收录的第三方 PayloadsAllTheThings 速查正文全部移除（SQL Injection 分类下 9 篇正文删除，Prompt Injection 正文在更早批次已移除）。升级后触发知识库扫描，存量索引中对应的第三方条目会同步移除；自建条目不受影响。
+- **P2 安全修复（审计日志与安全响应头）**：审计日志此前只有读路径、无生产写入方，审计页恒为空——现由中间件记录全部 `/api` 写操作与登录成败（方法、路径、状态、操作者、来源 IP/UA；不记录请求体、查询串、令牌或密码；插件 proxy/gateway 转发除外），被 RBAC 拒绝的写尝试同样留痕，`audit.enabled` / `audit.retention_days` 配置实际生效（默认保留 15 天）；响应此前只有 SPA 页面内的 CSP `<meta>`——现全部响应（含错误与预检）下发 CSP 响应头（与 meta 策略一致并补 `frame-ancestors 'self'`；插件 proxy/gateway 的第三方 UI 跳过 CSP 以免打断其资源加载）、`X-Content-Type-Options: nosniff`、`X-Frame-Options: SAMEORIGIN`、`Referrer-Policy: same-origin`、`Permissions-Policy`，TLS 连接另下发 HSTS；子系统自带同名头时不覆盖。
+- **破坏性变更逐项清单（升级前必读，含此前改名批次）**：
+  - 知识库内置条目大幅减少：第三方速查正文删除后，`search_knowledge_base` 默认只能命中自有骨架说明；需要原速查内容请访问 PayloadsAllTheThings 官方仓库，或按 `knowledge_base/README.md` 自建条目。存量部署升级后须重新扫描知识库，旧索引中的第三方条目才会清除。
+  - 两个内置 agent 删除：`intel-collection` 与 `opsec-evasion` 不再随包提供，硬编码这两个 agent id 的外部集成/工作流须改用现行 agent（`agents/` 目录为准）；其余 agent/skill id 为 `panghusec-deep` / `panghusec-supervisor` / `panghusec-plan-execute` 与 `panghusec-agent-demo`。
+  - Burp 扩展须重新构建安装：旧 jar 与新版服务端不兼容（类与协议均已重写），按 `plugins/burp-suite/panghusec-burp-extension/README.md` 重新构建；浏览器扩展须重新加载新版，旧存储键不读、连接设置需重填。
+  - 旧备份不可恢复：改名前魔数 `CSAIBKP1` / 后缀 `.csai-backup` 的备份不再接受（新格式 `.panghu-backup` / `PANGHUB1`）；升级前请用新版重新导出备份。（本条为迁移说明，旧格式名明示以便识别存量文件，台账登记 exempt-history。）
+  - ASM 存量凭据不可解密：凭据加密 AAD 已改名且旧密钥变量失效，存量 ASM 凭据须重新录入。
+  - 旧环境变量全部失效且启动护栏 fail-closed：只认 `PANGHU_*`；环境中仍残留非空旧名变量（绑定地址/数据目录/镜像/HTTP(S)/端口/密钥类）时服务端与容器入口拒绝启动并只报变量名、提示改用 `PANGHU_*` 对应名，不静默按更宽松默认值运行。
+  - 存储键重置需重登：前端与浏览器扩展的旧存储键不再读取（旧会话令牌键只删不读、启动即清除），主题/语言/偏好回默认，登录态与扩展连接设置需重新填写。
+  - 指标序列改名：Prometheus 指标统一为 `panghusec_*`，旧序列删除，告警/仪表盘查询须同步更新。
+  - 插件协议改名：`apiVersion: plugins.panghusec.io/v1`、清单名 `panghusec-plugin.yaml`、就绪头只认 `X-Panghu-Plugin-Ready`，旧插件包须按新协议重新打包。
+  - 发布方式变更（维护者）：推 main/tag 不再自动推镜像或发 Release；镜像与 Release 均为人工批准后手动执行，流程见 `docs/zh-CN/release-process.md` 与发布检查清单。
+- **已知遗留**：Burp 扩展重写后尚未在有 JDK 的环境编译验证；审计配置段（`audit.enabled` / `audit.retention_days`，默认开启、保留 15 天，0 为不清理）此前未被代码解析，现已实际执行，存量部署升级后超期审计记录会被清理；`kali` 全量工具版无预构建镜像，需本地构建（`PANGHU_DOCKER_TARGET=kali docker compose up -d --build`）；`slim` 预构建镜像为 `ghcr.io/yunper-wang/panghusec:slim`，其内容版本以发布检查清单核对的 digest 为准。本节以下 `Unreleased` 条目的代码已在 main，随 v1.0.0 一并发布。
+
 ## 2026-12-25 · PanghuSec v1.0.0 独立孵化与改名
 
 - **独立产品确立**：**PanghuSec（胖虎安全）** 作为全新独立产品发布，版本号 v1.0.0；Apache 2.0 `LICENSE` 与 `NOTICE` 归属声明按法律要求保留。

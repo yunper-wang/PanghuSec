@@ -50,6 +50,11 @@ done <<EOF
 $(compgen -e)
 EOF
 if [ -n "$legacy_found" ]; then
+    # M6 observation hit lines (names only, never values); format must
+    # match scripts/deprecation_report.py.
+    for legacy_name in $legacy_found; do
+        echo "PANGHU_DEPRECATION v=1 ts=$(date +%s) item=legacy-env-guard detail=$legacy_name" >&2
+    done
     echo "[docker-entrypoint] Refusing to start: legacy environment variable(s) still set:$legacy_found" >&2
     echo "[docker-entrypoint] They are no longer honored; rename each to its PANGHU_* equivalent and restart." >&2
     exit 1

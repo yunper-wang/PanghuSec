@@ -137,7 +137,7 @@ pub async fn prometheus(State(state): State<AppState>, headers: HeaderMap) -> Re
         .request_duration_micros_total
         .load(Ordering::Relaxed) as f64
         / 1_000_000.0;
-    let body = format!(
+    let mut body = format!(
         concat!(
             "# HELP panghusec_up PanghuSec server is running.\n",
             "# TYPE panghusec_up gauge\n",
@@ -199,6 +199,8 @@ pub async fn prometheus(State(state): State<AppState>, headers: HeaderMap) -> Re
         run_failed = run_failed,
         run_interrupted = run_interrupted,
     );
+    // M5: 旧名过渡面零调用计数（恒定输出含 0，供 M6 报表读取）。
+    body.push_str(&crate::legacy_contract::render_prometheus());
     (
         StatusCode::OK,
         [(

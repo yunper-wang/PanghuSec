@@ -26,9 +26,24 @@ export function isValidExpiry(expiresAt) {
 // 旧键的值永不被采用，预置旧键等同未登录（fail-closed）。
 // 复审条件：下一大版本评估移除本 purge。
 const LEGACY_AUTH_STORAGE_KEY = 'cyberstrike-auth';
+// M5 埋点：旧键实际存在才计数+弃用日志（格式与服务端一致：
+// PANGHU_DEPRECATION v=1 格式（M6 报表），不含键值）。
+// 计数位置：globalThis.__panghusecLegacyContractHits[surface]，供 M6 报表读取。
+export function recordLegacyContractHit(surface, action) {
+  const hits = globalThis.__panghusecLegacyContractHits
+    || (globalThis.__panghusecLegacyContractHits = {});
+  hits[surface] = (hits[surface] || 0) + 1;
+  globalThis.console?.info(`PANGHU_DEPRECATION v=1 ts=${Math.floor(Date.now() / 1000)} item=legacy-auth-storage-purge detail=${action}`);
+}
 export function purgeLegacyAuthStorage() {
-  try { localStorage.removeItem(LEGACY_AUTH_STORAGE_KEY); } catch { /* ignore */ }
-  try { sessionStorage.removeItem(LEGACY_AUTH_STORAGE_KEY); } catch { /* ignore */ }
+  for (const store of [globalThis.localStorage, globalThis.sessionStorage]) {
+    try {
+      if (store?.getItem(LEGACY_AUTH_STORAGE_KEY) != null) {
+        recordLegacyContractHit('frontend_auth_storage_key', 'purge');
+      }
+      store?.removeItem(LEGACY_AUTH_STORAGE_KEY);
+    } catch { /* ignore */ }
+  }
 }
 
 export function readStoredAuth() {

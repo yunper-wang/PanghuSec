@@ -32,11 +32,11 @@ proxy_set_header Connection "upgrade";
 
 建议额外加：
 
-```nginx
-add_header X-Content-Type-Options nosniff;
-add_header Referrer-Policy no-referrer;
-add_header X-Frame-Options DENY;
-```
+服务端自身已下发 CSP、`X-Content-Type-Options: nosniff`、
+`X-Frame-Options: SAMEORIGIN`、`Referrer-Policy: same-origin` 与
+`Permissions-Policy`（TLS 连接另下发 HSTS；插件 proxy/gateway 的第三方
+UI 跳过 CSP）。反向代理不要重复添加同名头以免冲突；如需更严的
+`X-Frame-Options: DENY`，注意会打断同源插件 iframe 嵌入。
 
 ## HITL 白名单基线
 

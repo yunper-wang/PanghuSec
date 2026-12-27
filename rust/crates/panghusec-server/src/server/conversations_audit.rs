@@ -813,11 +813,14 @@ pub(super) fn audit_filter_from_query(query: &AuditQuery, session: &Session) -> 
     }
 }
 
-pub(super) async fn audit_meta(authenticated: Authenticated) -> Result<Json<Value>, ApiError> {
+pub(super) async fn audit_meta(
+    State(state): State<AppState>,
+    authenticated: Authenticated,
+) -> Result<Json<Value>, ApiError> {
     require(&authenticated.0, "audit:read")?;
     Ok(Json(json!({
-        "enabled": true,
-        "retention_days": 0,
+        "enabled": state.config.audit.enabled,
+        "retention_days": state.config.audit.retention_days,
         "default_page_size": 20,
         "max_page_size": 100,
         "max_export": 5000,

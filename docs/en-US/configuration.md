@@ -178,7 +178,7 @@ Reclaims disk space used by runtime artifacts. Manage it from **System settings 
 | `workspace` | 30 days | agent workspaces, `tmp/workspace` |
 | `reduction` | 7 days | oversized tool-output spill, `tmp/reduction` |
 | `conversation_artifacts` | 30 days | summaries and user-input ledger, `data/conversation_artifacts` |
-| `plantask` | 30 days | multi-agent plan boards, `skills/.agent/plantask` |
+| `plan_board` | 30 days | multi-agent plan boards, `skills/.agent/plan-board` |
 | `c2_artifacts` | 30 days | C2 results/uploads/downstream/payloads, `tmp/c2` (cleaning a payload invalidates its download link) |
 | `chat_uploads` | 90 days | conversation attachments, `chat_uploads` |
 | `workflow_checkpoints` | 7 days | workflow run checkpoints, `data/workflow-checkpoints` |

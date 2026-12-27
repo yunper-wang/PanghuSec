@@ -51,7 +51,7 @@ pub(super) const STORAGE_CATEGORIES: &[(&str, &str, &str, u64)] = &[
         "摘要记录与超长输入台账。",
         30,
     ),
-    ("plantask", "计划任务看板", "Agent 计划任务派生文件。", 30),
+    ("plan_board", "计划任务看板", "Agent 计划任务派生文件。", 30),
     (
         "c2_artifacts",
         "C2 产物",
@@ -68,13 +68,25 @@ pub(super) const STORAGE_CATEGORIES: &[(&str, &str, &str, u64)] = &[
     ("diagnostic_logs", "诊断日志", "按天轮转的诊断日志。", 14),
 ];
 
+/// M5 别名层：存储类别旧 id `plantask` -> `plan_board`。这是 M5 唯一被
+/// 接受的 API 别名（自有面直改、存量脚本过渡）；命中计
+/// storage_category_plantask 并输出弃用日志，M6 零调用后移除。
+pub(super) fn canonical_storage_category(key: &str) -> &str {
+    if key == "plantask" {
+        crate::legacy_contract::record_hit("storage_category_plantask");
+        "plan_board"
+    } else {
+        key
+    }
+}
+
 pub(super) fn storage_root(state: &AppState, category: &str) -> PathBuf {
     let base = config_base(state);
     match category {
         "workspace" => PathBuf::from(&state.config.agent.workspace_root_dir),
         "reduction" => base.join("tmp/reduction"),
         "conversation_artifacts" => base.join("data/conversation_artifacts"),
-        "plantask" => {
+        "plan_board" => {
             let configured = state
                 .config_document
                 .read()
@@ -93,13 +105,21 @@ pub(super) fn storage_root(state: &AppState, category: &str) -> PathBuf {
             } else {
                 base.join(skills)
             };
-            let current = skills.join(".agent/plantask");
-            let legacy = skills.join(".pi/plantask");
-            if !current.exists() && legacy.exists() {
-                legacy
-            } else {
-                current
+            let current = skills.join(".agent/plan-board");
+            if current.exists() {
+                return current;
             }
+            // 启动迁移完成前的存量目录兜底（只读定位，迁移在 server 启动时做）。
+            for legacy in [skills.join(".agent/plantask"), skills.join(".pi/plantask")] {
+                if legacy.exists() {
+                    crate::deprecation::log_hit(
+                        "legacy-session-dir-fallback",
+                        "storage-terminal",
+                    );
+                    return legacy;
+                }
+            }
+            current
         }
         "c2_artifacts" => PathBuf::from(&state.config.agent.workspace_root_dir).join("c2-payloads"),
         "chat_uploads" => base.join("chat_uploads"),
@@ -232,17 +252,22 @@ pub(super) async fn storage_cleanup(
             .map(|(key, _, _, _)| (*key).to_owned())
             .collect::<Vec<_>>()
     } else {
+        let mut canonical = Vec::new();
         for key in &requested {
+            let key = canonical_storage_category(key);
             if !STORAGE_CATEGORIES
                 .iter()
-                .any(|(known, _, _, _)| known == key)
+                .any(|(known, _, _, _)| *known == key)
             {
                 return Err(ApiError::BadRequest(format!(
                     "unknown storage category: {key}"
                 )));
             }
+            if !canonical.iter().any(|seen: &String| seen == key) {
+                canonical.push(key.to_owned());
+            }
         }
-        requested
+        canonical
     };
     let now = std::time::SystemTime::now();
     let mut candidates = Vec::new();
