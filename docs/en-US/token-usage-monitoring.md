@@ -6,7 +6,7 @@ Prompt tokens are Runtime input + cacheRead + cacheWrite. Completion tokens are 
 
 The dashboard and Settings usage view retain period, model and project filters. APIs are `GET /api/usage/tokens` and `GET /api/conversations/:id/token-usage`. Existing usage rows and historical timeline backfill remain compatible.
 
-Streaming updates carry deltas; complete messages are committed at message end. Implementation: `rust/crates/csai-server/src/runtime.rs`, `rust/crates/agent-provider`, and `rust/crates/csai-server/src/db.rs`.
+Streaming updates carry deltas; complete messages are committed at message end. Implementation: `rust/crates/panghusec-server/src/runtime.rs`, `rust/crates/agent-provider`, and `rust/crates/panghusec-server/src/db.rs`.
 
 ## DeepSeek
 

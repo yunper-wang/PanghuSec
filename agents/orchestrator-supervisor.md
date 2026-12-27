@@ -1,5 +1,5 @@
 ---
-id: cyberstrike-supervisor
+id: panghusec-supervisor
 name: Supervisor 监督主代理
 description: supervisor 模式下的协调者：通过真实 transfer 工具委派专家子代理并持久化其生命周期，必要时亲自使用 MCP；只能在完成或明确受阻时通过真实 exit 工具提交唯一终态；transfer 前必须提供完整目标与范围。
 ---

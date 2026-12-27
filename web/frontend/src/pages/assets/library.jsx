@@ -28,7 +28,6 @@ import {
 
 const enc = encodeURIComponent;
 const SAVED_VIEWS_KEY = 'panghusec-asset-saved-views';
-const LEGACY_SAVED_VIEWS_KEY = 'cyberstrike.asset_saved_views'; // 旧键只读兜底，写入清旧键
 const ADDITIONAL_FILTERS = [
   ['country', '国家/地区'], ['province', '省份/州'], ['city', '城市'],
   ['responsible_person', '负责人'], ['department', '部门'],
@@ -728,13 +727,12 @@ function CollectionsDrawer({ projectId, projects, onClose, onOpenAsset }) {
   );
 }
 
-/* ---------- 保存视图（localStorage，与旧键兼容） ---------- */
+/* ---------- 保存视图（localStorage） ---------- */
 function SavedViews({ filters, scope, onApply }) {
   const toast = useToast();
   const [views, setViews] = useState(() => {
     try {
-      const parsed = JSON.parse(localStorage.getItem(SAVED_VIEWS_KEY)
-        || localStorage.getItem(LEGACY_SAVED_VIEWS_KEY) || '[]');
+      const parsed = JSON.parse(localStorage.getItem(SAVED_VIEWS_KEY) || '[]');
       return Array.isArray(parsed) ? parsed.filter(v => v?.name) : [];
     } catch { return []; }
   });
@@ -744,7 +742,6 @@ function SavedViews({ filters, scope, onApply }) {
     setViews(next);
     try {
       localStorage.setItem(SAVED_VIEWS_KEY, JSON.stringify(next));
-      localStorage.removeItem(LEGACY_SAVED_VIEWS_KEY);
     } catch { /* 忽略 */ }
   };
   return (

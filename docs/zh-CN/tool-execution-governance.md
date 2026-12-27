@@ -49,4 +49,4 @@ Runtime 提供 `with_execution_store`；需要持久化回执的调用方应显�
 - JSONL 回执存储：`rust/crates/agent-tools/src/jsonl.rs`
 - JSON Schema 校验：`rust/crates/agent-tools/src/lib.rs`
 - YAML 工具配方：`rust/crates/agent-tool-recipes/src/lib.rs`
-- Run 持久化：`rust/crates/csai-server/src/db.rs`、`runtime.rs`
+- Run 持久化：`rust/crates/panghusec-server/src/db.rs`、`runtime.rs`

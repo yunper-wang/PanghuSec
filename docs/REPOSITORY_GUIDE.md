@@ -1,13 +1,12 @@
 # 仓库与分支说明 / Repository and branch guide
 
-PanghuSec 是基于 CyberStrikeAI（Sycun / AIPentest，Apache 2.0）的 Rust 重写与二次开发，2026-12-25 起以独立项目孵化（见仓库根目录 `NOTICE`）。本项目独立维护发布，不再合并上游代码，仅借鉴思路。
+PanghuSec（胖虎安全）是独立维护发布的 Rust 安全作业平台（Apache 2.0，归属声明见仓库根目录 `NOTICE`）。
 
 ## 仓库职责
 
 | 仓库 | 职责 |
 | --- | --- |
 | [yunper-wang/PanghuSec](https://github.com/yunper-wang/PanghuSec) | 个人维护主线。日常修复、优化和文档均在这里保存、使用与验证。 |
-| [AIPentest/CyberStrikeAI](https://github.com/AIPentest/CyberStrikeAI) | 上游原项目（致谢与版权见 `NOTICE`）；PanghuSec 不再向其提交 PR 或合并其代码。 |
 
 
 个人主线与架构实验线分别演进，不把全部分支自动合入一个版本。
@@ -17,10 +16,10 @@ PanghuSec 是基于 CyberStrikeAI（Sycun / AIPentest，Apache 2.0）的 Rust �
 | 分支 | 当前定位 | 上游状态与后续处理 |
 | --- | --- | --- |
 | `main` | 个人维护默认分支 | 初始快照来自 `codex/deep-assessment`，后续日常改动以本分支为基线。 |
-| `codex/deep-assessment` | 深度测评功能与官方 PR 来源 | [上游 PR #383](https://github.com/AIPentest/CyberStrikeAI/pull/383) 已于 2026-11-13 关闭；个人版已移除该模块，来源分支仅保留历史。 |
-| `codex/issue-365-word-reports` | 单条漏洞 Markdown / Word 下载的历史分支 | [上游 PR #378](https://github.com/AIPentest/CyberStrikeAI/pull/378) 已合并，分支尖端已包含在个人主线历史中；保留存档。 |
-| `codex/issue-357-proxy-pool` | 代理池功能开发分支 | 已整合进个人主线；[上游 PR #381](https://github.com/AIPentest/CyberStrikeAI/pull/381) 待合并，整理时存在合并冲突。个人版已完成兼容整合；官方 PR 的冲突另行处理。 |
-| `feat/local-model-context-profile` | 本地模型上下文优化分支 | 已整合进个人主线；[上游 PR #367](https://github.com/AIPentest/CyberStrikeAI/pull/367) 待合并，整理时存在合并冲突。个人版已完成兼容整合；官方 PR 的冲突另行处理。 |
+| `codex/deep-assessment` | 深度测评功能与官方 PR 来源 | 上游 PR #383 已于 2026-11-13 关闭；个人版已移除该模块，来源分支仅保留历史。 |
+| `codex/issue-365-word-reports` | 单条漏洞 Markdown / Word 下载的历史分支 | 上游 PR #378 已合并，分支尖端已包含在个人主线历史中；保留存档。 |
+| `codex/issue-357-proxy-pool` | 代理池功能开发分支 | 已整合进个人主线；上游 PR #381 待合并，整理时存在合并冲突。个人版已完成兼容整合；官方 PR 的冲突另行处理。 |
+| `feat/local-model-context-profile` | 本地模型上下文优化分支 | 已整合进个人主线；上游 PR #367 待合并，整理时存在合并冲突。个人版已完成兼容整合；官方 PR 的冲突另行处理。 |
 | `archive/local-main-20261103` | 调整个人维护流程前的本地 `main` | 历史存档，不作为日常开发或部署来源。 |
 
 上表是带日期的状态快照，PR 后续状态以对应 GitHub 页面为准。保留分支与标签用于追溯，不据此宣称功能已集成或验收通过。
@@ -38,6 +37,6 @@ PanghuSec 是基于 CyberStrikeAI（Sycun / AIPentest，Apache 2.0）的 Rust �
 
 ## Development workflow (English)
 
-`PanghuSec/main` is the personal maintenance baseline. `csai-decouple-refactor` is a separate architecture experiment. This repository is maintained independently and no longer submits PRs to upstream.
+`PanghuSec/main` is the personal maintenance baseline. `panghusec-decouple-refactor` is a separate architecture experiment. This repository is maintained independently and no longer submits PRs to upstream.
 
 The dated table above distinguishes integrated work, pending branches, and historical snapshots. Proxy-pool and local-model changes are integrated into the personal main line; upstream PR integration is tracked separately. Keep existing PR branches and archival refs. Automated checks and fixtures do not establish real-model or real-target acceptance; installation and deployment sources must be selected explicitly.

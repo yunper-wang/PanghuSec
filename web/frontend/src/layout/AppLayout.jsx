@@ -14,7 +14,6 @@ import ShortcutsHelp from './ShortcutsHelp.jsx';
 import './layout.css';
 
 const COLLAPSED_KEY = 'panghusec-nav-collapsed';
-const LEGACY_COLLAPSED_KEY = 'csai-nav-collapsed';
 const DOMAIN_LAST_KEY = 'panghusec-domain-last';
 const IS_MAC = typeof navigator !== 'undefined'
   && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
@@ -459,7 +458,7 @@ export default function AppLayout({ pageId, children }) {
   const { hasAnyPermission } = useAuth();
   const { setPreference } = useTheme();
   const [collapsed, setCollapsed] = useState(() => {
-    try { return (localStorage.getItem(COLLAPSED_KEY) ?? localStorage.getItem(LEGACY_COLLAPSED_KEY)) === '1'; } catch { return false; }
+    try { return localStorage.getItem(COLLAPSED_KEY) === '1'; } catch { return false; }
   });
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);

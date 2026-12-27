@@ -18,7 +18,7 @@
 cd rust
 cargo test --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo build --release --locked -p csai-server
+cargo build --release --locked -p panghusec-server
 cd ..
 bash -n run.sh upgrade.sh
 docker compose config --quiet

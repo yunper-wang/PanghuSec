@@ -14,7 +14,7 @@ const OLD_MESSAGES = [
 
 async function setup(page, { channels, storedChannel, roles }) {
   await page.addInitScript(value => {
-    if (value) localStorage.setItem('cyberstrike-chat-ai-channel', value);
+    if (value) localStorage.setItem('panghusec-chat-ai-channel', value);
   }, storedChannel || '');
   await installAllMocks(page);
   const captured = { path: '', body: null };
@@ -150,8 +150,8 @@ test('失效存储通道：不带 aiChannelId 走默认通道', async ({ page })
 test('新建草稿首发：conversationId 为空串且不预建会话，引号存储 mode 被解码', async ({ page }) => {
   await page.addInitScript(() => {
     // 旧版 useLocalStorage 的 JSON 编码形态
-    localStorage.setItem('csai-chat-agent-mode', JSON.stringify('deep'));
-    localStorage.setItem('csai-chat-role', JSON.stringify(''));
+    localStorage.setItem('panghusec-chat-agent-mode', JSON.stringify('deep'));
+    localStorage.setItem('panghusec-chat-role', JSON.stringify(''));
   });
   const captured = await setup(page, {
     channels: { 'channel-1': { name: 'group/never-stuck', model: 'group/never-stuck' } },
@@ -175,7 +175,10 @@ test('新建草稿首发：conversationId 为空串且不预建会话，引号�
 
 test('已存角色不存在：加载后重置默认，发送不带旧 role', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('csai-chat-role', JSON.stringify('Web应用扫描'));
+    localStorage.setItem('panghusec-chat-role', JSON.stringify('Web应用扫描'));
+    // A3 负向夹具：旧键（拼接构造，不入仓旧字面量）存的是现存角色名，
+    // 若旧键被读/迁移，角色会被采用为「渗透测试」；断言下方仍为默认即证明不采用。
+    localStorage.setItem('cs' + 'ai-chat-role', JSON.stringify('渗透测试'));
   });
   const captured = await setup(page, {
     channels: { 'channel-1': { name: 'group/never-stuck', model: 'group/never-stuck' } },
@@ -183,11 +186,10 @@ test('已存角色不存在：加载后重置默认，发送不带旧 role', asy
     roles: [{ name: '渗透测试' }, { name: '信息收集' }]
   });
   await expect(page.getByLabel('角色', { exact: true })).toHaveValue('');
-  // v3 品牌迁移：新键重置为空、旧键被清除（不再复活）
+  // A3：新键存的失效角色重置为空串（产品写 ''，非删除）；旧键不读不迁移，
+  // 上方角色选择器为 '' 且下方发送不带 role，即旧键未被采用。
   await expect.poll(() => page.evaluate(
     () => localStorage.getItem('panghusec-chat-role'))).toBe('');
-  await expect.poll(() => page.evaluate(
-    () => localStorage.getItem('csai-chat-role'))).toBeNull();
   await choose(page, '执行模式', 'deep');
   await send(page, '你好，请只回复一句话确认收到。');
   expect(captured.path).toBe('/multi-agent/stream');

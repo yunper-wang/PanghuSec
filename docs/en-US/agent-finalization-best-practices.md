@@ -6,4 +6,4 @@ Unfinished tool calls keep their persisted execution receipt in `in_flight` or `
 
 A completed model run is distinct from a completed long-running objective.
 
-Implementation: `rust/crates/agent-runtime/src/runtime.rs`, `rust/crates/agent-core/src/event.rs`, and `rust/crates/csai-server/src/runtime.rs`.
+Implementation: `rust/crates/agent-runtime/src/runtime.rs`, `rust/crates/agent-core/src/event.rs`, and `rust/crates/panghusec-server/src/runtime.rs`.

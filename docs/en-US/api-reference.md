@@ -255,12 +255,12 @@ curl -k https://127.0.0.1:8080/api/agent \
 
 ## Source Anchors
 
-- Routes: `rust/crates/csai-server/src/server.rs`
-- Auth and RBAC: `rust/crates/csai-server/src/auth.rs`, `rbac.rs`
-- OpenAPI: `rust/crates/csai-server/src/openapi.rs`
-- Agent endpoints: `rust/crates/csai-server/src/runtime.rs`, `server.rs`
-- Asset endpoints: `rust/crates/csai-server/src/assets.rs`
-- Asset storage and deduplication: `rust/crates/csai-server/src/db.rs`, `projects.rs`
+- Routes: `rust/crates/panghusec-server/src/server.rs`
+- Auth and RBAC: `rust/crates/panghusec-server/src/auth.rs`, `rbac.rs`
+- OpenAPI: `rust/crates/panghusec-server/src/openapi.rs`
+- Agent endpoints: `rust/crates/panghusec-server/src/runtime.rs`, `server.rs`
+- Asset endpoints: `rust/crates/panghusec-server/src/assets.rs`
+- Asset storage and deduplication: `rust/crates/panghusec-server/src/db.rs`, `projects.rs`
 
 ## Missing deletes and empty lists
 

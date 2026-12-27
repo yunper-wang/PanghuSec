@@ -132,7 +132,7 @@ def run_check(checks: list[dict], name: str, fn) -> object:
 
 
 def multipart_body(fields: dict[str, str], file_name: str, file_bytes: bytes) -> tuple[bytes, str]:
-    boundary = f"----csai-acceptance-{secrets.token_hex(8)}"
+    boundary = f"----panghu-acceptance-{secrets.token_hex(8)}"
     parts: list[bytes] = []
     for key, value in fields.items():
         parts.append(
@@ -193,7 +193,7 @@ def main() -> int:
         status, _, body, _ = client.request("GET", "/metrics", auth=False, metrics=True)
         require_status("metrics", status, body)
         text = body.decode("utf-8", "replace")
-        required = ["csai_up 1", "csai_db_up 1", "csai_http_requests_total "]
+        required = ["panghusec_up 1", "panghusec_db_up 1", "panghusec_http_requests_total "]
         missing = [marker for marker in required if marker not in text]
         if missing:
             raise AcceptanceFailure(f"metrics missing markers: {missing}")
@@ -290,8 +290,8 @@ def main() -> int:
             headers={"Content-Type": "application/json", "Accept": "application/octet-stream"},
         )
         require_status("backup export bytes", status, archive)
-        if not archive.startswith(b"CSAIBKP1"):
-            raise AcceptanceFailure("backup archive does not start with CSAIBKP1")
+        if not archive.startswith(b"PANGHUB1"):
+            raise AcceptanceFailure("backup archive does not start with PANGHUB1")
         multipart, boundary = multipart_body(
             {"passphrase": passphrase},
             "acceptance.panghu-backup",

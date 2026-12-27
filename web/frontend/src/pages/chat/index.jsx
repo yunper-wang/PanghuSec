@@ -150,13 +150,7 @@ function flattenConversations(payload) {
 
 function stored(key, fallback) {
   try {
-    // PanghuSec 品牌迁移：新键 panghusec-* 优先，旧键 cyberstrike-*/csai-* 兜底读，
-    // 写入只写新键（见 store 调用处），不丢用户既有偏好。
-    let raw = localStorage.getItem(key);
-    if (!raw && key.startsWith('panghusec-')) {
-      raw = localStorage.getItem(key.replace('panghusec-', 'cyberstrike-'))
-        || localStorage.getItem(key.replace('panghusec-', 'csai-'));
-    }
+    const raw = localStorage.getItem(key);
     if (!raw) return fallback;
     // 旧版 mode/role 经 useLocalStorage 以 JSON 编码存储（带引号），
     // 原样发送会变成 orchestration:'"deep"' 被后端拒绝，须解码。
@@ -170,11 +164,6 @@ function stored(key, fallback) {
 function store(key, value) {
   try {
     localStorage.setItem(key, value);
-    // 迁移收尾：清旧键，避免旧值在新键被清后「复活」
-    if (key.startsWith('panghusec-')) {
-      localStorage.removeItem(key.replace('panghusec-', 'cyberstrike-'));
-      localStorage.removeItem(key.replace('panghusec-', 'csai-'));
-    }
   } catch { /* 存储不可用时静默 */ }
 }
 

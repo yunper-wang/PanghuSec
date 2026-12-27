@@ -170,7 +170,7 @@ need_rust_rebuild() {
 build_rust_project() {
     echo ""
     info "Building Rust server (panghusec-server release)..."
-    if ! cargo build --release --locked --manifest-path "$RUST_MANIFEST" -p csai-server; then
+    if ! cargo build --release --locked --manifest-path "$RUST_MANIFEST" -p panghusec-server; then
         error "Rust build failed"
         exit 1
     fi

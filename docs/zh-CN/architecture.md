@@ -23,7 +23,7 @@ flowchart LR
 
 ## 默认 Rust 服务
 
-服务入口位于 `rust/crates/csai-server/src/main.rs`，路由装配与共享状态在 `server.rs`，SQLite schema 和兼容初始化在 `db.rs` 与 `assets/application.sql`。`server.rs`、`compat.rs`、`asm.rs` 已按领域拆分为子模块，运行态状态（深测 worker、C2 watchdog/连接表、ASM 续跑任务、Plugin 租约、机器人登录态、系统更新作业）统一由 `AppState` 持有。主要组成：
+服务入口位于 `rust/crates/panghusec-server/src/main.rs`，路由装配与共享状态在 `server.rs`，SQLite schema 和兼容初始化在 `db.rs` 与 `assets/application.sql`。`server.rs`、`compat.rs`、`asm.rs` 已按领域拆分为子模块，运行态状态（深测 worker、C2 watchdog/连接表、ASM 续跑任务、Plugin 租约、机器人登录态、系统更新作业）统一由 `AppState` 持有。主要组成：
 
 - `agent-core`：消息、模型配置、工具定义、Run 请求/事件与错误。
 - `agent-provider`：统一流式事件，以及 DeepSeek、OpenAI、Anthropic、Echo 和测试 Provider。
@@ -87,12 +87,12 @@ flowchart LR
 
 ## 维护热点
 
-- `rust/crates/csai-server/src/server.rs` 与 `server/*`：路由、认证、共享状态与业务 Handler 分组。
-- `rust/crates/csai-server/src/{compat,asm}.rs` 与对应子目录：兼容接口与 ASM 领域实现。
-- `rust/crates/csai-server/src/db.rs`：SQLite schema 与旧数据兼容。
+- `rust/crates/panghusec-server/src/server.rs` 与 `server/*`：路由、认证、共享状态与业务 Handler 分组。
+- `rust/crates/panghusec-server/src/{compat,asm}.rs` 与对应子目录：兼容接口与 ASM 领域实现。
+- `rust/crates/panghusec-server/src/db.rs`：SQLite schema 与旧数据兼容。
 - `rust/crates/agent-runtime/src/runtime.rs`：Agent 状态机、工具循环、审批与事件。
-- `rust/crates/csai-server/src/{c2,robot,plugin}.rs`：外部协议、权限和持久化边界。
-- `rust/crates/csai-server/src/{evidence,backup}.rs`：加密、路径安全、分页隔离与数据导出。
+- `rust/crates/panghusec-server/src/{c2,robot,plugin}.rs`：外部协议、权限和持久化边界。
+- `rust/crates/panghusec-server/src/{evidence,backup}.rs`：加密、路径安全、分页隔离与数据导出。
 
 ## 设计取舍
 

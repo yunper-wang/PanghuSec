@@ -96,7 +96,7 @@ function WorkflowList({ query, patch }) {
   const exportPackage = async record => {
     try {
       await downloadFile(`/workflows/${enc(record.id)}/package`,
-        { filename: `${record.id}.csapkg.zip` });
+        { filename: `${record.id}.panghusec-workflow.zip` });
       toast.success('工作流包已导出');
     } catch (err) {
       toast.error(errorMessage(err, '导出工作流包失败'));
@@ -197,7 +197,7 @@ function WorkflowList({ query, patch }) {
             emptyTitle={hasFilter ? '没有符合条件的结果' : '暂无工作流'}
             emptyDescription={hasFilter
               ? '当前搜索/状态筛选下没有工作流。'
-              : '新建工作流、AI 生成草稿或导入 .csapkg.zip 包后会显示在这里。'}
+              : '新建工作流、AI 生成草稿或导入 .panghusec-workflow.zip 包后会显示在这里。'}
             emptyAction={hasFilter
               ? <Button size="sm" onClick={clearFilters}>清除筛选</Button>
               : canWrite ? (

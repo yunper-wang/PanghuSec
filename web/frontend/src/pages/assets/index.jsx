@@ -296,7 +296,7 @@ const INFO_PROVIDERS = {
     ]
   }
 };
-const FORM_KEY = 'csf.info-collect.form';
+const FORM_KEY = 'panghusec-info-collect-form';
 const RESULT_FIELD_LIMIT = 5;
 
 function defaultVisibleFields(fields) {

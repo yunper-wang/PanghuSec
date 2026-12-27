@@ -200,10 +200,10 @@ After changing, validate the specific subsystem rather than trusting the save me
 
 ## Source Anchors
 
-- Config structs and environment expansion: `rust/crates/csai-server/src/config.rs`
-- Config API and apply: `rust/crates/csai-server/src/server.rs`
-- Route registration: `rust/crates/csai-server/src/server.rs`
-- C2 runtime reconciliation: `rust/crates/csai-server/src/c2.rs`
+- Config structs and environment expansion: `rust/crates/panghusec-server/src/config.rs`
+- Config API and apply: `rust/crates/panghusec-server/src/server.rs`
+- Route registration: `rust/crates/panghusec-server/src/server.rs`
+- C2 runtime reconciliation: `rust/crates/panghusec-server/src/c2.rs`
 
 ## Diagnostic logs
 

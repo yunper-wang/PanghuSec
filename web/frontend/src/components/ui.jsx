@@ -95,9 +95,9 @@ let uiStyleInjected = false;
 function ensureUiStyle() {
   if (uiStyleInjected || typeof document === 'undefined') return;
   uiStyleInjected = true;
-  if (document.getElementById('cs-ui-v2')) return;
+  if (document.getElementById('panghusec-ui')) return;
   const el = document.createElement('style');
-  el.id = 'cs-ui-v2';
+  el.id = 'panghusec-ui';
   el.textContent = UI_CSS;
   document.head.appendChild(el);
 }

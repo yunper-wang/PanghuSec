@@ -2,12 +2,11 @@ import { useEffect, useState } from 'react';
 
 /**
  * 主题三态：'light' / 'dark' / 'system'（默认跟随系统，v3）。
- * 偏好存 localStorage 键 panghusec-theme（旧键 cyberstrike-theme 只读兜底）；实际生效值写 html[data-theme]
+ * 偏好存 localStorage 键 panghusec-theme；实际生效值写 html[data-theme]
  * 并同步 color-scheme（CSS 令牌 + meta）。index.html 内联脚本在首帧前
  * 做同样的事防闪烁，本模块负责运行时切换、系统变化与跨标签页同步。
  */
 export const THEME_STORAGE_KEY = 'panghusec-theme';
-const LEGACY_THEME_STORAGE_KEY = 'cyberstrike-theme'; // 旧键只读兜底一个版本周期
 export const THEME_CHANGE_EVENT = 'panghusec-theme-change';
 export const THEME_OPTIONS = [
   { value: 'light', label: '浅色', icon: 'sun' },
@@ -20,8 +19,7 @@ const media = () => window.matchMedia('(prefers-color-scheme: dark)');
 
 export function getThemePreference() {
   try {
-    const stored = localStorage.getItem(THEME_STORAGE_KEY)
-      || localStorage.getItem(LEGACY_THEME_STORAGE_KEY);
+    const stored = localStorage.getItem(THEME_STORAGE_KEY);
     return VALID.has(stored) ? stored : 'system';
   } catch {
     return 'system';
@@ -70,7 +68,7 @@ export function initTheme() {
     }
   });
   window.addEventListener('storage', e => {
-    if (e.key !== THEME_STORAGE_KEY && e.key !== LEGACY_THEME_STORAGE_KEY) return;
+    if (e.key !== THEME_STORAGE_KEY) return;
     const preference = getThemePreference();
     const resolved = applyTheme(preference);
     window.dispatchEvent(new CustomEvent(THEME_CHANGE_EVENT, {

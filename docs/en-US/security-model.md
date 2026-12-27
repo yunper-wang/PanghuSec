@@ -64,8 +64,8 @@ Project closeout should include cleanup of uploads, WebShell connections, C2 pay
 
 ## Source Anchors
 
-- Sessions and authentication: `rust/crates/csai-server/src/auth.rs`
-- RBAC and rate limits: `rust/crates/csai-server/src/rbac.rs`, `server.rs`
+- Sessions and authentication: `rust/crates/panghusec-server/src/auth.rs`
+- RBAC and rate limits: `rust/crates/panghusec-server/src/rbac.rs`, `server.rs`
 - Tool execution: `rust/crates/agent-tools`, `rust/crates/agent-runtime`
-- HITL: `rust/crates/csai-server/src/hitl.rs`
-- Audit: `rust/crates/csai-server/src/operations.rs`, `db.rs`
+- HITL: `rust/crates/panghusec-server/src/hitl.rs`
+- Audit: `rust/crates/panghusec-server/src/operations.rs`, `db.rs`

@@ -16,7 +16,7 @@
 
 已有模型用量表保持兼容。旧时间线用量事件可作为历史记录补齐；新记录由 Rust Runtime 与 Provider usage 事件生成。流式消息只传输增量，完整消息在结束时提交，避免重复累计与逐块重复发送整份内容。
 
-实现：`rust/crates/csai-server/src/runtime.rs`、`rust/crates/agent-provider`、`rust/crates/csai-server/src/db.rs` 与前端用量页面。
+实现：`rust/crates/panghusec-server/src/runtime.rs`、`rust/crates/agent-provider`、`rust/crates/panghusec-server/src/db.rs` 与前端用量页面。
 
 ## DeepSeek
 

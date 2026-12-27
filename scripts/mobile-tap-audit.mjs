@@ -333,7 +333,7 @@ if (COOKIE) await send('Network.setCookie', { name: 'auth_token', value: COOKIE,
 await send('Page.navigate', { url: BASE + '/' }, sessionId);
 await sleep(2000);
 // Nav aria-labels are i18n'd; pin zh-CN so selectors below are stable.
-await ev(`localStorage.setItem('cyberstrike-language', 'zh-CN')`);
+await ev(`localStorage.setItem('panghusec-language', 'zh-CN')`);
 await send('Page.navigate', { url: BASE + '/' }, sessionId);
 await sleep(3500);
 

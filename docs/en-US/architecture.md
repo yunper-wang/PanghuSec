@@ -23,7 +23,7 @@ flowchart LR
 
 ## Default Rust service
 
-The entry point is `rust/crates/csai-server/src/main.rs`; route assembly and shared state live in `server.rs`, while SQLite schema and compatibility setup live in `db.rs` and `assets/application.sql`. `server.rs`, `compat.rs`, and `asm.rs` are split into focused submodules, and runtime state (deep-assessment workers, the C2 watchdog and connection registry, ASM continuation jobs, plugin leases, robot login state, and system-update jobs) is owned by `AppState`.
+The entry point is `rust/crates/panghusec-server/src/main.rs`; route assembly and shared state live in `server.rs`, while SQLite schema and compatibility setup live in `db.rs` and `assets/application.sql`. `server.rs`, `compat.rs`, and `asm.rs` are split into focused submodules, and runtime state (deep-assessment workers, the C2 watchdog and connection registry, ASM continuation jobs, plugin leases, robot login state, and system-update jobs) is owned by `AppState`.
 
 - `agent-core`: messages, model configuration, tools, Run requests/events, and errors.
 - `agent-provider`: unified streaming events plus DeepSeek, OpenAI, Anthropic, Echo, and test providers.
@@ -87,12 +87,12 @@ High-risk modules include Terminal, WebShell, C2, external MCP, plugins, filesys
 
 ## Maintenance hotspots
 
-- `rust/crates/csai-server/src/server.rs` and `server/*`: routes, authentication, shared state, and grouped handlers.
-- `rust/crates/csai-server/src/{compat,asm}.rs` and their subdirectories: compatibility endpoints and ASM domain logic.
-- `rust/crates/csai-server/src/db.rs`: SQLite schema and legacy-data compatibility.
+- `rust/crates/panghusec-server/src/server.rs` and `server/*`: routes, authentication, shared state, and grouped handlers.
+- `rust/crates/panghusec-server/src/{compat,asm}.rs` and their subdirectories: compatibility endpoints and ASM domain logic.
+- `rust/crates/panghusec-server/src/db.rs`: SQLite schema and legacy-data compatibility.
 - `rust/crates/agent-runtime/src/runtime.rs`: Agent state machine, tool loop, approvals, and events.
-- `rust/crates/csai-server/src/{c2,robot,plugin}.rs`: external protocols, permissions, and persistence boundaries.
-- `rust/crates/csai-server/src/{evidence,backup}.rs`: encryption, path safety, authorization filters, and export.
+- `rust/crates/panghusec-server/src/{c2,robot,plugin}.rs`: external protocols, permissions, and persistence boundaries.
+- `rust/crates/panghusec-server/src/{evidence,backup}.rs`: encryption, path safety, authorization filters, and export.
 
 ## Design trade-offs
 

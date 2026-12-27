@@ -18,7 +18,7 @@ echo "[2/6] Rust clippy"
 echo "[3/6] Native C2 beacon compile test"
 (
   cd "$ROOT/rust"
-  cargo test -p csai-server --lib \
+  cargo test -p panghusec-server --lib \
     c2::tests::native_beacon_template_compiles_for_the_host \
     --locked -- --ignored --nocapture
 )
@@ -26,7 +26,7 @@ echo "[3/6] Native C2 beacon compile test"
 echo "[4/6] Native C2 beacon encrypted HTTP integration"
 (
   cd "$ROOT/rust"
-  cargo test -p csai-server --test server_api \
+  cargo test -p panghusec-server --test server_api \
     native_rust_beacon_runs_real_encrypted_http_task \
     --locked -- --ignored --nocapture
 )

@@ -75,7 +75,7 @@ function sampleOverview() {
     },
     marker: {
       enabled: true, header_name: 'X-PanghuSec-Engagement',
-      marker_value: 'csai-engagement-p1-ab12cd34', note: '已与 SOC 约定过滤',
+      marker_value: 'panghusec-engagement-p1-ab12cd34', note: '已与 SOC 约定过滤',
       updated_by: 'admin', updated_at: now
     },
     cost: {
@@ -310,7 +310,7 @@ test('流量标记与花费预算：未定价、超预算阻断口径', async ({
   });
   await gotoLab(page);
   await page.getByText('流量标记头（engagement）').scrollIntoViewIfNeeded();
-  await expect(page.getByText(/csai-engagement-p1-ab12cd34/)).toBeVisible();
+  await expect(page.getByText(/panghusec-engagement-p1-ab12cd34/)).toBeVisible();
   await expect(page.getByText('花费预估与预算')).toBeVisible();
   await expect(page.getByText(/未定价模型（不计入估算/)).toBeVisible();
   await expect(page.getByText(/当前口径为阻断/)).toBeVisible();
@@ -322,11 +322,11 @@ test('流量标记与花费预算：未定价、超预算阻断口径', async ({
   await page.getByRole('button', { name: '保存', exact: true }).click();
   await expect(page.getByText(/疑似包含凭据词汇/)).toBeVisible();
   await page.getByRole('dialog').getByLabel(/标记值/)
-    .fill('csai-engagement-p1-xy99zz88');
+    .fill('panghusec-engagement-p1-xy99zz88');
   await page.screenshot({ path: join(DIR, 'engagement-marker-drawer-1440.png') });
   await page.getByRole('button', { name: '保存', exact: true }).click();
   await expect(page.getByText('标记配置已保存')).toBeVisible();
-  expect(markerBody.marker_value).toBe('csai-engagement-p1-xy99zz88');
+  expect(markerBody.marker_value).toBe('panghusec-engagement-p1-xy99zz88');
 
   await page.getByRole('button', { name: '定价', exact: true }).click();
   await page.getByRole('dialog').getByLabel(/输入价/).fill('100');

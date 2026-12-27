@@ -261,7 +261,7 @@ SSRF 如何验证云元数据访问？
 
 ## 源码锚点
 
-- 知识索引与检索：`rust/crates/csai-server/src/knowledge.rs`
-- 持久化：`rust/crates/csai-server/src/db.rs`
-- HTTP 路由：`rust/crates/csai-server/src/server.rs`
-- Runtime 工具：`rust/crates/csai-server/src/runtime_tools.rs`
+- 知识索引与检索：`rust/crates/panghusec-server/src/knowledge.rs`
+- 持久化：`rust/crates/panghusec-server/src/db.rs`
+- HTTP 路由：`rust/crates/panghusec-server/src/server.rs`
+- Runtime 工具：`rust/crates/panghusec-server/src/runtime_tools.rs`

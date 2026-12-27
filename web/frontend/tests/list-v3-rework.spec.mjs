@@ -31,7 +31,7 @@ async function installWithPermissions(page, permissions, overrides = {}) {
   // 后注册的 init script 后执行，覆盖全权限 mock 会话
   await page.addInitScript(s => {
     sessionStorage.setItem('panghusec-auth', JSON.stringify(s));
-    sessionStorage.setItem('cyberstrike-auth', JSON.stringify(s));
+    sessionStorage.setItem('panghusec-auth', JSON.stringify(s));
   }, session);
 }
 

@@ -26,4 +26,4 @@
 
 API：`GET/PUT /api/config/web-search`，`POST /api/config/web-search/test`。PUT 与测试请求字段为 `enabled`、`provider`、`max_results`、`timeout_seconds`、`proxy_url`、各来源的 `*_api_key` 和 `clear_keys`（来源名称数组）。测试另接受 `query`。未提交或空密钥保留当前值，代理未提交或传 `********` 保留当前值。PUT 是完整表单提交，通用字段应一并提交。设置返回 `*_key_set` 状态，不返回密钥。
 
-接口参考：[ARTEX 搜索实现](https://github.com/RuoJi6/ARTEX/blob/74bdd6d9084a03043d9557963f573817685ccd13/agent/deepseek_search.go)、[DeepSeek Search 文档](https://api-docs.deepseek.com/api/search/)、[Tavily Search 文档](https://docs.tavily.com/documentation/api-reference/endpoint/search)、[Keenable 文档](https://docs.keenable.ai/llms.txt)。CSAI 使用自身的 Rust 服务、权限、监控和 Semi Design 设置页。
+接口参考：[ARTEX 搜索实现](https://github.com/RuoJi6/ARTEX/blob/74bdd6d9084a03043d9557963f573817685ccd13/agent/deepseek_search.go)、[DeepSeek Search 文档](https://api-docs.deepseek.com/api/search/)、[Tavily Search 文档](https://docs.tavily.com/documentation/api-reference/endpoint/search)、[Keenable 文档](https://docs.keenable.ai/llms.txt)。PanghuSec 使用自身的 Rust 服务、权限、监控和 Semi Design 设置页。

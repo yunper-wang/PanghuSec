@@ -27,7 +27,7 @@ PanghuSec 的唯一运行时实现位于 `rust/crates/agent-runtime`，并由 `p
 cd rust
 cargo test --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo run -p csai-server -- --config ../config.yaml
+cargo run -p panghusec-server -- --config ../config.yaml
 ```
 
 完整质量门禁与已部署实例验收：
@@ -39,6 +39,6 @@ PANGHU_ACCEPTANCE_PASSWORD='<admin-password>' \
   --base-url https://127.0.0.1:8080 --insecure --provider-smoke
 ```
 
-验收脚本覆盖并发负载、稳定性、`CSAIBKP1` 导出/解密校验，以及可选的默认模型真实 Runtime 对话。两个原生 C2 重型测试会真实编译并运行 payload，发布前需执行 `rust/README.md` 中的 `--ignored` 命令。
+验收脚本覆盖并发负载、稳定性、`PANGHUB1` 导出/解密校验，以及可选的默认模型真实 Runtime 对话。两个原生 C2 重型测试会真实编译并运行 payload，发布前需执行 `rust/README.md` 中的 `--ignored` 命令。
 
 产品服务完整能力、配置项与已知运行边界见 [`rust/README.md`](../../rust/README.md)。多代理模式见 [单代理与多代理运行时](multi-agent-runtime.md)。

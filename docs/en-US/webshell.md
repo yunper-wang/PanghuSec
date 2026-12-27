@@ -61,7 +61,7 @@ Do not put write/execute tools in a global allowlist.
 
 ## Source Anchors
 
-- WebShell handlers, encoding and execution: `rust/crates/csai-server/src/webshell.rs`
-- Persistence: `rust/crates/csai-server/src/db.rs`
-- Runtime tools: `rust/crates/csai-server/src/runtime_tools.rs`
-- HTTP routes: `rust/crates/csai-server/src/server.rs`
+- WebShell handlers, encoding and execution: `rust/crates/panghusec-server/src/webshell.rs`
+- Persistence: `rust/crates/panghusec-server/src/db.rs`
+- Runtime tools: `rust/crates/panghusec-server/src/runtime_tools.rs`
+- HTTP routes: `rust/crates/panghusec-server/src/server.rs`

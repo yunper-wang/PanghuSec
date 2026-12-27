@@ -24,5 +24,5 @@ After a process restart, unfinished asynchronous Runs are marked `interrupted`. 
 - Context compaction: `rust/crates/agent-runtime/src/context.rs`
 - Run events: `rust/crates/agent-core/src/event.rs`
 - Session stores: `rust/crates/agent-session/src`
-- Run persistence and replay: `rust/crates/csai-server/src/db.rs`, `runtime.rs`
-- Reserved project memory keys: `rust/crates/csai-server/src/server.rs`
+- Run persistence and replay: `rust/crates/panghusec-server/src/db.rs`, `runtime.rs`
+- Reserved project memory keys: `rust/crates/panghusec-server/src/server.rs`

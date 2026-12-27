@@ -64,6 +64,6 @@ For SSRF, a Skill describes the test procedure; the KB stores metadata addresses
 
 ## Source Anchors
 
-- Validation, storage and packaging: `rust/crates/csai-server/src/skills.rs`
-- Runtime integration: `rust/crates/csai-server/src/runtime_tools.rs`
-- Handler and routes: `rust/crates/csai-server/src/server.rs`
+- Validation, storage and packaging: `rust/crates/panghusec-server/src/skills.rs`
+- Runtime integration: `rust/crates/panghusec-server/src/runtime_tools.rs`
+- Handler and routes: `rust/crates/panghusec-server/src/server.rs`

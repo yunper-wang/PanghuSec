@@ -575,10 +575,10 @@ token 与成本是否存在取决于底层模型/Agent 事件是否上报 usage�
 
 | 模块 | 路径 |
 |------|------|
-| 流程持久化、校验与 HTTP API | `rust/crates/csai-server/src/workflows.rs`、`workflow_packages.rs` |
+| 流程持久化、校验与 HTTP API | `rust/crates/panghusec-server/src/workflows.rs`、`workflow_packages.rs` |
 | Agent 步骤执行 | `rust/crates/agent-runtime/src/workflow.rs` |
 | Runtime 编排 | `rust/crates/agent-runtime/src/runtime.rs` |
-| Run 持久化与回放数据 | `rust/crates/csai-server/src/runtime.rs`、`db.rs` |
+| Run 持久化与回放数据 | `rust/crates/panghusec-server/src/runtime.rs`、`db.rs` |
 | 画布前端 | `web/frontend/src/pages/workflows/` |
-| 流程 API | `rust/crates/csai-server/src/server.rs` |
-| 角色绑定 | `rust/crates/csai-server/src/config.rs`（`workflow_id` 字段） |
+| 流程 API | `rust/crates/panghusec-server/src/server.rs` |
+| 角色绑定 | `rust/crates/panghusec-server/src/config.rs`（`workflow_id` 字段） |

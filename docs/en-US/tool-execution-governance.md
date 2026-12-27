@@ -49,4 +49,4 @@ Local security tools can be loaded from YAML recipes through `agent-tool-recipes
 - JSONL receipt store: `rust/crates/agent-tools/src/jsonl.rs`
 - JSON Schema validation: `rust/crates/agent-tools/src/lib.rs`
 - YAML tool recipes: `rust/crates/agent-tool-recipes/src/lib.rs`
-- Run persistence: `rust/crates/csai-server/src/db.rs`, `runtime.rs`
+- Run persistence: `rust/crates/panghusec-server/src/db.rs`, `runtime.rs`

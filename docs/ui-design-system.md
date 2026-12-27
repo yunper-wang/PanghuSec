@@ -13,7 +13,7 @@
 ## 颜色与主题
 
 品牌主色 `#3266e3`（暗色 `#81a7ff`），通过覆盖 `--semi-color-primary` 等变量接入 Semi 主题，
-暗色由 `body[theme-mode="dark"]` 驱动，偏好保存在 `localStorage['cyberstrike-theme']`（system/light/dark）。
+暗色由 `body[theme-mode="dark"]` 驱动，偏好保存在 `localStorage['panghusec-theme']`（system/light/dark）。
 
 ## 组件约定
 
@@ -27,8 +27,8 @@
 ```sh
 npm ci --prefix web/frontend
 npm run --prefix web/frontend build
-cargo test --manifest-path rust/Cargo.toml -p csai-server --locked serves_static_frontend_and_requests_graceful_restart -- --nocapture
+cargo test --manifest-path rust/Cargo.toml -p panghusec-server --locked serves_static_frontend_and_requests_graceful_restart -- --nocapture
 ```
 
-`rust/crates/csai-server/tests/server_api.rs` 会检查 `web/static/app/index.html` 引用的哈希资源是否存在，
+`rust/crates/panghusec-server/tests/server_api.rs` 会检查 `web/static/app/index.html` 引用的哈希资源是否存在，
 防止构建产物缺失或未提交。页面开发契约见 `web/frontend/CONTRACT.md`。

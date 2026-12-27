@@ -27,7 +27,7 @@ The only PanghuSec runtime implementation lives in `rust/crates/agent-runtime` a
 cd rust
 cargo test --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo run -p csai-server -- --config ../config.yaml
+cargo run -p panghusec-server -- --config ../config.yaml
 ```
 
 Full quality gates and deployed-instance acceptance:
@@ -39,6 +39,6 @@ PANGHU_ACCEPTANCE_PASSWORD='<admin-password>' \
   --base-url https://127.0.0.1:8080 --insecure --provider-smoke
 ```
 
-The acceptance script covers concurrent load, stability, `CSAIBKP1` export/decryption verification, and an optional live Runtime exchange through the configured default model. The two native C2 release tests compile and run real payloads and must be executed with the `--ignored` commands documented in `rust/README.md`.
+The acceptance script covers concurrent load, stability, `PANGHUB1` export/decryption verification, and an optional live Runtime exchange through the configured default model. The two native C2 release tests compile and run real payloads and must be executed with the `--ignored` commands documented in `rust/README.md`.
 
 See [`rust/README.md`](../../rust/README.md) for complete product capabilities, configuration, and runtime boundaries. See [Single and multi-agent runtime](multi-agent-runtime.md) for orchestration modes.

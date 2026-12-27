@@ -7,7 +7,7 @@ SEED_ROOT="/opt/panghu/seed"
 # Allow arbitrary utility commands such as: docker compose run --rm panghusec bash
 if [ "$#" -gt 0 ]; then
     case "$1" in
-        -*|panghusec-server|./panghusec-server|/usr/local/bin/panghusec-server|panghusec|./panghusec|/usr/local/bin/panghusec|cyberstrike-ai|./cyberstrike-ai|/usr/local/bin/cyberstrike-ai)
+        -*|panghusec-server|./panghusec-server|/usr/local/bin/panghusec-server|panghusec|./panghusec|/usr/local/bin/panghusec)
             ;;
         *)
             exec "$@"
@@ -18,10 +18,41 @@ fi
 # Strip optional leading binary name so flags can be normalized consistently
 if [ "$#" -gt 0 ]; then
     case "$1" in
-        panghusec-server|./panghusec-server|/usr/local/bin/panghusec-server|panghusec|./panghusec|/usr/local/bin/panghusec|cyberstrike-ai|./cyberstrike-ai|/usr/local/bin/cyberstrike-ai)
+        panghusec-server|./panghusec-server|/usr/local/bin/panghusec-server|panghusec|./panghusec|/usr/local/bin/panghusec)
             shift
             ;;
     esac
+fi
+
+# Fail-closed guard (#659): pre-rename environment variables are no longer
+# read. If any is still set to a non-empty value (e.g. passed through by
+# docker-compose from a legacy .env), refuse to start instead of silently
+# falling back to wider defaults (bind host / data dir / TLS). Only variable
+# names are printed, never values. The legacy prefixes below are written
+# as plaintext literals and registered in the trace ledger
+# (disposition: exempt-guard, #672 section 7 / #682 rework): this guard
+# only rejects, it never reads legacy values as configuration, and it
+# must not hide old names by string assembly. Review/removal condition:
+# next major release, once legacy deployments are assumed migrated.
+legacy_prefix_a='CSAI_'
+legacy_prefix_b='CYBERSTRIKE_'
+legacy_found=""
+while IFS= read -r env_name; do
+    case "$env_name" in
+        "$legacy_prefix_a"*|"$legacy_prefix_b"*)
+            env_value="${!env_name:-}"
+            if [ -n "$(printf '%s' "$env_value" | tr -d '[:space:]')" ]; then
+                legacy_found="$legacy_found $env_name"
+            fi
+            ;;
+    esac
+done <<EOF
+$(compgen -e)
+EOF
+if [ -n "$legacy_found" ]; then
+    echo "[docker-entrypoint] Refusing to start: legacy environment variable(s) still set:$legacy_found" >&2
+    echo "[docker-entrypoint] They are no longer honored; rename each to its PANGHU_* equivalent and restart." >&2
+    exit 1
 fi
 
 cd "$APP_ROOT"

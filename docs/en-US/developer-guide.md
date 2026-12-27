@@ -34,14 +34,14 @@ bash run.sh --http
 Or run the binary directly:
 
 ```bash
-cargo run --locked --manifest-path rust/Cargo.toml -p csai-server -- --config config.yaml --http
+cargo run --locked --manifest-path rust/Cargo.toml -p panghusec-server -- --config config.yaml --http
 ```
 
 `run.sh` checks Rust, builds the release binary, prepares the Python tool environment, and starts `panghusec-server`. HTTPS is the default; `--http` forces plain HTTP, and `--reset-admin-password` resets the admin password. `--engine go` has been removed.
 
 ## Routes and modules
 
-Routes are registered in `rust/crates/csai-server/src/server.rs`. Domain modules include:
+Routes are registered in `rust/crates/panghusec-server/src/server.rs`. Domain modules include:
 
 - authentication/RBAC: `auth.rs`, `rbac.rs`
 - business/runtime: `server.rs`, `runtime.rs`, `runtime_tools.rs`, `batch.rs`
@@ -103,7 +103,7 @@ Back up `config.yaml`, `data/`, and custom directories before updating. Database
 
 ## Configuration and database
 
-`AppConfig` lives in `rust/crates/csai-server/src/config.rs`; the raw YAML document is retained for redaction, atomic saves, and unknown-field preservation. SQLite initialization and idempotent migrations live in `db.rs`.
+`AppConfig` lives in `rust/crates/panghusec-server/src/config.rs`; the raw YAML document is retained for redaction, atomic saves, and unknown-field preservation. SQLite initialization and idempotent migrations live in `db.rs`.
 
 Schema changes should be idempotent, default-safe, documented in `config.example.yaml`, and verified against an old database. High-risk capabilities must default off.
 

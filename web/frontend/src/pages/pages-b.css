@@ -298,104 +298,104 @@
    PanghuSec 新体系（组C）：卡片 / 列表 / 筛选栏 / 状态标签
    ============================================================ */
 .pgb {
-  --ph-navy: #0a1f44;
-  --ph-shield: #123063;
-  --ph-accent: #f97316;
-  --ph-accent-2: #f59e0b;
-  --ph-grad: linear-gradient(135deg, #f59e0b, #f97316);
-  --ph-grad-navy: linear-gradient(135deg, #123063, #0a1f44);
-  --ph-surface: var(--surface, #0d1b33);
-  --ph-surface-2: var(--surface-2, #12244a);
-  --ph-hover: var(--surface-hover, #16294f);
-  --ph-line: var(--hairline, rgba(148, 178, 255, .16));
-  --ph-line-2: var(--hairline-2, rgba(148, 178, 255, .1));
-  --ph-text: var(--text, #eef2fb);
-  --ph-text-2: var(--text-2, #b9c4da);
-  --ph-text-3: var(--text-3, #8b99b5);
-  --ph-accent-soft: color-mix(in srgb, var(--ph-accent) 14%, transparent);
-  --ph-shield-soft: color-mix(in srgb, var(--ph-shield) 16%, var(--ph-surface));
+  --panghusec-navy: #0a1f44;
+  --panghusec-shield: #123063;
+  --panghusec-accent: #f97316;
+  --panghusec-accent-2: #f59e0b;
+  --panghusec-grad: linear-gradient(135deg, #f59e0b, #f97316);
+  --panghusec-grad-navy: linear-gradient(135deg, #123063, #0a1f44);
+  --panghusec-surface: var(--surface, #0d1b33);
+  --panghusec-surface-2: var(--surface-2, #12244a);
+  --panghusec-hover: var(--surface-hover, #16294f);
+  --panghusec-line: var(--hairline, rgba(148, 178, 255, .16));
+  --panghusec-line-2: var(--hairline-2, rgba(148, 178, 255, .1));
+  --panghusec-text: var(--text, #eef2fb);
+  --panghusec-text-2: var(--text-2, #b9c4da);
+  --panghusec-text-3: var(--text-3, #8b99b5);
+  --panghusec-accent-soft: color-mix(in srgb, var(--panghusec-accent) 14%, transparent);
+  --panghusec-shield-soft: color-mix(in srgb, var(--panghusec-shield) 16%, var(--panghusec-surface));
 }
 html[data-theme='dark'] .pgb {
-  --ph-shield-soft: color-mix(in srgb, var(--ph-shield) 42%, var(--ph-surface));
+  --panghusec-shield-soft: color-mix(in srgb, var(--panghusec-shield) 42%, var(--panghusec-surface));
 }
 
 /* ---- 卡片：描边 + 柔影 + 标题橙色刻度 ---- */
 .pgb .card {
-  background: var(--ph-surface);
-  border: 1px solid var(--ph-line-2);
+  background: var(--panghusec-surface);
+  border: 1px solid var(--panghusec-line-2);
   border-radius: var(--radius-xl, 18px);
   box-shadow: 0 10px 28px -22px rgba(4, 12, 32, .6);
 }
-.pgb .card-head { border-bottom: 1px solid var(--ph-line-2); }
+.pgb .card-head { border-bottom: 1px solid var(--panghusec-line-2); }
 .pgb .card-head h2, .pgb .card-head h3, .pgb .card-head h4 {
-  color: var(--ph-text);
+  color: var(--panghusec-text);
   font-weight: var(--fw-title, 650);
 }
-.pgb .pgb-sec, .pgb .pgb-subsec { border-top-color: var(--ph-line-2); }
-.pgb .pgb-result { border-top-color: var(--ph-line-2); }
-.pgb .pgb-result:hover { background: color-mix(in srgb, var(--ph-shield) 6%, transparent); }
+.pgb .pgb-sec, .pgb .pgb-subsec { border-top-color: var(--panghusec-line-2); }
+.pgb .pgb-result { border-top-color: var(--panghusec-line-2); }
+.pgb .pgb-result:hover { background: color-mix(in srgb, var(--panghusec-shield) 6%, transparent); }
 
 /* 统计带：大数字海军蓝/深色提亮 + 顶部橙色刻度 */
-.pgb .grid-stats, .pgb .stats-grid { border-bottom-color: var(--ph-line-2); }
-.pgb .stats-grid > .stat + .stat { border-left-color: var(--ph-line-2); }
+.pgb .grid-stats, .pgb .stats-grid { border-bottom-color: var(--panghusec-line-2); }
+.pgb .stats-grid > .stat + .stat { border-left-color: var(--panghusec-line-2); }
 .pgb .stat { position: relative; }
 .pgb .stat::before {
   content: '';
   position: absolute; top: -2px; left: 0;
   width: 26px; height: 3px; border-radius: 2px;
-  background: var(--ph-grad);
+  background: var(--panghusec-grad);
 }
-.pgb .stat-value { color: var(--ph-text); font-weight: 700; letter-spacing: -.01em; }
-.pgb .stat-label { color: var(--ph-text-3); }
-.pgb .stat-sub { color: var(--ph-text-2); }
+.pgb .stat-value { color: var(--panghusec-text); font-weight: 700; letter-spacing: -.01em; }
+.pgb .stat-label { color: var(--panghusec-text-3); }
+.pgb .stat-sub { color: var(--panghusec-text-2); }
 
 /* ---- 筛选栏：悬浮面 + 胶囊控件 + 橙色焦点环 ---- */
 .pgb .toolbar, .pgb .pgb-filters {
-  background: color-mix(in srgb, var(--ph-shield) 6%, var(--ph-surface));
-  border: 1px solid var(--ph-line-2);
+  background: color-mix(in srgb, var(--panghusec-shield) 6%, var(--panghusec-surface));
+  border: 1px solid var(--panghusec-line-2);
   border-radius: var(--radius-xl, 18px);
   padding: 12px 14px;
 }
 .pgb .toolbar .input, .pgb .toolbar .select,
 .pgb .pgb-filters .input, .pgb .pgb-filters .select,
 .pgb .search-input .input, .pgb .card-head .select {
-  background: var(--ph-surface);
-  border: 1px solid var(--ph-line);
-  color: var(--ph-text);
+  background: var(--panghusec-surface);
+  border: 1px solid var(--panghusec-line);
+  color: var(--panghusec-text);
   min-height: 38px;
 }
 .pgb .toolbar .input:focus, .pgb .toolbar .select:focus,
 .pgb .pgb-filters .input:focus, .pgb .pgb-filters .select:focus,
 .pgb .search-input .input:focus, .pgb .card-head .select:focus,
 .pgb .input:focus, .pgb .select:focus, .pgb .textarea:focus {
-  border-color: var(--ph-accent);
-  box-shadow: 0 0 0 3px var(--ph-accent-soft);
+  border-color: var(--panghusec-accent);
+  box-shadow: 0 0 0 3px var(--panghusec-accent-soft);
   outline: none;
 }
 .pgb .toolbar .btn:not(.btn-primary):not(.btn-danger):not(.btn-text),
 .pgb .card-head .btn:not(.btn-primary):not(.btn-danger):not(.btn-text),
 .pgb .dt-tool-btn {
-  background: var(--ph-surface);
-  border: 1px solid var(--ph-line);
-  color: var(--ph-text-2);
+  background: var(--panghusec-surface);
+  border: 1px solid var(--panghusec-line);
+  color: var(--panghusec-text-2);
   min-height: 38px;
 }
 .pgb .toolbar .btn:not(.btn-primary):not(.btn-danger):not(.btn-text):hover:not(:disabled),
 .pgb .card-head .btn:not(.btn-primary):not(.btn-danger):not(.btn-text):hover:not(:disabled),
 .pgb .dt-tool-btn:hover {
-  background: var(--ph-hover);
-  border-color: color-mix(in srgb, var(--ph-shield) 55%, transparent);
-  color: var(--ph-text);
+  background: var(--panghusec-hover);
+  border-color: color-mix(in srgb, var(--panghusec-shield) 55%, transparent);
+  color: var(--panghusec-text);
 }
 /* 主按钮：胖虎橙黄渐变 */
 .pgb .btn-primary {
-  background: var(--ph-grad);
+  background: var(--panghusec-grad);
   border-color: transparent;
   color: #fff;
   box-shadow: 0 8px 18px -8px rgba(249, 115, 22, .75);
 }
 .pgb .btn-primary:hover:not(:disabled) {
-  background: var(--ph-grad);
+  background: var(--panghusec-grad);
   filter: brightness(1.06);
 }
 .pgb .btn-primary:active:not(:disabled) { filter: brightness(.97); }
@@ -408,13 +408,13 @@ html[data-theme='dark'] .pgb {
   font-weight: 600;
 }
 .pgb .tag-brand {
-  background: var(--ph-accent-soft);
-  border-color: color-mix(in srgb, var(--ph-accent) 40%, transparent);
-  color: var(--ph-accent);
+  background: var(--panghusec-accent-soft);
+  border-color: color-mix(in srgb, var(--panghusec-accent) 40%, transparent);
+  color: var(--panghusec-accent);
 }
 .pgb .tag-info {
-  background: color-mix(in srgb, var(--ph-shield) 22%, transparent);
-  border-color: color-mix(in srgb, var(--ph-shield) 45%, transparent);
+  background: color-mix(in srgb, var(--panghusec-shield) 22%, transparent);
+  border-color: color-mix(in srgb, var(--panghusec-shield) 45%, transparent);
   color: var(--info, #60a5fa);
 }
 .pgb .tag-success {
@@ -448,84 +448,84 @@ html[data-theme='dark'] .pgb {
   color: var(--sev-low, #60a5fa);
 }
 .pgb .state-chip {
-  border: 1px solid var(--ph-line);
-  background: var(--ph-surface);
-  color: var(--ph-text-2);
+  border: 1px solid var(--panghusec-line);
+  background: var(--panghusec-surface);
+  color: var(--panghusec-text-2);
   min-height: 36px;
 }
-.pgb .state-chip:hover { border-color: var(--ph-shield); color: var(--ph-text); }
+.pgb .state-chip:hover { border-color: var(--panghusec-shield); color: var(--panghusec-text); }
 
 /* ---- 表格：表头盾牌蓝软底、行 hover、发丝线 ---- */
 .pgb .table th {
-  background: color-mix(in srgb, var(--ph-shield) 10%, var(--ph-surface));
-  color: var(--ph-text-2);
-  border-bottom: 1px solid var(--ph-line);
+  background: color-mix(in srgb, var(--panghusec-shield) 10%, var(--panghusec-surface));
+  color: var(--panghusec-text-2);
+  border-bottom: 1px solid var(--panghusec-line);
   font-weight: 650;
 }
-.pgb .table td { border-bottom-color: var(--ph-line-2); color: var(--ph-text); }
+.pgb .table td { border-bottom-color: var(--panghusec-line-2); color: var(--panghusec-text); }
 .pgb .table tbody tr:hover td {
-  background: color-mix(in srgb, var(--ph-shield) 7%, transparent);
+  background: color-mix(in srgb, var(--panghusec-shield) 7%, transparent);
 }
-.pgb .kv dt, .pgb .kv dd { border-bottom-color: var(--ph-line-2); }
-.pgb .kv dt { color: var(--ph-text-3); }
+.pgb .kv dt, .pgb .kv dd { border-bottom-color: var(--panghusec-line-2); }
+.pgb .kv dt { color: var(--panghusec-text-3); }
 
 /* ---- 列表选中态：盾牌蓝软底 + 橙色指示条（webshell/c2/api-docs/skills） ---- */
 .pgb .ws3-conn-item, .pgb .c2s-item, .pgb-api-docs .ad3-op {
-  border-bottom-color: var(--ph-line-2);
+  border-bottom-color: var(--panghusec-line-2);
   border-radius: var(--radius, 10px);
   min-height: 44px;
 }
 .pgb .ws3-conn-item:hover, .pgb .c2s-item:hover,
 .pgb-api-docs .ad3-op:hover, .pgb-api-docs .pgb-op-group:hover {
-  background: var(--ph-hover);
+  background: var(--panghusec-hover);
 }
 .pgb .ws3-conn-item.active, .pgb .c2s-item.active,
 .pgb-api-docs .ad3-op.active, .pgb-skills .pgb-file-active {
-  background: var(--ph-shield-soft);
-  box-shadow: inset 3px 0 0 var(--ph-accent);
-  color: var(--ph-text);
+  background: var(--panghusec-shield-soft);
+  box-shadow: inset 3px 0 0 var(--panghusec-accent);
+  color: var(--panghusec-text);
   font-weight: var(--fw-title, 650);
 }
 .pgb .ws3-layout > .card:first-child,
 .pgb .c2s-layout > .card:first-child,
-.pgb-api-docs .ad3-layout > .card:first-child { border-right-color: var(--ph-line-2); }
+.pgb-api-docs .ad3-layout > .card:first-child { border-right-color: var(--panghusec-line-2); }
 
 /* ---- security：审批卡橙色警示边 + 操作行（HitlCard 共用类） ---- */
 .pgb-security .hitl-card {
-  background: color-mix(in srgb, var(--ph-accent) 7%, var(--ph-surface));
-  border: 1px solid color-mix(in srgb, var(--ph-accent) 40%, transparent);
-  border-left: 3px solid var(--ph-accent);
+  background: color-mix(in srgb, var(--panghusec-accent) 7%, var(--panghusec-surface));
+  border: 1px solid color-mix(in srgb, var(--panghusec-accent) 40%, transparent);
+  border-left: 3px solid var(--panghusec-accent);
   border-radius: var(--radius-lg, 14px);
   padding: 18px 20px;
 }
 .pgb .hitl-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .pgb .hitl-actions .btn { min-height: 40px; }
-.pgb-security .grid > * + * { border-top-color: var(--ph-line-2); }
+.pgb-security .grid > * + * { border-top-color: var(--panghusec-line-2); }
 
 /* ---- settings：分区导航海军蓝面 + 选中橙条 ---- */
 .pgb-settings .settings-nav-card {
-  background: color-mix(in srgb, var(--ph-shield) 8%, var(--ph-surface));
-  border: 1px solid var(--ph-line-2);
+  background: color-mix(in srgb, var(--panghusec-shield) 8%, var(--panghusec-surface));
+  border: 1px solid var(--panghusec-line-2);
 }
-.pgb-settings .settings-nav-item { min-height: 44px; color: var(--ph-text-2); }
-.pgb-settings .settings-nav-item:hover { background: var(--ph-hover); color: var(--ph-text); }
+.pgb-settings .settings-nav-item { min-height: 44px; color: var(--panghusec-text-2); }
+.pgb-settings .settings-nav-item:hover { background: var(--panghusec-hover); color: var(--panghusec-text); }
 .pgb-settings .settings-nav-item.active {
-  background: var(--ph-shield-soft);
-  box-shadow: inset 3px 0 0 var(--ph-accent);
+  background: var(--panghusec-shield-soft);
+  box-shadow: inset 3px 0 0 var(--panghusec-accent);
 }
-.pgb-settings .settings-nav-item.active .nav-label { color: var(--ph-text); }
-.pgb-settings .settings-nav-item .nav-dot { color: var(--ph-accent); }
+.pgb-settings .settings-nav-item.active .nav-label { color: var(--panghusec-text); }
+.pgb-settings .settings-nav-item .nav-dot { color: var(--panghusec-accent); }
 .pgb-settings .pgb-yaml {
   background: var(--code-bg, #0a1f44);
   color: var(--code-text, #dbe6fb);
-  border: 1px solid var(--ph-line-2);
+  border: 1px solid var(--panghusec-line-2);
 }
 
 /* ---- mcp 趋势柱：盾牌蓝→橙渐变 ---- */
 .pgb-mcp .pgb-bar {
-  background: linear-gradient(180deg, var(--ph-accent-2), var(--ph-shield));
+  background: linear-gradient(180deg, var(--panghusec-accent-2), var(--panghusec-shield));
 }
-.pgb-plugin-hub .pgb-workspace-frame { border-color: var(--ph-line); }
+.pgb-plugin-hub .pgb-workspace-frame { border-color: var(--panghusec-line); }
 
 /* ---- 移动端：命中区 ≥44px ---- */
 @media (max-width: 860px) {

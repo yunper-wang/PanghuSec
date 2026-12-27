@@ -20,25 +20,31 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../..', import.meta.url));
 const srcRoot = fileURLToPath(new URL('../src/', import.meta.url));
-// BUG-46: 后端源码位置可配置（PANGHU_RUST_SRC 指向 crates/csai-server/src 或
-// rust 根），并依次探测完整仓库/VM 精简布局；找不到时明确报错退出，
-// 不再 ENOENT 崩栈或静默假绿。
+// BUG-46: 后端源码位置可配置（PANGHU_RUST_SRC 指向 rust 根或
+// crates/panghusec-server/src），并依次探测完整仓库/VM 精简布局；
+// crate 目录按 crates/*/src/server.rs 动态发现，不写死目录名。
+// 找不到时明确报错退出，不再 ENOENT 崩栈或静默假绿。
 function resolveRustSrc() {
+  const bases = [];
+  if (process.env.PANGHU_RUST_SRC) bases.push(process.env.PANGHU_RUST_SRC);
+  bases.push(join(root, 'rust'));
+  bases.push(join(root, '../backend-workspace/rust'));
+  bases.push(join(root, '../../backend-workspace/rust'));
   const candidates = [];
-  const rustSrc = process.env.PANGHU_RUST_SRC;
-  if (rustSrc) {
-    candidates.push(rustSrc);
-    candidates.push(join(rustSrc, 'crates/csai-server/src'));
+  for (const base of bases) {
+    candidates.push(base, join(base, 'crates/panghusec-server/src'));
+    try {
+      for (const name of readdirSync(join(base, 'crates'))) {
+        candidates.push(join(base, 'crates', name, 'src'));
+      }
+    } catch { /* 该布局不存在，继续探测下一个 */ }
   }
-  candidates.push(join(root, 'rust/crates/csai-server/src'));
-  candidates.push(join(root, '../backend-workspace/rust/crates/csai-server/src'));
-  candidates.push(join(root, '../../backend-workspace/rust/crates/csai-server/src'));
   return candidates.find(dir => existsSync(join(dir, 'server.rs'))) || null;
 }
 const rustSrc = resolveRustSrc();
 if (!rustSrc) {
   console.error('audit:api 无法定位后端源码（panghusec-server/src/server.rs）。'
-    + '请设置 PANGHU_RUST_SRC 指向 rust 根目录或 crates/csai-server/src 后重试。');
+    + '请设置 PANGHU_RUST_SRC 指向 rust 根目录或 crates/panghusec-server/src 后重试。');
   process.exit(2);
 }
 const strict = process.argv.includes('--strict');

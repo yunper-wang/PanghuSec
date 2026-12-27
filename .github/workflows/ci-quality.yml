@@ -38,3 +38,32 @@ jobs:
       - name: Audit production dependencies
         working-directory: ${{ matrix.directory }}
         run: npm audit --omit=dev --audit-level=high
+
+  audit-api:
+    name: API contract audit (audit:api)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.19.0'
+      - name: Run audit:api
+        working-directory: web/frontend
+        run: npm run audit:api
+
+  f1-guard:
+    name: F1 publish guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install PyYAML
+        run: pip install pyyaml==6.0.1
+      - name: Run F1 guard
+        run: python scripts/check_f1.py --workflows .github/workflows
+      - name: Run F1 guard unit tests
+        run: python -m unittest discover -s scripts -p 'test_check_f1.py' -v

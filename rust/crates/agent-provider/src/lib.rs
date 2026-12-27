@@ -491,7 +491,7 @@ pub(crate) fn transport_error(context: &str, error: reqwest::Error) -> ProviderE
         detail.push_str(&format!("; caused by: {cause}"));
         source = cause.source();
     }
-    eprintln!("[csai-provider] transport error: {detail}");
+    eprintln!("[panghusec-provider] transport error: {detail}");
     ProviderError::Transport(detail)
 }
 
@@ -544,7 +544,7 @@ impl StreamDiagnostics {
 
     pub(crate) fn log_start(&self) {
         eprintln!(
-            "[csai-provider] {} stream started: {}",
+            "[panghusec-provider] {} stream started: {}",
             self.provider,
             self.describe()
         );
@@ -552,7 +552,7 @@ impl StreamDiagnostics {
             && !encoding.eq_ignore_ascii_case("identity")
         {
             eprintln!(
-                "[csai-provider] {} warning: upstream sent content-encoding={}                  despite Accept-Encoding: identity; this client cannot decode                  compressed SSE bodies",
+                "[panghusec-provider] {} warning: upstream sent content-encoding={}                  despite Accept-Encoding: identity; this client cannot decode                  compressed SSE bodies",
                 self.provider, encoding
             );
         }

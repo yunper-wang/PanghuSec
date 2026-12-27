@@ -172,8 +172,8 @@ HITL 的风险在于审批者看到的是“工具名 + 参数 + 上下文摘要
 
 ## 源码锚点
 
-- 认证会话：`rust/crates/csai-server/src/auth.rs`
-- RBAC 与限流：`rust/crates/csai-server/src/rbac.rs`、`server.rs`
+- 认证会话：`rust/crates/panghusec-server/src/auth.rs`
+- RBAC 与限流：`rust/crates/panghusec-server/src/rbac.rs`、`server.rs`
 - 工具执行：`rust/crates/agent-tools`、`rust/crates/agent-runtime`
-- HITL：`rust/crates/csai-server/src/hitl.rs`
-- 审计：`rust/crates/csai-server/src/operations.rs`、`db.rs`
+- HITL：`rust/crates/panghusec-server/src/hitl.rs`
+- 审计：`rust/crates/panghusec-server/src/operations.rs`、`db.rs`

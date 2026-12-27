@@ -73,7 +73,7 @@ This helps the orchestrator continue and supports reporting.
 
 ## Source Anchors
 
-- Markdown Agent parser: `rust/crates/csai-server/src/markdown_agents.rs`
-- Agent preparation and HTTP API: `rust/crates/csai-server/src/server.rs`
+- Markdown Agent parser: `rust/crates/panghusec-server/src/markdown_agents.rs`
+- Agent preparation and HTTP API: `rust/crates/panghusec-server/src/server.rs`
 - Orchestration: `rust/crates/agent-runtime/src/runtime.rs`, `subagent.rs`
 - Tool search and virtual tools: `rust/crates/agent-runtime/src/virtual_tools.rs`

@@ -35,9 +35,7 @@ temp/
 
 # Local builds, caches & virtualenvs
 panghusec-server
-cyberstrike-ai
 panghusec-server.prev
-cyberstrike-ai.prev
 panghusec.exe
 *.test
 coverage.out

@@ -56,5 +56,5 @@ Do not use it for:
 ## Source Anchors
 
 - Image input encoding: `rust/crates/agent-provider/src/openai.rs`, `deepseek.rs`, `anthropic.rs`
-- Model capability configuration: `rust/crates/agent-core/src/model.rs`, `rust/crates/csai-server/src/config.rs`
-- Runtime request handling: `rust/crates/csai-server/src/runtime.rs`
+- Model capability configuration: `rust/crates/agent-core/src/model.rs`, `rust/crates/panghusec-server/src/config.rs`
+- Runtime request handling: `rust/crates/panghusec-server/src/runtime.rs`

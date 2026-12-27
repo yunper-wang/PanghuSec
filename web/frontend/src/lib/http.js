@@ -7,7 +7,6 @@
  */
 
 export const AUTH_STORAGE_KEY = 'panghusec-auth';
-const LEGACY_AUTH_STORAGE_KEY = 'cyberstrike-auth'; // 旧键只读兜底，写入只用新键
 export const UNAUTHORIZED_EVENT = 'panghusec:unauthorized';
 
 let currentToken = null;
@@ -21,17 +20,27 @@ export function isValidExpiry(expiresAt) {
   return Number.isFinite(t) && t > Date.now();
 }
 
+// disposition: exempt-guard（#672 §7 明文登记，禁止编码藏匿）。
+// 改名前旧版会话键：只删不读，防止存量活令牌在
+// localStorage/sessionStorage 中无限期残留（#659 安全返工）。
+// 旧键的值永不被采用，预置旧键等同未登录（fail-closed）。
+// 复审条件：下一大版本评估移除本 purge。
+const LEGACY_AUTH_STORAGE_KEY = 'cyberstrike-auth';
+export function purgeLegacyAuthStorage() {
+  try { localStorage.removeItem(LEGACY_AUTH_STORAGE_KEY); } catch { /* ignore */ }
+  try { sessionStorage.removeItem(LEGACY_AUTH_STORAGE_KEY); } catch { /* ignore */ }
+}
+
 export function readStoredAuth() {
+  purgeLegacyAuthStorage();
   try {
     // BUG-02: 令牌只存 sessionStorage（标签页级），并清除旧版 localStorage 残留。
-    try { localStorage.removeItem(AUTH_STORAGE_KEY); localStorage.removeItem(LEGACY_AUTH_STORAGE_KEY); } catch { /* ignore */ }
-    const raw = sessionStorage.getItem(AUTH_STORAGE_KEY)
-      || sessionStorage.getItem(LEGACY_AUTH_STORAGE_KEY);
+    try { localStorage.removeItem(AUTH_STORAGE_KEY); } catch { /* ignore */ }
+    const raw = sessionStorage.getItem(AUTH_STORAGE_KEY);
     if (!raw) return null;
     const session = JSON.parse(raw);
     if (!session?.token || !isValidExpiry(session.expiresAt)) {
       sessionStorage.removeItem(AUTH_STORAGE_KEY);
-      sessionStorage.removeItem(LEGACY_AUTH_STORAGE_KEY);
       return null;
     }
     return session;
@@ -41,9 +50,9 @@ export function readStoredAuth() {
 }
 
 export function writeStoredAuth(session) {
+  purgeLegacyAuthStorage();
   try {
-    try { localStorage.removeItem(AUTH_STORAGE_KEY); localStorage.removeItem(LEGACY_AUTH_STORAGE_KEY); } catch { /* ignore */ }
-    sessionStorage.removeItem(LEGACY_AUTH_STORAGE_KEY);
+    try { localStorage.removeItem(AUTH_STORAGE_KEY); } catch { /* ignore */ }
     if (session) sessionStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(session));
     else sessionStorage.removeItem(AUTH_STORAGE_KEY);
   } catch { /* 存储不可用时静默，内存态仍可用 */ }

@@ -82,9 +82,9 @@ let rpStyleInjected = false;
 function ensureRpStyle() {
   if (rpStyleInjected || typeof document === 'undefined') return;
   rpStyleInjected = true;
-  if (document.getElementById('cs-resourcepage-v2')) return;
+  if (document.getElementById('panghusec-resourcepage')) return;
   const el = document.createElement('style');
-  el.id = 'cs-resourcepage-v2';
+  el.id = 'panghusec-resourcepage';
   el.textContent = RP_CSS;
   document.head.appendChild(el);
 }
@@ -425,7 +425,7 @@ export default function ResourcePage({
   }, [appliedKeyword, filterValues, sort, JSON.stringify(extraChips.map(c => c.label))]);
 
   /* ---------- 保存视图（localStorage 按资源） ---------- */
-  const viewsKey = `cs-views:${listEndpoint}`;
+  const viewsKey = `panghusec-views:${listEndpoint}`;
   const readViews = useCallback(() => {
     try {
       const parsed = JSON.parse(window.localStorage.getItem(viewsKey));
