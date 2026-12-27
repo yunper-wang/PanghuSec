@@ -188,6 +188,68 @@ class CheckF1Test(unittest.TestCase):
             "contents: read", "contents: write")
         self.assertRed(wf, "write permission")
 
+    def test_job_level_write_permission_is_red(self):
+        # A job-level permissions block overrides the read-only
+        # top-level one for that job; it must be checked too.
+        wf = good_workflows()
+        wf["docker-publish.yml"] = DOCKER_BUILD_ONLY.replace(
+            "  build:\n    runs-on:",
+            "  build:\n    permissions:\n      contents: write\n"
+            "    runs-on:")
+        self.assertRed(wf, "write permission 'contents' in job 'build'")
+
+    def test_inline_flow_write_permission_is_red(self):
+        # Inline flow mappings, at job level and at top level, with
+        # quoted values / trailing comments.
+        variants = [
+            ("  build:\n    runs-on:",
+             "  build:\n    permissions: {contents: write}\n"
+             "    runs-on:"),
+            ("  build:\n    runs-on:",
+             "  build:\n    permissions: {contents: 'write'} # grant\n"
+             "    runs-on:"),
+            ("permissions:\n  contents: read",
+             "permissions: {contents: write, issues: read}"),
+        ]
+        for old, new in variants:
+            with self.subTest(new=new):
+                wf = good_workflows()
+                wf["docker-publish.yml"] = DOCKER_BUILD_ONLY.replace(old, new)
+                self.assertRed(wf, "write permission 'contents'")
+
+    def test_write_all_with_comment_or_quotes_is_red(self):
+        variants = [
+            ("permissions:\n  contents: read",
+             "permissions: write-all # comment"),
+            ("permissions:\n  contents: read",
+             "permissions: 'write-all'"),
+            ("  build:\n    runs-on:",
+             "  build:\n    permissions: write-all # comment\n"
+             "    runs-on:"),
+            ("contents: read", "contents: 'write' # grant"),
+        ]
+        for old, new in variants:
+            with self.subTest(new=new):
+                wf = good_workflows()
+                wf["docker-publish.yml"] = DOCKER_BUILD_ONLY.replace(old, new)
+                problems = self.problems(wf)
+                self.assertTrue(
+                    any("write-all" in p or "write permission" in p
+                        for p in problems),
+                    f"expected write/write-all problem, got {problems}")
+
+    def test_job_level_read_only_permissions_pass(self):
+        # Read-only job-level declarations (block and flow) and a
+        # quoted top-level read-all stay green: no over-blocking.
+        wf = good_workflows()
+        wf["docker-publish.yml"] = DOCKER_BUILD_ONLY.replace(
+            "permissions:\n  contents: read",
+            "permissions: 'read-all' # read only").replace(
+            "  build:\n    runs-on:",
+            "  build:\n    permissions: {contents: read}\n"
+            "    runs-on:")
+        self.assertEqual([], self.problems(wf))
+
     def test_missing_permissions_in_auto_workflow_is_red(self):
         wf = good_workflows()
         wf["docker-publish.yml"] = DOCKER_BUILD_ONLY.replace(

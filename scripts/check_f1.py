@@ -7,7 +7,9 @@ Rules (fail-closed; anything unparseable is a failure, never a skip):
   3. Any publish-capable workflow (GitHub Release creation, registry
      login/push, packages:write, ...) may only be workflow_dispatch.
   4. Automatically triggered workflows get no secrets (GITHUB_TOKEN
-     excepted), no write permissions, and must declare permissions.
+     excepted), no write permissions at top level or in any job
+     (block, inline-flow, quoted and commented spellings all count),
+     and must declare top-level permissions.
   5. ci-quality.yml must wire audit-api and f1-guard jobs with no
      softening (no job-level `if:`, no continue-on-error, no
      `|| true`-style error swallowing) and no paths filter that could
@@ -46,7 +48,14 @@ PUBLISH_PATTERNS = [
 ]
 
 SECRET_RE = re.compile(r"secrets\.([A-Za-z0-9_]+)")
-WRITE_PERM_RE = re.compile(r"^\s{2,}([A-Za-z-]+):\s*write\s*$", re.M)
+# A permissions mapping entry, block style: `contents: write`, with the
+# key and/or value optionally quoted. Trailing comments are stripped
+# before matching (see _strip_yaml_comment), so `write # comment` and
+# `'write'` cannot slip past.
+PERM_ENTRY_RE = re.compile(
+    r"""^\s*["']?([A-Za-z][A-Za-z0-9-]*)["']?\s*:\s*(.*?)\s*$""")
+# Job-level key line (jobs are indented two spaces, their keys four).
+JOB_PERMISSIONS_RE = re.compile(r"""^    ["']?permissions["']?\s*:(.*)$""")
 SWALLOW_RE = re.compile(r"(\|\|\s*(true|echo|exit\s+0)\b|;\s*true\b)")
 
 
@@ -141,6 +150,137 @@ class Workflow:
         return any(t != "workflow_dispatch" for t in self.triggers)
 
 
+def _strip_yaml_comment(value: str) -> str:
+    """Drop a trailing `# comment`, respecting single/double quotes."""
+    in_single = in_double = False
+    for i, ch in enumerate(value):
+        if ch == "'" and not in_double:
+            in_single = not in_single
+        elif ch == '"' and not in_single:
+            in_double = not in_double
+        elif ch == "#" and not in_single and not in_double:
+            if i == 0 or value[i - 1] in " \t":
+                return value[:i].strip()
+    return value.strip()
+
+
+def _unquote(token: str) -> str:
+    token = token.strip()
+    if len(token) >= 2 and token[0] == token[-1] and token[0] in "'\"":
+        return token[1:-1].replace("''", "'")
+    return token
+
+
+def _permission_problems(name: str, scope: str, inline: str,
+                         block_lines: list[str]) -> list[str]:
+    """Rule 4 for one `permissions:` declaration (top-level or job-level).
+
+    Every spelling GitHub accepts is checked: block mapping, inline
+    flow mapping (`{contents: write}`, possibly spanning lines), the
+    `write-all`/`read-all` scalars, quoted keys/values and trailing
+    comments. Anything else (aliases, merge keys, empty or malformed
+    values) is unparseable and therefore red -- fail-closed.
+    """
+    problems: list[str] = []
+    inline = _strip_yaml_comment(inline)
+    # An anchor (`permissions: &perms write-all`) does not change the
+    # value; strip it and judge what follows.
+    inline = re.sub(r"^&[^\s{}\[\],]+\s+", "", inline)
+    block = [line for line in block_lines if line.strip()]
+
+    def unparseable(detail: str) -> None:
+        problems.append(
+            f"{name}: unparseable {scope} permissions {detail} (fail-closed)")
+
+    def judge(key: str, raw_value: str) -> None:
+        value = _unquote(_strip_yaml_comment(raw_value))
+        if value == "write":
+            problems.append(
+                f"{name}: automatic workflow has write permission {key!r} "
+                f"in {scope} permissions")
+        elif value not in ("read", "none"):
+            unparseable(f"entry {key!r}: {raw_value.strip()!r}")
+
+    if inline.startswith("{"):
+        # Flow mapping, possibly continued on the following lines.
+        flow = inline
+        while not flow.rstrip().endswith("}") and block:
+            flow += " " + _strip_yaml_comment(block.pop(0).strip())
+        if not flow.rstrip().endswith("}") or block:
+            unparseable(f"value {inline!r}")
+            return problems
+        inner = flow.strip()[1:-1].strip()
+        if inner:
+            for entry in inner.split(","):
+                m = PERM_ENTRY_RE.match(entry.strip())
+                if not m:
+                    unparseable(f"entry {entry.strip()!r}")
+                else:
+                    judge(m.group(1), m.group(2))
+        return problems
+
+    if inline:
+        if block:
+            unparseable(f"value {inline!r} with nested lines")
+        value = _unquote(inline)
+        if value == "write-all":
+            problems.append(
+                f"{name}: automatic workflow has permissions: write-all "
+                f"in {scope} permissions (forbidden)")
+        elif value not in ("read-all", "{}"):
+            unparseable(f"value {inline!r}")
+        return problems
+
+    if not block:
+        unparseable("with no entries")
+        return problems
+    for line in block:
+        m = PERM_ENTRY_RE.match(_strip_yaml_comment(line))
+        if not m:
+            unparseable(f"line {line.strip()!r}")
+        else:
+            judge(m.group(1), m.group(2))
+    return problems
+
+
+def _all_permission_problems(wf: Workflow) -> list[str]:
+    """Rule 4 across the top-level and every job-level declaration.
+
+    A job-level `permissions:` overrides the top-level one for that
+    job, so checking only the top level (the old behaviour) let an
+    automatic workflow grant itself write access per job.
+    """
+    problems: list[str] = []
+    top = wf.top.get("permissions")
+    if top is not None:
+        if top and not top[0].startswith(" "):
+            problems.extend(_permission_problems(
+                wf.name, "top-level", top[0], top[1:]))
+        else:
+            problems.extend(_permission_problems(
+                wf.name, "top-level", "", top))
+    for job, body in wf.jobs.items():
+        seen = 0
+        for i, line in enumerate(body):
+            m = JOB_PERMISSIONS_RE.match(line)
+            if not m:
+                continue
+            seen += 1
+            if seen > 1:
+                problems.append(
+                    f"{wf.name}: duplicate permissions in job {job!r} "
+                    "(fail-closed)")
+                continue
+            block = []
+            for follow in body[i + 1:]:
+                if follow.strip() and len(follow) - len(follow.lstrip()) <= 4:
+                    break
+                block.append(follow)
+            problems.extend(_permission_problems(
+                wf.name, f"job {job!r}", m.group(1), block))
+    return problems
+
+
 def check_workflow(wf: Workflow) -> list[str]:
     problems = list(wf.problems)
 
@@ -171,11 +311,10 @@ def check_workflow(wf: Workflow) -> list[str]:
             problems.append(
                 f"{wf.name}: automatic workflow must declare top-level "
                 "permissions (fail-closed)")
-        for perm in WRITE_PERM_RE.findall("\n".join(wf.top.get("permissions", []))):
-            problems.append(
-                f"{wf.name}: automatic workflow has write permission {perm!r}")
-        if re.search(r"^permissions:\s*write-all\s*$", wf.code, re.M):
-            problems.append(f"{wf.name}: permissions: write-all is forbidden")
+        # Top-level AND every job-level declaration: any write /
+        # write-all, in block, inline-flow, quoted or commented
+        # spelling, is red (see _permission_problems).
+        problems.extend(_all_permission_problems(wf))
         for secret in sorted(set(SECRET_RE.findall(wf.code))):
             if secret != "GITHUB_TOKEN":
                 problems.append(
