@@ -8162,7 +8162,7 @@ async fn storage_cleanup_uses_product_paths_deduplicates_and_requires_confirmati
         .as_deref()
         .and_then(std::path::Path::parent)
         .unwrap()
-        .join("skills/.agent/plantask/conversation/board.json");
+        .join("skills/.agent/plan-board/conversation/board.json");
     std::fs::create_dir_all(plantask_file.parent().unwrap()).expect("plantask directory");
     std::fs::write(&plantask_file, b"{}").expect("plantask file");
     let file = std::fs::File::options()
@@ -8179,7 +8179,7 @@ async fn storage_cleanup_uses_product_paths_deduplicates_and_requires_confirmati
         Some(json!({
             "dry_run": false,
             "confirm": true,
-            "categories": ["plantask"]
+            "categories": ["plan_board"]
         })),
     )
     .await;
@@ -16058,4 +16058,94 @@ async fn low_level_api_semantics_pagination_validation_and_413() {
     assert_eq!(deleted["deleted_counts"]["vulnerabilities"], 3, "{deleted}");
     assert_eq!(deleted["deleted_counts"]["projects"], 1, "{deleted}");
     assert!(deleted["deleted_total"].as_u64().unwrap_or(0) >= 4, "{deleted}");
+}
+
+/// P2: audit_logs 此前无生产写入方（审计页恒空）、响应无 CSP/安全头。
+/// 验证写操作与登录失败真落库、GET 不落库、且不记录密码/令牌；
+/// 同时验证安全头下发（含错误响应）与插件 proxy 路径跳过 CSP。
+#[tokio::test]
+async fn audit_log_writes_and_security_headers() {
+    let app = test_app().await;
+
+    // 登录失败 -> auth 类 failure 记录，actor 为 anonymous。
+    let (status, _) = call(
+        &app,
+        Method::POST,
+        "/api/auth/login",
+        None,
+        Some(json!({ "username": "admin", "password": "wrong-password-marker" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+    let token = login(&app, "admin", "admin-password").await;
+
+    // 一次普通写操作。
+    let (status, project) = call(
+        &app,
+        Method::POST,
+        "/api/projects",
+        Some(&token),
+        Some(json!({ "name": "audit-probe" })),
+    )
+    .await;
+    assert!(status.is_success(), "{project}");
+
+    // GET 不产生审计记录。
+    let (status, logs) = call(
+        &app,
+        Method::GET,
+        "/api/audit/logs?page_size=100",
+        Some(&token),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{logs}");
+    let entries = logs["logs"].as_array().expect("logs array");
+    // 登录失败 + 登录成功 + 建项目 = 3 条，GET 本身不计。
+    assert_eq!(entries.len(), 3, "{logs}");
+    let rendered = logs.to_string();
+    assert!(
+        !rendered.contains("wrong-password-marker") && !rendered.contains(&token),
+        "audit log must not contain credentials: {logs}"
+    );
+    assert!(entries.iter().any(|entry| {
+        entry["category"] == "auth"
+            && entry["result"] == "failure"
+            && entry["actor"] == "anonymous"
+    }), "{logs}");
+    assert!(entries.iter().any(|entry| {
+        entry["action"] == "POST /api/projects"
+            && entry["result"] == "success"
+            && entry["actor"] == "admin"
+    }), "{logs}");
+
+    // 安全头：SPA 与 API 错误响应都带 CSP/nosniff/XFO/Referrer/Permissions。
+    for uri in ["/", "/api/does-not-exist"] {
+        let (_, headers, _) = call_text(&app, Method::GET, uri, Some(&token), None).await;
+        let csp = headers
+            .get("content-security-policy")
+            .and_then(|value| value.to_str().ok())
+            .unwrap_or_default();
+        assert!(csp.contains("default-src 'self'"), "{uri}: {csp}");
+        assert!(csp.contains("frame-ancestors 'self'"), "{uri}: {csp}");
+        assert_eq!(headers["x-content-type-options"], "nosniff", "{uri}");
+        assert_eq!(headers["x-frame-options"], "SAMEORIGIN", "{uri}");
+        assert_eq!(headers["referrer-policy"], "same-origin", "{uri}");
+        assert!(headers.contains_key("permissions-policy"), "{uri}");
+        // 测试连接非 TLS，不应下发 HSTS。
+        assert!(!headers.contains_key("strict-transport-security"), "{uri}");
+    }
+
+    // 插件 proxy 路径跳过主站 CSP（第三方插件 UI），其余头仍在。
+    let (_, headers, _) = call_text(
+        &app,
+        Method::GET,
+        "/api/plugins/proxy/nonexistent/",
+        Some(&token),
+        None,
+    )
+    .await;
+    assert!(!headers.contains_key("content-security-policy"));
+    assert_eq!(headers["x-content-type-options"], "nosniff");
 }
