@@ -714,65 +714,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "panghusec-server"
-version = "1.0.0"
-dependencies = [
- "aes",
- "aes-gcm",
- "agent-builtin-tools",
- "agent-core",
- "agent-provider",
- "agent-runtime",
- "agent-session",
- "agent-tool-recipes",
- "agent-tools",
- "argon2",
- "async-trait",
- "axum",
- "axum-server",
- "base64 0.22.1",
- "bcrypt",
- "cbc",
- "chrono",
- "dingtalk-stream-sdk",
- "encoding_rs",
- "flate2",
- "futures-util",
- "hex",
- "image",
- "ipnet",
- "jsonschema",
- "open-lark",
- "psl",
- "qqbot-sdk-rs",
- "rand 0.8.8",
- "rcgen",
- "regex",
- "reqwest 0.12.28",
- "rustls",
- "serde",
- "serde_json",
- "serde_yaml",
- "sha1",
- "sha2",
- "sqlx",
- "subtle",
- "tar",
- "tempfile",
- "thiserror 2.0.21",
- "tokio",
- "tokio-rustls",
- "tokio-stream",
- "tokio-tungstenite 0.29.0",
- "tokio-util",
- "tower",
- "tower-http",
- "url",
- "uuid",
- "zip",
-]
-
-[[package]]
 name = "ctr"
 version = "0.9.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2071,6 +2012,65 @@ name = "outref"
 version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1a80800c0488c3a21695ea981a54918fbb37abf04f4d0720c453632255e2ff0e"
+
+[[package]]
+name = "panghusec-server"
+version = "1.0.0"
+dependencies = [
+ "aes",
+ "aes-gcm",
+ "agent-builtin-tools",
+ "agent-core",
+ "agent-provider",
+ "agent-runtime",
+ "agent-session",
+ "agent-tool-recipes",
+ "agent-tools",
+ "argon2",
+ "async-trait",
+ "axum",
+ "axum-server",
+ "base64 0.22.1",
+ "bcrypt",
+ "cbc",
+ "chrono",
+ "dingtalk-stream-sdk",
+ "encoding_rs",
+ "flate2",
+ "futures-util",
+ "hex",
+ "image",
+ "ipnet",
+ "jsonschema",
+ "open-lark",
+ "psl",
+ "qqbot-sdk-rs",
+ "rand 0.8.8",
+ "rcgen",
+ "regex",
+ "reqwest 0.12.28",
+ "rustls",
+ "serde",
+ "serde_json",
+ "serde_yaml",
+ "sha1",
+ "sha2",
+ "sqlx",
+ "subtle",
+ "tar",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "tokio-rustls",
+ "tokio-stream",
+ "tokio-tungstenite 0.29.0",
+ "tokio-util",
+ "tower",
+ "tower-http",
+ "url",
+ "uuid",
+ "zip",
+]
 
 [[package]]
 name = "parking"

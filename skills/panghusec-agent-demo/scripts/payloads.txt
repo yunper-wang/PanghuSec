@@ -1,4 +1,6 @@
-# Placeholder payloads for authorized testing labs only.
-sqli-probe: '
-xss-probe: <svg/onload=alert(1)>
-ssrf-probe: http://127.0.0.1:80 (only if scope explicitly allows loopback)
+# 无害探针占位清单，仅供授权环境内的教学演示。
+# 每行格式：类别 | 探针 | 观察点。未经授权不得发送。
+注入报错 | ' | 响应是否泄露数据库错误细节
+反射编码 | <b>probe</b> | 回显处是否被转义而非原样渲染
+路径规范化 | ../probe.txt | 服务端是否拒绝跳出预期目录
+回调可达 | https://example.invalid/probe | 是否出现服务端主动请求

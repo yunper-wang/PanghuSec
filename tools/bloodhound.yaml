@@ -1,28 +1,21 @@
 name: "bloodhound"
 command: "bloodhound-python"
 enabled: true
-short_description: "Active Directory 攻击路径分析和可视化工具"
+short_description: "采集 AD 域内的用户、组、会话与 ACL 关系，找出通往高权限的路径"
 description: |
-  BloodHound 是一个 Active Directory 攻击路径分析和可视化工具，通过收集域内信息并分析攻击路径。
+  bloodhound-python 以一个普通域账号的身份登录域控，把域里的用户、组、
+  计算机、登录会话和 ACL 权限关系批量拉下来，生成可导入 BloodHound 界面
+  的 JSON 数据。导入后就能以图的方式看清：从当前账号出发，沿着哪条关系链
+  能走到域管理员，哪些机器上留着高权限会话。
 
-  **主要功能：**
-  - 域信息收集
-  - 攻击路径分析
-  - 权限关系可视化
-  - 最短攻击路径计算
-  - 高风险路径识别
+  适用场景：AD 环境安全评估与红队演练中规划提权/横向路线；蓝队自查
+  危险的 ACL 配置与过度授权；域审计时定位高风险账号关系。
 
-  **使用场景：**
-  - Active Directory 安全评估
-  - 后渗透测试
-  - 域环境审计
-  - 红队演练
-
-  **注意事项：**
-  - 需要域用户凭据
-  - 需要 Neo4j 数据库支持
-  - 收集过程可能需要较长时间
-  - 建议在授权环境中使用
+  输出要点：当前目录下生成 users/groups/computers/sessions 等 JSON 文件，
+  本工具只负责采集，画图分析在 BloodHound 界面里做。`collection_method`
+  默认 `All` 采得最全也最吵，动静敏感时改 `Default` 只采基础关系。
+  注意：必须有有效域凭据（`username`/`password`）并能连通域控（`dc`），
+  采集会在域控留下大量查询日志，只在授权评估中使用。
 parameters:
   - name: "domain"
     type: "string"
@@ -57,15 +50,6 @@ parameters:
     format: "flag"
   - name: "additional_args"
     type: "string"
-    description: |
-      额外的bloodhound参数。用于传递未在参数列表中定义的bloodhound选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+    description: "透传给 bloodhound-python 的其余选项，如 `--zip` 打包输出、`-ns` 指定 DNS 服务器、`--disable-autogc` 关闭自动 GC 查询。多个选项空格分隔。"
     required: false
     format: "positional"

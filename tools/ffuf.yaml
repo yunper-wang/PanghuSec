@@ -1,22 +1,20 @@
 name: "ffuf"
 command: "ffuf"
 enabled: true
-short_description: "快速Web模糊测试工具，用于目录、参数和内容发现"
+short_description: "把字典逐个填进 URL 的 FUZZ 占位处，目录/参数/子域名都能 fuzz"
 description: |
-  FFuf是一个快速的Web模糊测试工具，用于目录发现、参数模糊测试和内容发现。
+  ffuf 的玩法就一个：URL 里写 FUZZ 的地方会被字典词条逐个替换，
+  再按状态码、大小等条件筛出有意义的响应。FUZZ 放在路径里是目录发现，
+  放在参数值里是参数 fuzz，放在 Host 头相关位置（配合请求头选项）
+  能探虚拟主机。`match_codes` 默认收 200/204/重定向/401/403，
+  `wordlist` 默认指向 dirb 的 common.txt。
 
-  **主要功能：**
-  - 快速目录和文件发现
-  - 参数模糊测试
-  - 虚拟主机发现
-  - 自定义过滤器和匹配器
-  - 多线程支持
+  适用场景：目录与文件发现；参数值爆破（如 id 枚举）；虚拟主机探活。
 
-  **使用场景：**
-  - Web应用安全测试
-  - 目录枚举
-  - 参数发现
-  - 内容发现
+  输出要点：命中的词条、状态码、响应大小与词数，大小明显异于众的
+  往往是真命中。注意：默认字典路径在精简镜像里可能不存在，报找不到
+  文件时用 `wordlist` 指定实际存在的字典；请求量等于字典大小，
+  只 fuzz 授权站点，必要时用 `additional_args` 加 `-rate` 限速。
 parameters:
   - name: "url"
     type: "string"
@@ -40,6 +38,6 @@ parameters:
     format: "flag"
   - name: "additional_args"
     type: "string"
-    description: "额外的FFuf参数"
+    description: "透传给 ffuf 的其余选项，如 `-rate 50` 限速、`-fs 1234` 按大小过滤、`-H` 附带请求头。多个选项空格分隔。"
     required: false
     format: "positional"

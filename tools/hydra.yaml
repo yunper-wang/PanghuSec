@@ -2,21 +2,19 @@ name: "hydra"
 command: "hydra"
 args: ["-I"]
 enabled: true
-short_description: "密码暴力破解工具，支持多种协议和服务"
+short_description: "对授权目标做多协议登录口令核查，先小字典试跑再扩量"
 description: |
-  Hydra 是网络登录口令爆破工具，支持 SSH、FTP、HTTP、SMB 等多种协议。
+  按协议模块（SSH、FTP、HTTP 表单、SMB 等）逐对尝试账密组合，核查弱口令与默认口令。默认找到一对即停（-f）、4 并行、忽略 restore 文件（-I），把单次运行的动静压到可控范围。
 
   **调用约定（必读）：**
-  - 必须提供 **用户名**：`username`（-l）或 `username_file`（-L）至少其一
-  - 必须提供 **口令**：`password`（-p）、`password_file`（-P）或 `-C`（经 `additional_args`）至少其一
-  - **先用小字典试跑**（几十～几百条），确认目标可达再扩大；禁止默认使用 rockyou 等超大字典
-  - 默认已启用：找到即停（-f）、并行 4（-t）、忽略 restore（-I）；长任务请设 `output_file`
+  - 用户名：username（-l）与 username_file（-L）至少给一个
+  - 口令：password（-p）、password_file（-P）或经 additional_args 传 -C 账密对文件，至少给一个
+  - 先用几十到几百条的小字典确认目标可达、模块选对，再考虑扩量；不要一上来就上 rockyou 量级
+  - 命令形态是 `hydra [选项] <target> <service>`，target/service 是位置参数，别写进选项里
 
-  **CLI 顺序：** `hydra [选项] <target> <service>`（本工具已按此顺序组参，勿把 target 写在选项前）
+  **看什么输出：** 命中的账密对逐行打印，长任务务必给 output_file 落盘；无命中先排查服务名、端口与表单参数，而不是盲目加大字典。
 
-  **使用场景：** 授权环境下的弱口令检测、密码强度评估
-
-  **注意：** 仅用于已授权目标；对无响应目标请减小 `wait_time` 或缩小字典，避免长时间挂起。
+  **边界：** 只对已授权目标使用；目标无响应时调小 wait_time 或收窄字典，避免长时间挂起和触发账户锁定。
 parameters:
   - name: "username"
     type: "string"

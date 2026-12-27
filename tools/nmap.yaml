@@ -1,28 +1,20 @@
 name: "nmap"
 command: "nmap"
-# 默认：TCP 连接扫描 + 版本检测 + 默认 NSE 脚本（无 root 也可用）
+# 默认组合：连接扫描认端口、版本探测认服务、默认脚本抓基础信息；无 root 可跑
 args: ["-sT", "-sV", "-sC"]
 enabled: true
-short_description: "网络扫描：端口/服务/脚本；可选时序、自定义 NSE、OS 检测（需 root）"
+short_description: "端口/服务/默认脚本一体的网络扫描，无 root 也能跑通"
 description: |
-  网络映射与端口扫描。
+  默认组合 `-sT -sV -sC`：TCP 连接扫描摸开放端口、版本探测认服务、默认 NSE 脚本抓基础信息，无需 root 即可完成一轮像样的摸底。
 
-  **默认行为（只传 target/ports 即可）：**
-  - `-sT` TCP 连接扫描（无需 root）
-  - `-sV` 版本检测
-  - `-sC` 默认 NSE 脚本
+  **何时用：**
+  - 摸清单台主机或一个网段的开放端口与服务版本
+  - masscan 粗筛后对命中地址做精查
+  - 用 nse_scripts 指定脚本（如 vuln、http-*）做定向核查
 
-  **可选增强：**
-  - `timing`：`-T0`～`-T5` 时序
-  - `nse_scripts`：`--script` 自定义脚本（如 `vuln`、`http-*`）
-  - `os_detection`：`-O` **必须 root**，否则 nmap 会 QUITTING
-  - `aggressive`：`-A` **必须 root**（含 OS 检测）
-  - `scan_type`：若传入则**整段替换**上述默认 `-sT -sV -sC`，需自行写上需要的选项（如 `-sT -sV`）
+  **看什么输出：** 端口状态、服务与版本、脚本回显分段呈现；timing 调速度（T4 常用），ports 不填扫常用端口集，全端口 `1-65535` 很慢先想清楚。scan_type 一旦填写会整段替换默认组合，需要的选项自己写全。
 
-  **注意事项：**
-  - `-sS` SYN 扫描需要 root；无 root 请用默认或 `-sT`
-  - 扫描全端口 `1-65535` 非常慢，建议先常用端口
-  - 请确保有权限扫描目标
+  **边界：** os_detection（-O）与 aggressive（-A）、SYN 扫描（-sS）都需要 root，无权限时保持默认；只扫授权范围，激进时序可能影响脆弱服务。
 parameters:
   - name: "target"
     type: "string"

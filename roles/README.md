@@ -1,61 +1,70 @@
-# 角色配置文件说明
+# 角色预设目录
 
-本目录包含所有角色配置文件，每个角色定义了AI的行为模式与可用工具。
+这里放的是会话级角色预设：选定一个预设，等于给本轮对话加一段
+视角提示，并可顺带收窄可用工具。它与 `agents/` 下的子代理不是
+一回事——子代理是被编排者派单的执行单元，预设只是入口姿态。
+两者的对应关系写在每个预设的 `agent_refs` 里，见下表。
 
-## 创建新角色
+## 与子代理角色集的对应
 
-创建新角色时，请在 `roles/` 目录下创建 YAML 文件，格式如下：
+子代理共十一个，另有三位编排者；预设只引用其中存在的 id。
+公开情报已并入侦察测绘，低干扰约束已并入测评规划的约束单，
+因此不再有单独承接这两件事的预设或子代理。
 
-**方式1：显式指定工具列表（推荐）**
+| 预设文件 | 主域 | 对应子代理 / 编排者 |
+|---|---|---|
+| 默认.yaml | work 作业 | panghusec-deep、panghusec-plan-execute、panghusec-supervisor、engagement-planning |
+| 信息收集.yaml | risk 风险 | recon、attack-surface-enumeration |
+| 综合漏洞扫描.yaml | watch 态势 | vulnerability-triage、penetration |
+| Web应用扫描.yaml | risk 风险 | attack-surface-enumeration、penetration |
+| Web框架测试.yaml | risk 风险 | attack-surface-enumeration、vulnerability-triage |
+| API安全测试.yaml | risk 风险 | attack-surface-enumeration、penetration |
+| 渗透测试.yaml | risk 风险 | penetration、vulnerability-triage |
+| 后渗透测试.yaml | risk 风险 | privilege-escalation、lateral-movement、persistence-maintenance、cleanup-rollback |
+| 云安全审计.yaml | watch 态势 | vulnerability-triage、reporting-remediation |
+| 容器安全.yaml | risk 风险 | privilege-escalation、vulnerability-triage |
+| 二进制分析.yaml | risk 风险 | penetration、impact-exfiltration |
+| 数字取证.yaml | watch 态势 | impact-exfiltration、reporting-remediation |
+| CTF.yaml | work 作业 | penetration、privilege-escalation |
+
+主域取五任务域之一（watch / work / risk / capability / platform），
+按交付物最终被处置的页面归类；`domain` 与 `agent_refs` 是声明
+字段，后端原样透传、不参与运行时决策，改动它们不改变行为。
+
+## 文件与字段
+
+后端按文件名加载本目录的 `.yaml` / `.yml`，`name` 必须与文件名
+（去扩展名）一致：子代理 front matter 的 `bind_role`、会话里选的
+角色名，都按这个名字查表，改名即断链。字段如下：
+
+- `name`：角色名，与文件名一致（必填）。
+- `description`：一句话职责，目录页与选角时展示（必填）。
+- `domain`：主域声明，取值见上（可选）。
+- `agent_refs`：对应子代理或编排者 id 列表（可选，声明用）。
+- `user_prompt`：追加到会话的视角提示；空字符串表示不追加。
+- `icon`：展示用图标（可选）。
+- `tools`：工具白名单（可选，见下节）。
+- `enabled`：`false` 时该预设不可选（必填）。
+
+## 工具白名单
+
+不写 `tools` 时，沿用 MCP 管理中已开启的全部工具；写了则只
+放行列表内的工具。若要收窄，记得把落库与知识检索这三项留住，
+否则结论无处沉淀：
+
 ```yaml
-name: 角色名称
-description: 角色描述
-user_prompt: 用户提示词（追加到用户消息前，用于引导AI行为）
-icon: "图标（可选）"
 tools:
-    # 添加你需要的工具...
-    # ⚠️ 重要：建议包含以下核心内置 MCP 工具（漏洞与知识库）
-    - record_vulnerability
-    - list_knowledge_risk_types
-    - search_knowledge_base
-enabled: true
+  - record_vulnerability
+  - list_knowledge_risk_types
+  - search_knowledge_base
 ```
 
-**方式2：不设置tools字段（使用所有已开启的工具）**
-```yaml
-name: 角色名称
-description: 角色描述
-user_prompt: 用户提示词（追加到用户消息前，用于引导AI行为）
-icon: "图标（可选）"
-# 不设置tools字段，将默认使用所有MCP管理中已开启的工具
-enabled: true
-```
+技能包由会话内的 `skill` 工具按需加载，与预设无绑定关系。
 
-## ⚠️ 重要提醒：核心内置 MCP 工具
+## 新增预设
 
-**如果设置了 `tools` 字段，请务必在列表中包含以下工具（至少这三项）：**
-
-1. **`record_vulnerability`** - 漏洞管理工具，用于记录发现的漏洞
-2. **`list_knowledge_risk_types`** - 知识库工具，列出可用的风险类型
-3. **`search_knowledge_base`** - 知识库工具，搜索知识库内容
-
-按需还可加入 WebShell、批量任务等其它内置或外部工具（以 MCP 管理中已启用的为准）。
-
-**Skills（技能包）**：在 **Agent 单代理或多代理** 会话中由内置 **`skill`** 工具按需加载 `skills_dir` 下的包，与角色 YAML 无绑定关系。
-
-**注意**：如果不设置 `tools` 字段，系统会默认使用所有 MCP 管理中已开启的工具。为明确控制角色可用工具，建议显式设置 `tools` 字段。
-
-## 角色配置字段说明
-
-- **name**: 角色名称（必填）
-- **description**: 角色描述（必填）
-- **user_prompt**: 用户提示词，会追加到用户消息前，用于引导AI采用特定的测试方法和关注点（可选）
-- **icon**: 角色图标，支持Unicode emoji（可选）
-- **tools**: 工具列表，指定该角色可用的工具（可选）
-  - **如果不设置 `tools` 字段**：默认会选中**全部MCP管理中已开启的工具**
-  - **如果设置了 `tools` 字段**：只使用列表中指定的工具（建议至少包含上述核心内置工具）
-- **enabled**: 是否启用该角色（必填，true/false）
-
-## 示例
-
-参考本目录下的其他角色文件，如 `渗透测试.yaml`、`Web应用扫描.yaml` 等。
+复制一份现有文件，改文件名与 `name`（保持一致），重写
+`description` 与 `user_prompt`，并在 `agent_refs` 里填真实存在的
+子代理 id。提示词里写清三件事即可：本预设看什么、交付长什么
+样、什么情况下停下回报。范围纪律与各子代理一致：只对派单写明
+的目标行动，越界或范围矛盾时停损，不自行扩大。

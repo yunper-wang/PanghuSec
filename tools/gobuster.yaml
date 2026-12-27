@@ -1,21 +1,17 @@
 name: "gobuster"
 command: "gobuster"
 enabled: false
-short_description: "Web内容扫描工具，用于发现目录、文件和子域名"
+short_description: "按字典枚举 Web 目录、子域名或虚拟主机（当前默认停用）"
 description: |
-  Gobuster是一个快速的内容发现工具，用于Web应用程序的目录、文件和子域名枚举。
+  用字典逐条试探目标：dir 模式找隐藏路径与文件，dns 模式猜子域名，vhost 模式撞虚拟主机，fuzz 模式把字典填进 URL 模板。当前 enabled=false，需要时先确认本机已装 gobuster 再启用。
 
-  **主要功能：**
-  - 目录和文件发现
-  - DNS子域名枚举
-  - 虚拟主机发现
-  - 支持多种模式（dir, dns, fuzz, vhost）
+  **何时用：**
+  - 主动爬取之外补一轮字典式内容发现，找备份文件、管理入口
+  - 资产梳理时扩子域名面，或确认同一 IP 上挂了哪些站点
 
-  **使用场景：**
-  - Web应用安全测试
-  - 目录枚举和文件发现
-  - 子域名发现
-  - 渗透测试信息收集
+  **看什么输出：** 命中的路径/主机名及其状态码、响应长度；先滤掉统一返回 200 的软 404 噪音，再逐个实测命中项。url 在 dns/vhost 模式下填域名，dir/fuzz 模式填完整 URL。
+
+  **边界：** 字典质量决定上限，默认 dirb common 只是起点；请求量随字典线性增长，目标有速率限制时先降速再扩字典。
 parameters:
   - name: "mode"
     type: "string"
@@ -48,6 +44,7 @@ parameters:
     format: "flag"
   - name: "additional_args"
     type: "string"
-    description: "额外的Gobuster参数"
+    description: |
+      透传 gobuster 其余开关，如 `-t 20` 线程、`-x php,txt` 扩展名、`--status-codes 200,301,403` 过滤状态码。空格分隔，拼在命令末尾。
     required: false
     format: "positional"

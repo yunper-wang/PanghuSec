@@ -58,19 +58,18 @@ args:
     fi
   - "_"
 enabled: true
-short_description: "在指定虚拟环境中创建/激活并安装Python依赖"
+short_description: "把 Python 包装进隔离虚拟环境，不污染系统解释器"
 description: |
-  在虚拟环境中安装Python包。
+  为某个工具或脚本准备专属 venv 并 pip 安装指定包：env_name=default 时用当前虚拟环境或项目根目录下的 venv，填了名字则落在 ~/.panghu/venvs/<名字> 下，互不干扰。
 
-  **主要功能：**
-  - 安装Python包
-  - 虚拟环境支持
-  - 依赖管理
+  **何时用：**
+  - 临时工具缺依赖，又不想动系统 Python
+  - 不同项目依赖版本打架，需要一人一个环境
+  - 复现问题时搭一个干净环境排除本机污染
 
-  **使用场景：**
-  - 环境配置
-  - 依赖安装
-  - 工具安装
+  **看什么输出：** pip 的下载与安装日志；失败先看包名拼写与索引可达性，再看 additional_args 里的版本约束是否冲突。
+
+  **边界：** additional_args 会原样拼进 pip install（如版本锁定 `--index-url` 换源），只传自己确认过的参数；装包等于执行第三方代码，来源不明的包先核实再装。
 parameters:
   - name: "package"
     type: "string"
@@ -88,15 +87,7 @@ parameters:
   - name: "additional_args"
     type: "string"
     description: |
-      额外的install-python-package参数。用于传递未在参数列表中定义的install-python-package选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+      原样追加到 pip install 之后，如 `==1.2.3` 锁版本（需与包名连写时改 package）、`--index-url <源>` 换索引。空格分隔。
     required: false
     format: "positional"
     default: ""

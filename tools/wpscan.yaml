@@ -1,33 +1,34 @@
 name: "wpscan"
 command: "wpscan"
 enabled: true
-# 允许的退出码列表：wpscan在目标不是WordPress站点时会返回退出码4，这是正常的信息性输出
+# 退出码 4 表示目标不是 WordPress 站点，属正常的信息性结果，不按失败处理
 allowed_exit_codes: [4]
-short_description: "WordPress安全扫描器，用于检测WordPress漏洞"
+short_description: "针对 WordPress 核心、主题、插件的专项安全检查"
 description: |
-  WPScan是专门用于WordPress安全扫描的工具，可以检测主题、插件和核心漏洞。
+  WPScan 专攻 WordPress：识别核心、主题与插件的版本，再对照漏洞库
+  指出哪些组件存在已知问题，同时检查用户枚举、弱配置等常见暴露面。
 
-  **主要功能：**
-  - WordPress核心漏洞检测
-  - 主题和插件漏洞扫描
-  - 用户枚举
-  - 密码暴力破解
-  - 安全配置检查
+  **适用场景：**
+  - 自有 WordPress 站点上线前与日常巡检
+  - 插件/主题更新后复核，确认高危漏洞是否已消除
+  - 授权测试中快速摸清站点组件清单
 
-  **使用场景：**
-  - WordPress安全评估
-  - 漏洞扫描
-  - 渗透测试
-  - 安全审计
+  **输出要点：**
+  - 列出识别到的版本、命中的漏洞条目与参考链接
+  - 目标不是 WordPress 时以退出码 4 结束，属正常的信息性结果，
+    已在 allowed_exit_codes 中放行
+
+  **注意：** 枚举强度与口令尝试等激进选项需经 additional_args 显式传入，
+  默认只做常规检查；只扫描自有或已获授权的站点，避免给对方造成负载。
 parameters:
   - name: "url"
     type: "string"
-    description: "WordPress站点URL"
+    description: "WordPress 站点 URL"
     required: true
     flag: "--url"
     format: "flag"
   - name: "additional_args"
     type: "string"
-    description: "额外的WPScan参数"
+    description: "未单列的 WPScan 选项从这里透传，空格分隔，拼在命令末尾。例：--enumerate vp,vt,u（枚举插件/主题/用户）、--plugins-detection aggressive（激进插件探测）、--random-user-agent。注意：口令尝试类选项只对已获授权站点使用，API token 不要写进仓库文件"
     required: false
     format: "positional"

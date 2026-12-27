@@ -1,51 +1,49 @@
 name: "volatility3"
 command: "volatility3"
 enabled: true
-short_description: "Volatility3内存取证分析工具"
+short_description: "对内存镜像跑插件，还原进程、连接等现场信息"
 description: |
-  Volatility3是Volatility框架的下一代版本，用于内存取证分析。
+  Volatility 3 用于内存取证：拿到一份内存镜像后，通过插件还原事发时
+  机器上跑着什么进程、连着哪些网络、加载了哪些模块。
 
-  **主要功能：**
-  - 内存转储分析
-  - 高级插件系统
-  - 改进的性能
-  - 更好的文档
+  **适用场景：**
+  - 事件响应：从内存镜像里找可疑进程、注入痕迹与外连地址
+  - 恶意软件分析：提取进程内存、命令行与打开的文件
+  - 取证复盘：把内存证据与磁盘、日志证据互相印证
 
-  **使用场景：**
-  - 内存取证
-  - 恶意软件分析
-  - 事件响应
-  - 数字取证
+  **输出要点：**
+  - 结果由所选插件决定，常见插件如 windows.pslist.PsList（进程列表）、
+    windows.netscan.NetScan（网络连接）、linux.pslist.PsList
+  - 输出为表格文本，量大时建议落盘后再筛选
+
+  **注意：** 插件名带操作系统前缀，要与镜像来源对上；镜像文件只读分析，
+  不要在原始证据上直接操作，先留副本。
 parameters:
   - name: "memory_file"
     type: "string"
-    description: "内存转储文件路径"
+    description: "内存镜像文件路径（只读分析，先留副本）"
     required: true
     flag: "-f"
     format: "flag"
   - name: "plugin"
     type: "string"
-    description: "要执行的Volatility3插件"
+    description: "要运行的插件全名，如 windows.pslist.PsList、windows.netscan.NetScan"
     required: true
     position: 0
     format: "positional"
   - name: "output_file"
     type: "string"
-    description: "输出文件路径"
+    description: "输出目录（volatility3 的 -o 指向目录，提取文件落到此处）"
     required: false
     flag: "-o"
     format: "flag"
   - name: "additional_args"
     type: "string"
     description: |
-      额外的volatility3参数。用于传递未在参数列表中定义的volatility3选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+      未单列的 volatility3 选项从这里透传，空格分隔，拼在命令末尾。
+      例：--renderer json（以 JSON 形式输出，便于后续处理）、
+      --save-config（保存符号表等配置，加速后续运行）。
+      插件自身的专属参数也从这里跟在插件名之后传入。
+      注意：参数名以本机 volatility3 --help 为准。
     required: false
     format: "positional"

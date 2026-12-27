@@ -55,8 +55,8 @@ test('renamed shared assets exist under PanghuSec names', () => {
   for (const rel of [
     'skills/panghusec-agent-demo/SKILL.md',
     'plugins/browser-extension/panghusec-browser-extension/manifest.json',
-    'plugins/burp-suite/panghusec-burp-extension/src/main/java/burp/PanghuSecClient.java',
-    'plugins/burp-suite/panghusec-burp-extension/src/main/java/burp/PanghuSecTab.java',
+    'plugins/burp-suite/panghusec-burp-extension/src/main/java/burp/PanghuSecApiClient.java',
+    'plugins/burp-suite/panghusec-burp-extension/src/main/java/burp/PanghuSecPanel.java',
   ]) assert.ok(fs.existsSync(path.join(repoRoot, rel)), rel);
   const skill = fs.readFileSync(path.join(repoRoot, 'skills/panghusec-agent-demo/SKILL.md'), 'utf8');
   assert.match(skill, /^name: panghusec-agent-demo$/m);

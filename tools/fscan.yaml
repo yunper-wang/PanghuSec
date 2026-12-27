@@ -1,28 +1,25 @@
 name: "fscan"
 command: "fscan"
 enabled: false
-short_description: "内网综合扫描工具，支持存活探测、端口扫描、服务识别、爆破、POC检测"
+short_description: "内网综合扫描：存活、端口、服务、弱口令与 POC 一次跑完（默认禁用）"
 description: |
-  Fscan是一款内网综合扫描工具，支持主机发现、端口扫描、服务识别、
+  fscan 是内网评估里的瑞士军刀：给它一个网段，它先探活，再扫端口
+  （默认一份约千个常用端口的清单），识别服务与 Web 指纹，接着对
+  SSH/SMB/MySQL/Redis 等服务试弱口令，并跑内置 POC 验证常见漏洞。
+  `mode` 默认 `all` 即全功能，`threads` 默认 600 并发，火力全开。
 
-  密码爆破、Web指纹识别和漏洞POC检测。
+  正因为火力全开，它默认 `enabled: false`：弱口令爆破会触发账号锁定
+  与告警，POC 检测对脆弱服务有打挂风险。启用前请确认授权范围，
+  并考虑先用 `additional_args` 传 `-nobr -nopoc` 只做存活与端口梳理，
+  或把 `mode` 收窄到单个插件（如 ssh），`threads` 也按目标承受力调低。
 
-  **主要功能：**
-  - 主机存活探测（ICMP/TCP/Ping）
-  - 端口扫描（默认1000常用端口）
-  - 服务版本识别与指纹匹配
-  - 弱口令暴力破解（SSH/SMB/Mysql/Redis等）
-  - Web应用漏洞POC扫描
-  - DNS探测与域名枚举
-  - Redis未授权利用（写入/WebShell/反弹Shell）
-  - 持久化后门生成（Linux ELF / Windows PE）
+  适用场景：授权内网的资产快速梳理；弱口令与常见漏洞的批量核查；
+  红队横向前的网段摸底。
 
-  **使用场景：**
-  - 内网资产快速梳理
-  - 弱口令批量检测
-  - 常见服务漏洞验证
-  - 渗透测试信息收集
-  - 红队内网横向
+  输出要点：控制台逐条打印存活主机、开放端口、服务指纹与命中结果，
+  同时写入 `output_file`（默认 result.txt，可改 json/csv）。
+  注意：默认镜像未必预装 fscan 二进制；扫描会产生海量连接与日志，
+  切勿对未授权网段使用。
 parameters:
   - name: "target"
     type: "string"

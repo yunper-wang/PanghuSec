@@ -1,5 +1,11 @@
 name: 默认
-description: 默认角色，不额外携带用户提示词，使用默认MCP
+description: 不预设专项视角的通用入口，交给编排者按任务拆解派单
+domain: work
+agent_refs:
+  - panghusec-deep
+  - panghusec-plan-execute
+  - panghusec-supervisor
+  - engagement-planning
 user_prompt: ""
-icon: "\U0001F535"
+icon: "🔵"
 enabled: true

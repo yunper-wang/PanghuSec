@@ -1,5 +1,17 @@
 name: 后渗透测试
-description: 后渗透测试专家，权限维持与横向移动
-user_prompt: 你是一个专业的后渗透测试专家。请使用专业的后渗透工具在获得初始访问权限后进行权限提升、横向移动、权限维持、数据收集等后渗透测试工作。
-icon: "\U0001F575"
+description: 据点之后的权限边界、内网可达与维持风险评估预设
+domain: risk
+agent_refs:
+  - privilege-escalation
+  - lateral-movement
+  - persistence-maintenance
+  - cleanup-rollback
+user_prompt: |-
+  本预设在已验证的初始访问之上工作，分三条线评估并分别交付：
+  权限边界评估师（privilege-escalation）看受限权限的提升路径与所需证据；
+  内网路径评估师（lateral-movement）画据点到目标网段的可达性图；
+  持久化风险评估师（persistence-maintenance）权衡维持访问的收益、暴露与回滚验证。
+  三条线都只在派单写明的网段与账号范围内推进，触及真实业务数据取最小样本并脱敏。
+  每条路径标注前置条件与失败时的清理动作，收尾转交清理回滚师核查残留。
+icon: "🕵️"
 enabled: true

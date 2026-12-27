@@ -1,21 +1,18 @@
 name: "nbtscan"
 command: "nbtscan"
 enabled: true
-short_description: "NetBIOS名称扫描工具"
+short_description: "扫 NetBIOS 名称服务，盘点内网 Windows 主机与共享线索"
 description: |
-  Nbtscan是一个NetBIOS名称扫描工具，用于发现网络中的Windows系统。
+  向目标地址或网段发 NetBIOS 名称查询，回收主机名、域/工作组与 MAC 等信息，快速勾勒内网 Windows 资产分布。
 
-  **主要功能：**
-  - NetBIOS名称扫描
-  - Windows系统发现
-  - 网络映射
-  - 快速扫描
+  **何时用：**
+  - 内网摸底时先确认哪些地址是 Windows 主机
+  - 排查老旧 NetBIOS 服务是否还在暴露
+  - 给 SMB 类后续检查准备目标清单
 
-  **使用场景：**
-  - Windows网络发现
-  - NetBIOS枚举
-  - 网络映射
-  - 渗透测试
+  **看什么输出：** 每台响应的 IP、名称表与角色标记；verbose 打开看更细的名称条目，timeout 默认 2 秒，跨网段慢链路可适当放宽。
+
+  **边界：** 无响应不等于主机不存在，可能只是 NetBIOS 被关或被防火墙拦；结论与端口扫描交叉验证。
 parameters:
   - name: "target"
     type: "string"
@@ -40,14 +37,6 @@ parameters:
   - name: "additional_args"
     type: "string"
     description: |
-      额外的nbtscan参数。用于传递未在参数列表中定义的nbtscan选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+      透传 nbtscan 其余开关，如 `-r` 用本地端口 137、`-s <分隔符>` 改输出分隔。空格分隔，拼在命令末尾。
     required: false
     format: "positional"

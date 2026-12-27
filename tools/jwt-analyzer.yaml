@@ -1,21 +1,18 @@
 name: "jwt-analyzer"
 command: "jwt_tool"
 enabled: true
-short_description: "JWT令牌分析和漏洞测试工具"
+short_description: "拆解 JWT 并逐项试探常见实现缺陷（alg、签名、声明篡改）"
 description: |
-  高级JWT令牌分析和漏洞测试工具，用于检测JWT实现中的安全问题。
+  把一枚 JWT 拆成头、载荷、签名三段逐项检查，并可对着目标 URL 试探令牌操作类缺陷：算法混淆、空签名、弱密钥、过期与声明校验缺失等。
 
-  **主要功能：**
-  - JWT令牌分析
-  - 漏洞测试
-  - 攻击向量检测
-  - 令牌操作
+  **何时用：**
+  - 接手带 JWT 鉴权的接口，先看令牌结构与声明是否合理
+  - 验证服务端是否真的校验签名与 exp，而不是只解码就放行
+  - 修复后回归同一组篡改手法应被拒绝
 
-  **使用场景：**
-  - JWT安全测试
-  - 令牌分析
-  - 漏洞发现
-  - 安全测试
+  **看什么输出：** 解码后的头与载荷、各项试探的判定结果；只传 jwt_token 时做离线分析，给了 target_url 才发请求实测，结论以服务端实际响应为准。
+
+  **边界：** 令牌等同凭据，日志与报告里要脱敏；试探会产生真实请求，目标与时段先与授权范围对齐。
 parameters:
   - name: "jwt_token"
     type: "string"
@@ -32,14 +29,6 @@ parameters:
   - name: "additional_args"
     type: "string"
     description: |
-      额外的jwt-analyzer参数。用于传递未在参数列表中定义的jwt-analyzer选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+      透传 jwt_tool 其余开关（如字典爆破弱密钥、指定篡改模式，以本机帮助为准）。空格分隔，拼在命令末尾。
     required: false
     format: "positional"

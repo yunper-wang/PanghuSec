@@ -1,21 +1,17 @@
 name: "pwninit"
 command: "pwninit"
 enabled: true
-short_description: "CTF二进制漏洞利用设置工具"
+short_description: "为 pwn 题目自动配好 libc/loader 并生成利用脚本模板"
 description: |
-  Pwninit是一个用于CTF二进制漏洞利用设置的工具，自动配置libc和loader。
-
-  **主要功能：**
-  - 自动libc识别
-  - Loader配置
-  - 模板生成
-  - 环境设置
-
-  **使用场景：**
-  - CTF挑战
-  - 漏洞利用开发
-  - 环境配置
-  - 安全研究
+  用途：识别题目二进制所依赖的 libc 与动态链接器，把二进制改写为使用指定的 libc/ld 运行，并生成一份可直接改的利用脚本骨架。
+  适用场景：
+  - 拿到题目附件后快速搭起与远程一致的本地运行环境
+  - 避免手动 patchelf 改 interpreter/rpath 的繁琐与出错
+  - 批量处理多道题时统一环境准备流程
+  输出要点：
+  - 生成的脚本模板（默认 Python/pwntools 风格）与改写后的二进制
+  - 识别出的 libc 版本信息，便于后续查偏移
+  注意：会改写/生成文件，请在题目工作目录内运行；libc 与 ld 需与远程环境一致。
 parameters:
   - name: "binary"
     type: "string"
@@ -45,6 +41,9 @@ parameters:
   - name: "additional_args"
     type: "string"
     description: |
+      未单独建模的 pwninit 选项，空格分隔后追加到命令末尾。
+      示例：--no-template（只配环境不生成模板）等本机版本支持的选项；不确定时先查本机 pwninit --help。
+      注意：内容会原样进入命令行，只填可信的选项字符串。
       额外的pwninit参数。用于传递未在参数列表中定义的pwninit选项。
 
       **示例值：**

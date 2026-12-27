@@ -1,23 +1,70 @@
 ---
 name: active-directory-attack
 description: >-
-  内网域攻击:BloodHound,Kerberoast,ADCS ESC1/ESC8,NTLM Relay,Coerce,DACL,DCSync,Zerologon/NoPac/PrintNightmare,mitm6,LLMNR,Linux内网。Use when attacking Active Directory, ADCS, NTLM relay, or internal domain.
+  已授权内网域环境评估：目录服务侦察、Kerberos 票据问题、证书服务模板滥用、
+  认证中继与强制认证、目录权限滥用、复制权限与经典域控漏洞的判定方法。
+  适用于目标已进入 Windows 域或混合内网、需要规划域内路径的阶段。
 metadata:
-  tags: [渗透测试, penetration-testing, 红队]
+  tags: [内网评估, 目录服务, 授权测试]
 ---
 
-## 内网域攻击
+# 域环境路径评估
 
-```
-=== 内网域(2023+真实主战场) ===
-侦察: BloodHound(SharpHound收集→攻击路径) | Kerberos: GetNPUsers(AS-REP)/GetUserSPNs(Kerberoast)
-🚨ADCS(Certipy一把梭): certipy find -vulnerable | ESC1指定SAN申域管证书 | ESC8 relay到CA拿DC证书
-🚨NTLM Relay(比PtH重要,PtH常被EDR拦): ntlmrelayx -t ldap--escalate-user / -t http CA --adcs(ESC8) / RBCD
-🚨强制认证Coerce: PetitPotam(MS-EFSRPC)/coercer全协议喷/printerbug → 喂给relay
-🚨DACL滥用: WriteDACL→给自己加DCSync | 影子凭据certipy shadow(GenericWrite即可,不改密码不留痕)
-DCSync: secretsdump -just-dc → krbtgt hash→Golden Ticket
-🚨一击致命域CVE(先测,命中直接域管): Zerologon(CVE-2020-1472,置空DC机器账户密码→DCSync) | NoPac(CVE-2021-42278/42287,机器账户改名申DC TGT) | PrintNightmare(CVE-2021-34527,后台打印RCE/加载恶意驱动) | EternalBlue(MS17-010,老SMBv1直RCE)
-🚨IPv6/mitm6(默认双栈内网必打): mitm6劫持DHCPv6+DNS→WPAD→ntlmrelayx到LDAP/ADCS(比LLMNR更隐蔽,现代内网首选)
-LLMNR/NBT-NS投毒: responder抓NetNTLMv2→hashcat破/relay
-Linux内网: Redis未授权(CONFIG SET dir写SSH key) | NFS showmount | Docker 2375
-```
+## 触发场景
+
+- 已取得域内普通账号、主机立足点，或确认目标存在域控制器与证书服务。
+- 需要回答「从当前身份出发，离域级权限还差哪几步」。
+- 外围入口已穷尽，工作重心转入内网横向与权限提升。
+
+## 判定标准
+
+先建图、后动手。用目录收集工具（如 BloodHound 的采集器）摸清用户、组、
+计算机、会话与 ACL 关系，再按「离高价值目标的边数」排序候选路径，
+不要凭经验乱试。
+
+Kerberos 侧分两类看：预认证被关闭的账号可离线破解其 AS-REP；
+带 SPN 的服务账号可请求服务票据后离线破解（Kerberoasting）。
+两者都以「票据可被请求」为成立条件，以「口令被实际还原」为利用成立。
+
+证书服务（AD CS）重点核模板配置：允许请求者自填主体备用名且可用于
+客户端认证的模板（ESC1 类），以及证书注册接口允许中继认证的情形
+（ESC8 类），都可能把低权限身份换成高权限证书。用 Certipy 一类工具
+枚举模板与注册端点，逐项对照配置判定，不要只看工具标红。
+
+中继类路径成立需要三个条件同时满足：能诱发或截获认证（如 PetitPotam、
+PrinterBug 等强制认证手法，或 LLMNR/NBT-NS 投毒、DHCPv6/DNS 劫持
+mitm6）、目标协议未强制签名或通道绑定、被中继身份在目标上有足够权限。
+NTLM 中继到 LDAP 可改目录对象（如配 RBCD、提权用户），中继到证书
+注册接口可换取机器证书。哈希传递（PtH）常被终端防护拦截时，中继
+往往是更现实的替代。
+
+目录权限滥用看 ACL 边：对目标对象有 WriteDACL 可给自己补复制权限；
+对计算机或用户有 GenericWrite 可写影子凭据（msDS-KeyCredentialLink），
+不改口令即可换取票据。拿到复制权限后用 DCSync 方式请求目录复制，
+可取得 krbtgt 等关键哈希，进而伪造票据——这是域级沦陷的判定点。
+
+经典域控漏洞只在版本命中时成立，逐项核补丁状态：Zerologon
+（CVE-2020-1472，Netlogon 通道问题）、NoPac（CVE-2021-42278/42287，
+机器账号改名与票据混淆）、PrintNightmare（CVE-2021-34527，后台打印
+服务加载驱动）、MS17-010（老 SMBv1 远程执行）。先以无害方式确认
+版本与补丁，再决定是否验证利用；置空机器账号口令一类破坏性动作
+须先取得明确授权并备好恢复方案。
+
+非域的内网面同样纳入清单：Redis 未授权、NFS 导出、Docker 2375
+未授权接口等，判定口径与其它服务一致——未授权可达且可写才算可利用。
+
+## 证据要求
+
+- 每条路径记录起点身份、关键边（ACL、模板名、协议条件）与终点权限。
+- 票据类结论附请求记录与破解结果；中继类附诱发方式与目标响应。
+- 漏洞类结论附版本/补丁核查输出，利用验证与版本推断分开标注。
+- 取得的哈希与证书按项目秘密管理策略存放，正文只记特征与位置。
+
+## 处置出口
+
+- 路径成立：写入项目黑板并标注关系边，正式发现另行登记漏洞记录，
+  同时给出修复建议（模板收紧、签名强制、ACL 清理、补丁）。
+- 路径不成立：写负结果，注明已核条件（如签名已强制、模板已收紧），
+  避免后续重复尝试。
+- 涉及破坏性验证或域级权限动作：停在判定层，先向授权方确认再执行，
+  所有目录改动进改动台账并备回滚。

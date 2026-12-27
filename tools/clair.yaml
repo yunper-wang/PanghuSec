@@ -1,21 +1,21 @@
 name: "clair"
 command: "clair"
 enabled: false
-short_description: "容器漏洞分析工具"
+short_description: "容器镜像已知漏洞扫描（默认禁用，需先部署 Clair 服务再启用）"
 description: |
-  Clair是一个容器漏洞分析工具，用于扫描容器镜像中的漏洞。
+  Clair 的定位是给容器镜像做漏洞比对：把镜像的软件包清单与 CVE 数据库
+  对照，列出命中了哪些已知漏洞、严重程度如何。需要提醒的是，Clair 本体
+  是一个需要单独部署、带数据库的服务端组件，并不是装上就能对单个镜像
+  直接跑的命令行小工具；本条目预置的 `--image`/`--format` 式参数是旧式
+  封装约定，与现行 Clair 部署（服务端 + clairctl 客户端）并不完全对应。
 
-  **主要功能：**
-  - 容器镜像扫描
-  - 漏洞检测
-  - 多种数据库支持
-  - API接口
+  因此该工具默认 `enabled: false`。适用场景仅限已经自建 Clair 服务、
+  并核对过本地封装方式的环境；只是想扫镜像漏洞、又没有现成 Clair 的，
+  优先考虑 trivy 这类单机工具。
 
-  **使用场景：**
-  - 容器安全扫描
-  - 漏洞检测
-  - CI/CD集成
-  - 安全审计
+  输出要点（启用且封装对齐时）：按漏洞逐条列出 CVE 编号、受影响包与
+  修复版本。启用前请先确认 `command` 指向的确实是与你部署匹配的客户端，
+  `config` 路径真实存在，再把 enabled 改为 true。
 parameters:
   - name: "image"
     type: "string"
@@ -39,15 +39,6 @@ parameters:
     default: "json"
   - name: "additional_args"
     type: "string"
-    description: |
-      额外的clair参数。用于传递未在参数列表中定义的clair选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+    description: "透传给本地 Clair 客户端封装的其余选项，具体取决于你的部署方式；启用前先对照客户端的 --help 核对参数名。"
     required: false
     format: "positional"

@@ -1,21 +1,98 @@
 ---
 name: source-code-hunting
 description: >-
-  源码狩猎:.git泄露,危险函数grep,JS RC4解混淆,semgrep/CodeQL,trufflehog,patch diff,供应链/CI。Use when hunting source leaks, secrets, JS deobfuscation, or supply-chain issues.
+  PanghuSec 源码与供应链审查手册：泄露的版本库与配置、
+  危险调用与硬编码秘密、前端混淆还原、补丁差分及
+  CI/依赖链风险的判定取证。Use when source, bundles,
+  or build artifacts become available.
 metadata:
-  tags: [渗透测试, penetration-testing, 红队]
+  tags:
+    - code-review
+    - supply-chain
+    - penetration-testing
 ---
 
-## 源码狩猎
+# 源码与供应链审查（PanghuSec）
 
-```
-=== 源码狩猎 ===
-.git泄露: git-dumper → git log -p --all(已删敏感文件) | .svn/.DS_Store/composer.lock
-危险函数grep: exec/system/eval/unserialize/pickle.loads/render/curl_exec + 硬编码密钥(sk-/ghp_/BEGIN RSA)
-JS混淆破解(RC4+base64字符串数组模式): 1)提取字符串数组(var a0G=[...]) 2)找解码函数(a0m(idx,key)→RC4解密+base64) 3)找rotation IIFE(目标偏移量) 4)Node.js重建解码器批量解码全部字符串→得到明文变量名/API路径/配置
-  UniApp特征: app-service.js(业务逻辑,常800KB+混淆) + zlsioh.dat(加密配置,native .so解密) + dcloud_uniplugins.json(插件清单)
-静态扫描: semgrep --config=auto 快扫 / CodeQL建库写query (taint求解+变体分析方法论见 `zero-day-discovery`)
-Secrets深挖: trufflehog/gitleaks 扫git全历史+docker镜像层+npm/PyPI tarball+前端bundle(--only-verified区分死活密钥)
-框架Patch Diff: clone前后版本 diff → 修了什么=漏洞在哪 | 依赖链: composer.json/npm audit/pip-audit
-供应链/CI: 依赖混淆(内部包名抢注公共registry) | GHA命令注入${{github.event.issue.title}} | self-hosted runner接管 | .npmrc/.pypirc凭据
-```
+拿到源码不等于拿到漏洞。本手册把审查分成四条线——
+泄露面、代码面、前端面、供应链面——每条线都以
+「能定位到具体文件与行、能说明影响」为合格产出。
+
+## 触发场景
+
+- 发现版本库目录、备份文件、锁文件、前端包或移动
+  应用包可下载时启用。
+- 测绘识别出开源组件且能拿到其源码时，与
+  `component-vuln-intel` 并行：情报查已知问题，
+  本手册查目标的定制改动与配置。
+- 目标有公开仓库、发布包或容器镜像时，审查其历史
+  与构建链路。
+
+## 判定标准
+
+### 泄露面
+
+- 版本库泄露：用 git-dumper 类工具回收 .git 后，
+  查看全部历史（含已删除文件）中是否有凭据、
+  配置与内部地址；.svn、.DS_Store、依赖锁文件
+  同样登记，锁文件可精确反推组件版本。
+- 秘密扫描：用 trufflehog、gitleaks 扫仓库全历史、
+  镜像层、包文件与前端 bundle；开启已验证过滤
+  区分仍有效的活密钥与已失效的死密钥，活密钥
+  只记录类型与位置，不实际拿去登录第三方服务。
+
+### 代码面
+
+- 危险调用筛查：按语言 grep 命令执行、代码求值、
+  反序列化、模板渲染、不安全请求等函数族
+  （如 exec、eval、unserialize、pickle.loads），
+  命中后人工追数据流：输入是否可控、中间有无
+  有效净化，两者齐备才记漏洞。
+- 硬编码秘密：搜密钥前缀、令牌格式、私钥头等
+  特征串，与秘密扫描结果合并去重。
+- 静态分析：semgrep 自动规则做快速筛查；需要
+  跨函数污点追踪时用 CodeQL 建库写查询，
+  方法与 `zero-day-discovery` 的污点推理一致。
+- 补丁差分：对比组件修复前后的版本差异，改动处
+  即漏洞位置；再检查目标所用版本是否含修复，
+  以及同类写法在其他文件是否残留。
+
+### 前端面
+
+- 混淆还原：字符串数组加 RC4 与 base64 的常见
+  混淆模式，按「提取字符串数组 → 定位解码函数
+  → 还原旋转偏移 → 用 Node 重建解码器批量解码」
+  四步还原，产出明文接口路径与配置。
+- UniApp 类应用：业务逻辑集中在应用目录的 JS
+  （常为数百 KB 的混淆文件），加密配置与原生库
+  负责解密；先还原 JS 拿接口与密钥线索，再决定
+  是否需要分析原生库。
+
+### 供应链面
+
+- 依赖风险：用包管理器审计（npm audit、
+  pip-audit 等）与锁文件核对已知漏洞依赖；
+  内部包名若未在公共仓库占位，存在依赖混淆
+  被抢注的风险，记录包名与注册状态。
+- CI 风险：工作流中把不可信输入（如 issue 标题）
+  直接拼进 shell 是命令注入；自托管 runner 若
+  接受外部 PR 构建，存在被接管风险；包管理器
+  凭据文件（如 .npmrc、.pypirc）泄露则可投毒
+  发布链。逐项以配置文件原文为判定依据。
+
+## 证据要求
+
+- 每条结论定位到文件路径与行号（或提交哈希），
+  附关键代码摘录与数据流说明。
+- 秘密类证据只留类型、位置与有效性判断，
+  不抄录完整密钥。
+- 静态扫描命中未经人工追流的，一律标为线索。
+
+## 处置出口
+
+- 确认的漏洞转对应测试手册在运行环境复现，
+  复现成功才进报告；仅源码层成立的写清前置条件。
+- 泄露的活密钥与供应链问题按高优先级上报，
+  建议轮换凭据并收紧发布权限。
+- 审查无果时记录覆盖范围（哪些仓库、哪些目录、
+  用了什么规则），供后续换边参考。

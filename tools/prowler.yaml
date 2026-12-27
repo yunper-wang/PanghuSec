@@ -1,21 +1,17 @@
 name: "prowler"
 command: "prowler"
 enabled: true
-short_description: "云安全评估工具（AWS, Azure, GCP）"
+short_description: "云账号配置审计：AWS/Azure/GCP 合规与最佳实践检查"
 description: |
-  Prowler是一个全面的云安全评估工具，支持AWS、Azure和GCP。
-
-  **主要功能：**
-  - 云安全评估
-  - 合规性检查
-  - 安全最佳实践检查
-  - 多种输出格式
-
-  **使用场景：**
-  - 云安全审计
-  - 合规性检查
-  - 安全评估
-  - 云配置审计
+  用途：用云厂商 API 只读拉取账号配置，逐项比对安全基线与合规框架，输出不合规项及修复建议。
+  适用场景：
+  - 云账号上线前或定期巡检，排查公开存储、弱口令策略、未加密资源等问题
+  - 对照 CIS 等基线做合规自查，生成可交付的审计结果
+  - 多账号环境里统一口径地横向比较安全水位
+  输出要点：
+  - 每条检查的通过/失败状态、涉及资源、风险等级与整改提示
+  - output_format 可选 json/csv/html，checks 可只跑指定检查项以缩短耗时
+  注意：需要目标云账号的只读凭据（profile）；全量检查调用量较大，注意 API 限流与运行时长。
 parameters:
   - name: "provider"
     type: "string"
@@ -53,6 +49,9 @@ parameters:
   - name: "additional_args"
     type: "string"
     description: |
+      未单独建模的 prowler 选项，空格分隔后追加到命令末尾。
+      示例：合规框架筛选、严重级别过滤等本机版本支持的选项；不确定时先查本机 prowler --help。
+      注意：内容会原样进入命令行，只填可信的选项字符串。
       额外的prowler参数。用于传递未在参数列表中定义的prowler选项。
 
       **示例值：**

@@ -1,21 +1,20 @@
 name: "arjun"
 command: "arjun"
 enabled: true
-short_description: "HTTP参数发现工具"
+short_description: "对一个 URL 猜测并验证隐藏的 GET/POST 参数名"
 description: |
-  Arjun是一个HTTP参数发现工具，用于发现Web应用中的隐藏参数。
+  很多接口藏着文档里没写的参数，arjun 就是来把它们找出来的：它拿内置
+  参数字典逐个往目标 URL 上试，通过对比响应差异判断哪个参数名真的被后端
+  接收。`method` 决定试 GET 还是 POST，`threads` 控制并发，响应不稳定的
+  站点可开 `stable` 稳定模式减少误报。
 
-  **主要功能：**
-  - HTTP参数发现
-  - 多种HTTP方法支持
-  - 多线程支持
-  - 稳定模式
+  适用场景：Web 测试中扩充攻击面，找调试开关、隐藏的 id/redirect 类参数；
+  给参数篡改、注入测试准备候选参数清单。
 
-  **使用场景：**
-  - 参数发现
-  - Web应用安全测试
-  - Bug bounty侦察
-  - 安全测试
+  输出要点：列出确认存在的参数名及其出现的 URL；只报验证通过的，字典里
+  没有的名字不会被发现，必要时用 `wordlist` 换自有字典。注意：每个参数
+  都要发请求，字典越大请求越多，对目标有可见流量，只测授权站点；
+  限流站点请调低线程。
 parameters:
   - name: "url"
     type: "string"
@@ -52,17 +51,6 @@ parameters:
     default: false
   - name: "additional_args"
     type: "string"
-    description: |
-      额外的Arjun参数。用于传递未在参数列表中定义的Arjun选项。
-
-      **示例值：**
-      - "-o output.txt": 输出到文件
-      - "-q": 安静模式
-      - "-i": 从文件读取URL
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+    description: "透传给 arjun 的其余选项，如 `-oJ result.json` 把结果写成 JSON、`-q` 安静模式、`--headers` 附带请求头。多个选项空格分隔。"
     required: false
     format: "positional"

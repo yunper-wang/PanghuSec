@@ -1,65 +1,60 @@
 name: "x8"
 command: "x8"
 enabled: true
-short_description: "隐藏参数发现工具"
+short_description: "用字典试探接口未公开的隐藏参数"
 description: |
-  X8是一个用于发现Web应用中隐藏参数的工具。
+  x8 用字典逐个试探接口可能接受但未在页面上公开的参数名，通过响应
+  差异判断哪些隐藏参数真实存在。
 
-  **主要功能：**
-  - 隐藏参数发现
-  - 多种HTTP方法支持
-  - 自定义字典
-  - 快速扫描
+  **适用场景：**
+  - 接口审计：发现调试开关、内部字段等未公开参数
+  - 授权测试中扩充参数面，为后续注入类测试找入口
+  - 复核接口是否对未知参数做了严格过滤
 
-  **使用场景：**
-  - 参数发现
-  - Web应用安全测试
-  - Bug bounty侦察
-  - 安全测试
+  **输出要点：**
+  - 列出引起响应变化的参数名及其差异特征
+  - method/body/headers 可按接口实际形态定制请求
+
+  **注意：** 请求量随字典大小增长，先确认 wordlist 路径在本机存在，
+  并控制节奏；只对自有或已获授权的接口使用。
 parameters:
   - name: "url"
     type: "string"
-    description: "目标URL"
+    description: "目标接口 URL"
     required: true
     flag: "--url"
     format: "flag"
   - name: "wordlist"
     type: "string"
-    description: "参数字典"
+    description: "参数名字典路径，默认路径需在本机真实存在，否则请显式指定"
     required: false
     flag: "--wordlist"
     format: "flag"
     default: "/usr/share/wordlists/x8/params.txt"
   - name: "method"
     type: "string"
-    description: "HTTP方法"
+    description: "请求方法，如 GET、POST"
     required: false
     flag: "--method"
     format: "flag"
     default: "GET"
   - name: "body"
     type: "string"
-    description: "请求体"
+    description: "请求体，POST 等方法时按接口实际格式填写"
     required: false
     flag: "--body"
     format: "flag"
   - name: "headers"
     type: "string"
-    description: "自定义请求头"
+    description: "自定义请求头，如鉴权头；敏感值不要写进仓库文件"
     required: false
     flag: "--headers"
     format: "flag"
   - name: "additional_args"
     type: "string"
     description: |
-      额外的x8参数。用于传递未在参数列表中定义的x8选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+      未单列的 x8 选项从这里透传，空格分隔，拼在命令末尾。
+      例：--timeout 10（单请求超时秒数）、--output result.txt（结果落盘）。
+      注意：参数名以本机 x8 --help 为准；调高并发前先评估目标承受能力。
     required: false
     format: "positional"

@@ -1,21 +1,18 @@
 name: "ghidra"
 command: "analyzeHeadless"
 enabled: true
-short_description: "高级二进制分析和逆向工程工具"
+short_description: "无头模式跑 Ghidra 分析，把二进制导入项目并执行后处理脚本"
 description: |
-  Ghidra是NSA开发的免费二进制分析和逆向工程工具。
+  调用 Ghidra 的无头分析入口：把样本导入指定项目、跑自动分析，再可选执行一个后处理脚本导出函数、字符串或交叉引用，适合批量逆向时留档。
 
-  **主要功能：**
-  - 反汇编和反编译
-  - 高级分析
-  - 脚本支持
-  - 协作功能
+  **何时用：**
+  - 对未知二进制做第一轮静态摸底，拿函数清单和关键字符串
+  - 用 postScript 把分析结果导出成文本，供后续人工或模型研判
+  - 同一样本多次分析时复用同一 project_dir/project_name，避免重复建项目
 
-  **使用场景：**
-  - 二进制分析
-  - 逆向工程
-  - 恶意软件分析
-  - 漏洞研究
+  **看什么输出：** 控制台日志报告导入与分析进度，真正的结论在脚本导出文件里；没传 script_file 时只完成导入分析，不会凭空给出漏洞结论。
+
+  **边界：** 分析耗时随样本体积增长，大文件先预留时间；项目目录默认落在 /tmp，长期留存请改到工作区路径。
 parameters:
   - name: "project_dir"
     type: "string"
@@ -46,14 +43,6 @@ parameters:
   - name: "additional_args"
     type: "string"
     description: |
-      额外的ghidra参数。用于传递未在参数列表中定义的ghidra选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+      透传无头分析其余开关，如 `-overwrite` 覆盖同名项目、`-analysisTimeoutPerFile 600` 限时。空格分隔，拼在命令末尾。
     required: false
     format: "positional"

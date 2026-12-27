@@ -1,19 +1,19 @@
 ## PanghuSec Browser Extension
 
-**Version 0.3.11** — Full docs: **README.zh-CN.md**
+**Version 0.4.0** — Full docs: **README.zh-CN.md**
 
-Chromium DevTools extension: capture Network traffic and send it to PanghuSec for AI-assisted security testing. Aligned with the Burp Suite plugin.
+Chromium DevTools extension built as a watchtower disposition queue （守望台处置队列）: captured HTTP traffic lands in 待你处置 (awaiting disposition), then goes into a PanghuSec job （送入作业） and/or the evidence ledger （存入证据）. UI wording follows the web watchtower （今日值守 / 待你处置）.
 
 ### Quick install
 
 1. `chrome://extensions/` → Developer mode → **Load unpacked**
 2. Select `plugins/browser-extension/panghusec-browser-extension/`
-3. Open target page → **F12** → **PanghuSec** tab → **Validate**
-4. Select a captured request → **Send** → view **Output**
+3. Open target page → **F12** → **PanghuSec** tab → **校验连接** (validate connection)
+4. Pick a queue item → **送入作业** (send to job) → read **处置结果** (progress + conclusion)
 
 ### RBAC login
 
-Fill in Host / Port / HTTPS and the same Username / Password used in the web UI, then click Validate. Username defaults to `admin`; custom accounts use their own username. The username is saved locally; the password is not persisted. Changing connection settings or credentials clears the cached token and requires Validate again.
+Fill in 主机 / 端口 / HTTPS and the same 用户名 / 密码 used in the web UI, then click 校验连接. Username defaults to `admin`; custom accounts use their own username. The username is saved locally; the password is not persisted. Changing connection settings or credentials clears the cached token and requires Validate again.
 
 If the server reports a missing username and the panel only has Password, reload the updated extension at `chrome://extensions/`, then close and reopen DevTools. Do not enter `username:password` in Password.
 
@@ -21,19 +21,20 @@ If the server reports a missing username and the panel only has Password, reload
 
 | Location | Purpose |
 |----------|---------|
-| **DevTools panel** | Connection, Validate, capture, Send, Output (primary UI) |
+| **DevTools panel** | Watchtower header, disposition queue, job records, results (primary UI) |
 | **Extension popup** | Read-only connection status + version + guide |
 
 ### Key features
 
-- **Capture toggle**: **● Capturing** / **○ Paused** — pause stops `getContent` and list updates; Send still works on existing entries
-- **Collapsible connection bar** — collapses to `https://host:port` after Validate
+- **Disposition queue** — each capture is 待处置 until dispatched to a job （已送作业） and/or saved as evidence （已存证据）; filter chips + search; header counts are derived from the real queue/runs
+- **Capture toggle**: **● 捕获中** / **○ 已暂停** — pause stops `getContent` and list updates; existing queue items still work
+- **Collapsible connection area** — collapses to `https://host:port` after validation
 - **HTTP/1.1 normalization** — raw HAR stored; display and AI prompt strip HTTP/2 pseudo-headers (`:method`, etc.)
-- **Test History** (50 runs) + **Captured Requests** (200/tab, XHR/Fetch filter)
+- **作业记录** job records (50 runs) + **待你处置** queue (200 captures/tab, XHR/Fetch filter)
 - **SSE streaming** — Progress capped at 512KB; Final uncapped for active run
 - **Deferred Markdown** — plain text while streaming; render after done; skip above 100KB
 - **Stop** — abort local stream + server cancel via `conversationId`
-- **Latest XHR**, **Copy**, project/role/agent send dialog
+- **最近 XHR**, **复制**, project/role/mode send dialog （单智能体 / 深度探索 / 计划执行 / 监督协作）
 - Session token with **expires_at** tracking, 30s server probe, restart/unreachable detection
 
 ### Data limits (no unbounded growth)

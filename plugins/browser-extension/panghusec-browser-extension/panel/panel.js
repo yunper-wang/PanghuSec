@@ -1,37 +1,60 @@
 /* global chrome, loadConfig, saveConfig, baseUrlFrom, ensureHostPermission,
-   loginAndValidate, validateTokenSession, fetchCatalogCached, invalidateCatalogCache, streamTest,
-   cancelByConversationId, importEvidence, extractConversationId, AGENT_MODES, toPrompt,
-   defaultInstruction, markdownToHtml, PANGHU_LIMITS, isExtensionContextError */
+   loginAndValidate, validateTokenSession, fetchCatalogCached, invalidateCatalogCache,
+   streamTest, cancelByConversationId, importEvidence, extractConversationId,
+   AGENT_MODES, agentModeById, toPrompt, defaultInstruction, markdownToHtml,
+   formatRequestDisplay, formatResponseDisplay, PANGHU_LIMITS,
+   isExtensionContextError, isTokenExpiredByTime, tokenExpiresWithin,
+   formatTokenExpiryHint, isAuthHttpStatus, isNetworkFetchError,
+   TOKEN_WARN_BEFORE_MS */
 
-let config = {};
-let entries = [];
-let runs = [];
-let selectedEntryId = null;
-let selectedRunId = null;
-let inspectedTabId = null;
-let token = '';
-let tokenExpiresAt = '';
+/**
+ * 守望台处置队列面板。
+ *
+ * 信息架构对齐 Web 守望台：值守带先报「今日值守 / 待你处置」，
+ * 捕获即队列项（待处置 → 已送作业 / 已存证据），作业记录单独成列，
+ * 处置结果（推进进度 + 结论）占主区。所有数字由队列与作业真实派生，
+ * 不放假进度。状态词与 Web 口径一致：待处置、运行中、已完成、已停止。
+ */
+
+const state = {
+  config: {},
+  entries: [],            // 捕获队列（新在前）
+  runs: [],               // 作业记录（新在前）
+  disposition: new Map(), // entryId -> { dispatched, evidenceId }
+  selectedEntryId: null,
+  selectedRunId: null,
+  queueFilter: 'all',     // all | pending | dispatched | evidence
+  inspectedTabId: null,
+  token: '',
+  tokenExpiresAt: '',
+  captureEnabled: true,
+};
+
 let bgPort = null;
 let activeAbort = null;
 let activeRunId = null;
 let validateAbort = null;
 let validating = false;
-let captureEnabled = true;
-let searchDebounceTimer = null;
-let connectRetryTimer = null;
-let tokenCheckTimer = null;
+let searchTimer = null;
+let reconnectTimer = null;
+let tokenTimer = null;
 let probeInFlight = null;
 let lastProbeAt = 0;
-
-const TOKEN_TICK_INTERVAL_MS = 30 * 1000;
-const PROBE_MIN_GAP_MS = 5000;
-let outputFlushScheduled = false;
-let pendingProgressRunId = null;
-let pendingFinalRunId = null;
+let flushScheduled = false;
+let pendingFlush = { progress: null, final: null };
 let finalRenderedLen = 0;
-let markdownRenderToken = 0;
+let markdownToken = 0;
+
+const TOKEN_TICK_MS = 30 * 1000;
+const PROBE_MIN_GAP_MS = 5000;
+const RUN_STATUS_LABEL = {
+  running: '运行中', done: '已完成', error: '失败',
+  cancelling: '停止中', cancelled: '已停止',
+};
 
 const $ = (id) => document.getElementById(id);
+
+/* ---------------- 上下文与后台连接 ---------------- */
 
 function extensionAlive() {
   try {
@@ -41,15 +64,13 @@ function extensionAlive() {
   }
 }
 
+function showContextBanner(show) {
+  $('ctx-banner').classList.toggle('hidden', !show);
+}
+
 function stopOnContextLoss() {
-  if (tokenCheckTimer) {
-    clearInterval(tokenCheckTimer);
-    tokenCheckTimer = null;
-  }
-  if (connectRetryTimer) {
-    clearTimeout(connectRetryTimer);
-    connectRetryTimer = null;
-  }
+  if (tokenTimer) { clearInterval(tokenTimer); tokenTimer = null; }
+  if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
   bgPort = null;
   showContextBanner(true);
 }
@@ -60,75 +81,159 @@ function onContextLoss(err) {
   return true;
 }
 
-function showContextBanner(show) {
-  const el = $('ctx-banner');
-  if (el) el.classList.toggle('hidden', !show);
-}
-
-function scheduleConnect(delayMs) {
-  if (connectRetryTimer) clearTimeout(connectRetryTimer);
-  connectRetryTimer = setTimeout(connectBackground, delayMs);
-}
-
 function runtimeSendMessage(msg) {
   if (!extensionAlive()) {
     showContextBanner(true);
-    return Promise.reject(new Error('Extension context lost'));
+    return Promise.reject(new Error('扩展上下文已失效'));
   }
   return chrome.runtime.sendMessage(msg);
 }
+
+function scheduleReconnect(delayMs) {
+  if (reconnectTimer) clearTimeout(reconnectTimer);
+  reconnectTimer = setTimeout(connectBackground, delayMs);
+}
+
+function connectBackground() {
+  reconnectTimer = null;
+  if (!extensionAlive()) { showContextBanner(true); bgPort = null; return; }
+  showContextBanner(false);
+  try {
+    if (!chrome.devtools || !chrome.devtools.inspectedWindow) {
+      scheduleReconnect(1000);
+      return;
+    }
+    state.inspectedTabId = chrome.devtools.inspectedWindow.tabId;
+    bgPort = chrome.runtime.connect({ name: 'panghu-panel' });
+  } catch (_) {
+    if (!extensionAlive()) { showContextBanner(true); bgPort = null; return; }
+    scheduleReconnect(1000);
+    return;
+  }
+  bgPort.postMessage({
+    type: 'subscribe',
+    tabId: state.inspectedTabId,
+    filterApiOnly: $('filter-api').checked,
+  });
+  bgPort.onMessage.addListener((msg) => {
+    if (msg.type === 'list') {
+      state.entries = msg.entries || [];
+      pruneDisposition();
+      renderQueue();
+    } else if (msg.type === 'entry') {
+      state.entries.unshift(msg.entry);
+      if (state.entries.length > PANGHU_LIMITS.MAX_CAPTURED) {
+        state.entries.length = PANGHU_LIMITS.MAX_CAPTURED;
+        pruneDisposition();
+      }
+      renderQueue();
+    }
+  });
+  bgPort.onDisconnect.addListener(() => {
+    bgPort = null;
+    if (!extensionAlive()) { showContextBanner(true); return; }
+    scheduleReconnect(1000);
+  });
+}
+
+function pruneDisposition() {
+  const alive = new Set(state.entries.map((e) => e.id));
+  for (const id of state.disposition.keys()) {
+    if (!alive.has(id)) state.disposition.delete(id);
+  }
+}
+
+/* ---------------- 值守带：状态与真实数字 ---------------- */
 
 function setStatus(text, kind) {
   const el = $('status');
   el.textContent = text;
   el.className = 'status' + (kind ? ' status-' + kind : '');
-  if (kind !== 'error') updateConnSummary();
+  updateConnSummary();
 }
 
-function connectionEndpointLabel() {
+function endpointLabel() {
   const scheme = $('https').checked ? 'https' : 'http';
   const host = ($('host').value || '').trim() || '127.0.0.1';
   const port = ($('port').value || '').trim() || '8080';
   return `${scheme}://${host}:${port}`;
 }
 
+function updateConnSummary() {
+  const el = $('conn-summary');
+  el.textContent = endpointLabel();
+  el.classList.toggle('conn-summary--ok',
+    !!state.token && !isTokenExpiredByTime(state.tokenExpiresAt));
+}
+
 function setConnExpanded(expanded) {
-  const toolbar = $('toolbar');
-  if (!toolbar) return;
-  toolbar.classList.toggle('toolbar--conn-collapsed', !expanded);
+  $('watch').classList.toggle('watch--conn-collapsed', !expanded);
   const btn = $('btn-conn-toggle');
-  if (btn) {
-    btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-    btn.textContent = expanded ? 'Collapse' : 'Connection';
+  btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+  btn.textContent = expanded ? '收起连接' : '连接';
+}
+
+function dispositionOf(entryId) {
+  return state.disposition.get(entryId) || null;
+}
+
+function isPending(entry) {
+  const d = dispositionOf(entry.id);
+  return !d || (!d.dispatched && !d.evidenceId);
+}
+
+function queueCounts() {
+  let pending = 0;
+  let evidence = 0;
+  for (const e of state.entries) {
+    if (isPending(e)) pending += 1;
+    const d = dispositionOf(e.id);
+    if (d && d.evidenceId) evidence += 1;
+  }
+  const running = state.runs.filter(
+    (r) => r.status === 'running' || r.status === 'cancelling').length;
+  const done = state.runs.filter((r) => r.status === 'done').length;
+  return { pending, evidence, running, done, total: state.entries.length };
+}
+
+function renderWatch() {
+  const c = queueCounts();
+  $('stat-pending').textContent = String(c.pending);
+  $('stat-running').textContent = String(c.running);
+  $('stat-done').textContent = String(c.done);
+  $('stat-evidence').textContent = String(c.evidence);
+
+  const el = $('watch-sentence');
+  if (!state.captureEnabled && c.pending === 0 && c.running === 0) {
+    el.textContent = '捕获已暂停。恢复捕获后，新的请求会进入处置队列。';
+  } else if (c.running > 0 && c.pending > 0) {
+    el.innerHTML = `有 <b>${c.running} 项作业</b>运行中，另有 <b>${c.pending} 条捕获</b>待你处置。`;
+  } else if (c.running > 0) {
+    el.innerHTML = `有 <b>${c.running} 项作业</b>运行中，处置结果在下方实时推进。`;
+  } else if (c.pending > 0) {
+    el.innerHTML = `当前有 <b>${c.pending} 条捕获</b>待你处置，选中后可一键送入作业。`;
+  } else if (c.total > 0) {
+    el.textContent = '暂无待处置事项，可以开始新的安全作业。';
+  } else {
+    el.textContent = '暂无待处置事项。打开目标页面，捕获会出现在这里。';
   }
 }
 
-function updateConnSummary() {
-  const summary = $('conn-summary');
-  if (!summary) return;
-  summary.textContent = connectionEndpointLabel();
-  summary.classList.toggle('conn-summary--ok', !!token && !isTokenExpiredByTime(tokenExpiresAt));
-}
+/* ---------------- 会话：校验、探活、失效 ---------------- */
 
 function refreshAuthStatus() {
-  if (!token) {
-    setStatus('Not validated', '');
-    updateConnSummary();
+  if (!state.token) { setStatus('未校验', ''); return; }
+  if (isTokenExpiredByTime(state.tokenExpiresAt)) {
+    setStatus('会话已过期，请重新校验连接', 'error');
     return;
   }
-  if (isTokenExpiredByTime(tokenExpiresAt)) {
-    setStatus('Session expired — please Validate again', 'error');
-    updateConnSummary();
-    return;
-  }
-  const hint = formatTokenExpiryHint(tokenExpiresAt);
-  const kind = tokenExpiresWithin(tokenExpiresAt, TOKEN_WARN_BEFORE_MS) ? 'warn' : 'ok';
-  setStatus(hint, kind);
+  const kind = tokenExpiresWithin(state.tokenExpiresAt, TOKEN_WARN_BEFORE_MS) ? 'warn' : 'ok';
+  setStatus(formatTokenExpiryHint(state.tokenExpiresAt), kind);
 }
 
 async function clearAuthSession(message) {
-  token = '';
-  tokenExpiresAt = '';
+  state.token = '';
+  state.tokenExpiresAt = '';
   try {
     await saveConfig({ token: '', tokenExpiresAt: '' });
   } catch (err) {
@@ -136,621 +241,75 @@ async function clearAuthSession(message) {
     throw err;
   }
   invalidateCatalogCache();
-  setStatus(message || 'Not validated', message ? 'error' : '');
+  setStatus(message || '未校验', message ? 'error' : '');
   setConnExpanded(true);
-  updateConnSummary();
-  updateSendButtons();
+  updateActionButtons();
 }
 
-async function handleAuthFailure(err, fallbackMessage) {
+async function handleAuthFailure(err, fallback) {
   if (err && isAuthHttpStatus(err.status)) {
-    await clearAuthSession(fallbackMessage || 'Token invalid or expired — please Validate again');
+    await clearAuthSession(fallback || '令牌无效或已过期，请重新校验连接');
     return true;
   }
   return false;
 }
 
+async function probeTokenOnServer(force) {
+  if (!extensionAlive()) { stopOnContextLoss(); return; }
+  if (!state.token || isTokenExpiredByTime(state.tokenExpiresAt)) return;
+  if (!force && Date.now() - lastProbeAt < PROBE_MIN_GAP_MS) return;
+  if (probeInFlight) return probeInFlight;
+  probeInFlight = (async () => {
+    try {
+      const baseUrl = baseUrlFrom(await loadConfig());
+      await validateTokenSession(baseUrl, state.token);
+      lastProbeAt = Date.now();
+      refreshAuthStatus();
+    } catch (err) {
+      if (onContextLoss(err)) return;
+      lastProbeAt = Date.now();
+      if (await handleAuthFailure(err, '服务端已重启或令牌失效，请重新校验连接')) return;
+      if (isNetworkFetchError(err)) {
+        setStatus('无法连接服务端，请确认 PanghuSec 正在运行', 'warn');
+      } else {
+        setStatus('校验失败：' + err.message, 'warn');
+      }
+    } finally {
+      probeInFlight = null;
+    }
+  })();
+  return probeInFlight;
+}
+
 async function ensureAuthReady() {
-  if (!token) {
-    setStatus('Validate first', 'warn');
+  if (!state.token) {
+    setStatus('请先校验连接', 'warn');
     setConnExpanded(true);
     return false;
   }
-  if (isTokenExpiredByTime(tokenExpiresAt)) {
-    await clearAuthSession('Session expired — please Validate again');
+  if (isTokenExpiredByTime(state.tokenExpiresAt)) {
+    await clearAuthSession('会话已过期，请重新校验连接');
     return false;
   }
   try {
     await probeTokenOnServer(true);
-    return !!token;
+    return !!state.token;
   } catch (_) {
     return false;
   }
 }
 
 function startTokenWatch() {
-  if (tokenCheckTimer) clearInterval(tokenCheckTimer);
-  tokenCheckTimer = setInterval(async () => {
-    if (!extensionAlive()) {
-      stopOnContextLoss();
-      return;
-    }
-    if (!token) return;
-    if (isTokenExpiredByTime(tokenExpiresAt)) {
-      await clearAuthSession('Session expired — please Validate again');
+  if (tokenTimer) clearInterval(tokenTimer);
+  tokenTimer = setInterval(async () => {
+    if (!extensionAlive()) { stopOnContextLoss(); return; }
+    if (!state.token) return;
+    if (isTokenExpiredByTime(state.tokenExpiresAt)) {
+      await clearAuthSession('会话已过期，请重新校验连接');
       return;
     }
     await probeTokenOnServer();
-  }, TOKEN_TICK_INTERVAL_MS);
-}
-
-async function probeTokenOnServer(force) {
-  if (!extensionAlive()) {
-    stopOnContextLoss();
-    return;
-  }
-  if (!token || isTokenExpiredByTime(tokenExpiresAt)) return;
-  const now = Date.now();
-  if (!force && now - lastProbeAt < PROBE_MIN_GAP_MS) return;
-  if (probeInFlight) return probeInFlight;
-
-  probeInFlight = (async () => {
-    try {
-      const baseUrl = baseUrlFrom(await loadConfig());
-      await validateTokenSession(baseUrl, token);
-      lastProbeAt = Date.now();
-      refreshAuthStatus();
-    } catch (err) {
-      if (onContextLoss(err)) return;
-      lastProbeAt = Date.now();
-      if (await handleAuthFailure(err, 'Server restarted or token invalid — please Validate again')) {
-        return;
-      }
-      if (isNetworkFetchError(err)) {
-        setStatus('Cannot reach server — confirm PanghuSec is running', 'warn');
-        updateConnSummary();
-        return;
-      }
-      setStatus('Validation failed: ' + err.message, 'warn');
-      updateConnSummary();
-    } finally {
-      probeInFlight = null;
-    }
-  })();
-
-  return probeInFlight;
-}
-
-function setupAuthProbeHooks() {
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && token) {
-      probeTokenOnServer(true).catch(() => {});
-    }
-  });
-  window.addEventListener('focus', () => {
-    if (token) probeTokenOnServer(true).catch(() => {});
-  });
-}
-
-function onConnToggle() {
-  const toolbar = $('toolbar');
-  const collapsed = toolbar && toolbar.classList.contains('toolbar--conn-collapsed');
-  setConnExpanded(!!collapsed);
-}
-
-function updateCaptureToggleUi() {
-  const btn = $('btn-capture-toggle');
-  if (btn) {
-    btn.classList.toggle('btn--capture-on', captureEnabled);
-    btn.classList.toggle('btn--capture-off', !captureEnabled);
-    btn.setAttribute('aria-pressed', captureEnabled ? 'true' : 'false');
-    btn.textContent = captureEnabled ? '● Capturing' : '○ Paused';
-  }
-  const sidebar = $('sidebar');
-  if (sidebar) sidebar.classList.toggle('capture-paused', !captureEnabled);
-  const hint = $('capture-paused-hint');
-  if (hint) hint.classList.toggle('hidden', captureEnabled);
-}
-
-async function syncCaptureEnabled() {
-  try {
-    await saveConfig({ captureEnabled });
-  } catch (err) {
-    if (onContextLoss(err)) return;
-    throw err;
-  }
-  try {
-    await runtimeSendMessage({ type: 'set-capture-enabled', enabled: captureEnabled });
-  } catch (_) {}
-  updateCaptureToggleUi();
-}
-
-async function onCaptureToggle() {
-  captureEnabled = !captureEnabled;
-  await syncCaptureEnabled();
-}
-
-function escapeHtml(s) {
-  return String(s)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-}
-
-function truncateOutput(s, max) {
-  if (!s || s.length <= max) return s || '';
-  return s.slice(0, max) + '\n\n… [output truncated at ' + max + ' chars]';
-}
-
-function selectedEntry() {
-  return entries.find((e) => e.id === selectedEntryId) || null;
-}
-
-function selectedRun() {
-  return runs.find((r) => r.id === selectedRunId) || null;
-}
-
-function statusDotClass(status) {
-  switch (status) {
-    case 'running': return 'dot-running';
-    case 'done': return 'dot-done';
-    case 'error': return 'dot-error';
-    case 'cancelled':
-    case 'cancelling': return 'dot-cancelled';
-    default: return '';
-  }
-}
-
-function createRun(entry, meta) {
-  const run = {
-    id: 'run_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-    title: entry ? entry.title : 'Unknown',
-    status: 'running',
-    meta: meta || '',
-    progress: '',
-    final: '',
-    entry: entry ? { ...entry } : null,
-    conversationId: '',
-  };
-  runs.unshift(run);
-  if (runs.length > PANGHU_LIMITS.MAX_RUNS) runs.length = PANGHU_LIMITS.MAX_RUNS;
-  selectedRunId = run.id;
-  return run;
-}
-
-function buildRunLi(r) {
-  const li = document.createElement('li');
-  li.dataset.id = r.id;
-  if (r.id === selectedRunId) li.classList.add('selected');
-  li.innerHTML =
-    `<span class="dot ${statusDotClass(r.status)}"></span>` +
-    `<div class="run-body">` +
-    `<div class="run-title">${escapeHtml(r.title)}</div>` +
-    `<div class="meta">${escapeHtml(r.meta)} · ${escapeHtml(r.status)}</div>` +
-    `</div>`;
-  li.addEventListener('click', () => selectRun(r.id));
-  return li;
-}
-
-function renderRunList() {
-  const ul = $('run-list');
-  ul.innerHTML = '';
-  for (const r of runs) {
-    ul.appendChild(buildRunLi(r));
-  }
-}
-
-function prependRunItem(run) {
-  const ul = $('run-list');
-  ul.insertBefore(buildRunLi(run), ul.firstChild);
-  while (ul.children.length > runs.length) {
-    ul.removeChild(ul.lastChild);
-  }
-}
-
-function updateRunListItem(runId) {
-  const r = runs.find((x) => x.id === runId);
-  const ul = $('run-list');
-  const li = ul.querySelector(`li[data-id="${CSS.escape(runId)}"]`);
-  if (!r || !li) {
-    renderRunList();
-    return;
-  }
-  const selected = r.id === selectedRunId;
-  li.className = selected ? 'selected' : '';
-  li.innerHTML =
-    `<span class="dot ${statusDotClass(r.status)}"></span>` +
-    `<div class="run-body">` +
-    `<div class="run-title">${escapeHtml(r.title)}</div>` +
-    `<div class="meta">${escapeHtml(r.meta)} · ${escapeHtml(r.status)}</div>` +
-    `</div>`;
-  li.onclick = () => selectRun(r.id);
-}
-
-function currentSearchQuery() {
-  return ($('search').value || '').trim().toLowerCase();
-}
-
-function entryMatchesSearch(e, q) {
-  return !q || (e.url || '').toLowerCase().includes(q) || (e.title || '').toLowerCase().includes(q);
-}
-
-function buildRequestLi(e) {
-  const li = document.createElement('li');
-  li.dataset.id = e.id;
-  if (e.id === selectedEntryId) li.classList.add('selected');
-  const st = e.responseStatus || 0;
-  const stClass = st >= 200 && st < 400 ? 'status-ok' : 'status-err';
-  li.innerHTML =
-    `<span class="method">${escapeHtml(e.method)}</span>` +
-    `<span class="${stClass}">${st || '—'}</span>` +
-    `<span class="req-path">${escapeHtml(e.title || e.url)}</span>`;
-  li.addEventListener('click', () => selectEntry(e.id));
-  return li;
-}
-
-function renderRequestList() {
-  const q = currentSearchQuery();
-  const ul = $('request-list');
-  ul.innerHTML = '';
-  const filtered = entries.filter((e) => entryMatchesSearch(e, q));
-  for (const e of filtered) {
-    ul.appendChild(buildRequestLi(e));
-  }
-  updateSendButtons();
-}
-
-function prependRequestEntry(entry) {
-  const q = currentSearchQuery();
-  if (!entryMatchesSearch(entry, q)) return;
-  const ul = $('request-list');
-  ul.insertBefore(buildRequestLi(entry), ul.firstChild);
-  while (ul.children.length > PANGHU_LIMITS.MAX_CAPTURED) {
-    ul.removeChild(ul.lastChild);
-  }
-  updateSendButtons();
-}
-
-function updateRequestSelection() {
-  $('request-list').querySelectorAll('li').forEach((li) => {
-    li.classList.toggle('selected', li.dataset.id === selectedEntryId);
-  });
-}
-
-function updateSendButtons() {
-  const ok = !!token;
-  const entry = selectedEntry();
-  $('btn-send').disabled = !selectedEntryId || !ok;
-  if ($('btn-save-evidence')) {
-    $('btn-save-evidence').disabled = !entry || entry.isPageContext || !ok;
-  }
-  $('btn-latest-xhr').disabled = !ok;
-}
-
-function parseHeaderLinesToMap(raw) {
-  const out = {};
-  if (!raw) return out;
-  for (const line of String(raw).split(/\r?\n/)) {
-    const idx = line.indexOf(':');
-    if (idx <= 0) continue;
-    const key = line.slice(0, idx).trim();
-    const val = line.slice(idx + 1).trim();
-    if (!key || key.startsWith(':')) continue;
-    if (!out[key]) out[key] = [];
-    out[key].push(val);
-  }
-  return out;
-}
-
-function buildEvidenceImportPayload(entry, projectId, note) {
-  const reqBody = entry.requestBody || '';
-  const respBody = entry.responseBody || '';
-  const truncated = Boolean(
-    entry.requestTruncated ||
-    entry.responseTruncated ||
-    reqBody.endsWith('\n… [truncated]') ||
-    respBody.endsWith('\n… [truncated]')
-  );
-  const payload = {
-    source: 'browser_extension',
-    method: entry.method || 'GET',
-    url: entry.url || '',
-    status: Number(entry.responseStatus) || 0,
-    request_headers: parseHeaderLinesToMap(entry.requestHeaders),
-    request_body: reqBody,
-    response_headers: parseHeaderLinesToMap(entry.responseHeaders),
-    response_body: respBody,
-    truncated,
-  };
-  if (projectId) payload.project_id = projectId;
-  if (note) payload.note = note;
-  return payload;
-}
-
-async function onSaveEvidenceOnly() {
-  const e = selectedEntry();
-  if (!e || e.isPageContext) return;
-  if (!(await ensureAuthReady())) return;
-  const cfg = await loadConfig();
-  const baseUrl = baseUrlFrom(cfg);
-  const btn = $('btn-save-evidence');
-  if (btn) btn.disabled = true;
-  try {
-    const res = await importEvidence(
-      baseUrl,
-      token,
-      buildEvidenceImportPayload(e, cfg.lastProjectId || '', 'Captured via PanghuSec Browser Extension')
-    );
-    const id = (res && res.evidence_id) || '';
-    setStatus(id ? `Saved evidence ${id.slice(0, 8)}` : 'Saved evidence', 'ok');
-  } catch (err) {
-    if (await handleAuthFailure(err, 'Token invalid or expired — please Validate again')) return;
-    setStatus(`Save evidence failed: ${err.message || err}`, 'error');
-  } finally {
-    updateSendButtons();
-  }
-}
-
-function selectEntry(id) {
-  selectedEntryId = id;
-  const e = selectedEntry();
-  updateRequestSelection();
-  if (!e) return;
-  $('view-request').textContent = formatRawRequest(e);
-  $('view-response').textContent = formatRawResponse(e);
-}
-
-function updateRunSelection(prevId, nextId) {
-  const ul = $('run-list');
-  if (prevId && prevId !== nextId) {
-    const prevLi = ul.querySelector(`li[data-id="${CSS.escape(prevId)}"]`);
-    if (prevLi) prevLi.classList.remove('selected');
-  }
-  if (nextId) {
-    const nextLi = ul.querySelector(`li[data-id="${CSS.escape(nextId)}"]`);
-    if (nextLi) nextLi.classList.add('selected');
-  }
-}
-
-function trimInactiveRunFinals(activeId) {
-  const max = PANGHU_LIMITS.MAX_FINAL_ARCHIVE_CHARS;
-  for (const r of runs) {
-    if (r.id === activeId || r.status === 'running') continue;
-    if (r.final && r.final.length > max) {
-      r.final = r.final.slice(0, max) + '\n\n… [inactive run truncated at ' + max + ' chars]';
-    }
-  }
-}
-
-function selectRun(id) {
-  const prevId = selectedRunId;
-  selectedRunId = id;
-  if (prevId !== id) {
-    updateRunSelection(prevId, id);
-    trimInactiveRunFinals(id);
-  }
-  const r = selectedRun();
-  if (!r) return;
-  flushOutputViewNow();
-  refreshFinalView(r.final, { streaming: r.status === 'running' && activeRunId === r.id });
-  if (r.entry) {
-    $('view-request').textContent = formatRawRequest(r.entry);
-    $('view-response').textContent = formatRawResponse(r.entry);
-  }
-}
-
-function formatRawRequest(e) {
-  return formatRequestDisplay(e);
-}
-
-function formatRawResponse(e) {
-  return formatResponseDisplay(e);
-}
-
-function resetFinalDom(finalText) {
-  const raw = $('final-raw');
-  raw.textContent = finalText || '';
-  finalRenderedLen = (finalText || '').length;
-}
-
-function appendFinalDom(delta) {
-  if (!delta) return;
-  const raw = $('final-raw');
-  raw.append(document.createTextNode(delta));
-  finalRenderedLen += delta.length;
-  raw.scrollTop = raw.scrollHeight;
-}
-
-function refreshFinalView(finalText, options) {
-  const opts = options || {};
-  const streaming = !!opts.streaming;
-  const text = finalText || '';
-  const raw = $('final-raw');
-  const md = $('final-md');
-  const wantMd =
-    $('render-md').checked &&
-    text.trim() &&
-    text.length <= PANGHU_LIMITS.MAX_MARKDOWN_CHARS;
-
-  if (streaming) {
-    md.classList.add('hidden');
-    raw.classList.remove('hidden');
-    if (text.length < finalRenderedLen) {
-      resetFinalDom(text);
-    } else if (text.length > finalRenderedLen) {
-      appendFinalDom(text.slice(finalRenderedLen));
-    }
-    return;
-  }
-
-  resetFinalDom(text);
-  markdownRenderToken += 1;
-  const token = markdownRenderToken;
-
-  if (wantMd) {
-    const renderMd = () => {
-      if (token !== markdownRenderToken) return;
-      md.classList.remove('hidden');
-      raw.classList.add('hidden');
-      md.srcdoc = markdownToHtml(text);
-    };
-    if (typeof requestIdleCallback === 'function') {
-      requestIdleCallback(renderMd, { timeout: 500 });
-    } else {
-      setTimeout(renderMd, 0);
-    }
-    return;
-  }
-
-  md.classList.add('hidden');
-  raw.classList.remove('hidden');
-  if (text.length > PANGHU_LIMITS.MAX_MARKDOWN_CHARS && $('render-md').checked) {
-    raw.textContent =
-      text + '\n\n… [Markdown disabled: content exceeds ' + PANGHU_LIMITS.MAX_MARKDOWN_CHARS + ' chars]';
-  }
-}
-
-function finalizeFinalView(finalText) {
-  flushOutputViewNow();
-  refreshFinalView(finalText, { streaming: false });
-}
-
-function scheduleOutputFlush() {
-  if (outputFlushScheduled) return;
-  outputFlushScheduled = true;
-  requestAnimationFrame(flushOutputView);
-}
-
-function flushOutputView() {
-  outputFlushScheduled = false;
-  if (pendingProgressRunId != null) {
-    const rid = pendingProgressRunId;
-    pendingProgressRunId = null;
-    if (rid === selectedRunId) {
-      const r = runs.find((x) => x.id === rid);
-      if (r) {
-        const el = $('progress');
-        el.textContent = r.progress;
-        el.scrollTop = el.scrollHeight;
-      }
-    }
-  }
-  if (pendingFinalRunId != null) {
-    const rid = pendingFinalRunId;
-    pendingFinalRunId = null;
-    if (rid === selectedRunId) {
-      const r = runs.find((x) => x.id === rid);
-      if (r) {
-        refreshFinalView(r.final, { streaming: isRunStreaming(rid) });
-      }
-    }
-  }
-}
-
-function flushOutputViewNow() {
-  outputFlushScheduled = false;
-  if (pendingProgressRunId != null || pendingFinalRunId != null) {
-    const p = pendingProgressRunId;
-    const f = pendingFinalRunId;
-    pendingProgressRunId = null;
-    pendingFinalRunId = null;
-    if (p === selectedRunId) {
-      const r = runs.find((x) => x.id === p);
-      if (r) {
-        $('progress').textContent = r.progress;
-        $('progress').scrollTop = $('progress').scrollHeight;
-      }
-    }
-    if (f === selectedRunId) {
-      const r = runs.find((x) => x.id === f);
-      if (r) {
-        refreshFinalView(r.final, { streaming: isRunStreaming(f) });
-      }
-    }
-  }
-}
-
-function isRunStreaming(runId) {
-  if (runId !== activeRunId) return false;
-  const r = runs.find((x) => x.id === runId);
-  return !!(r && r.status === 'running');
-}
-
-function appendToRun(runId, field, text) {
-  const r = runs.find((x) => x.id === runId);
-  if (!r || !text) return;
-  if (field === 'progress') {
-    r.progress = truncateOutput(r.progress + text, PANGHU_LIMITS.MAX_PROGRESS_CHARS);
-  } else {
-    r[field] = (r[field] || '') + text;
-  }
-  if (runId === selectedRunId) {
-    if (field === 'progress') {
-      pendingProgressRunId = runId;
-      scheduleOutputFlush();
-    } else if (field === 'final') {
-      pendingFinalRunId = runId;
-      scheduleOutputFlush();
-    }
-  }
-}
-
-function setRunStatus(runId, status) {
-  const r = runs.find((x) => x.id === runId);
-  if (!r) return;
-  if (r.status === status) return;
-  r.status = status;
-  updateRunListItem(runId);
-  if (runId === selectedRunId && status !== 'running') {
-    finalizeFinalView(r ? r.final : '');
-  }
-}
-
-function setRunConversationId(runId, cid) {
-  const r = runs.find((x) => x.id === runId);
-  if (r && cid) r.conversationId = cid;
-}
-
-async function initConfig() {
-  try {
-    config = await loadConfig();
-  } catch (err) {
-    if (onContextLoss(err)) return;
-    throw err;
-  }
-  token = config.token || '';
-  tokenExpiresAt = config.tokenExpiresAt || '';
-  $('username').value = config.username;
-  $('host').value = config.host;
-  $('port').value = config.port;
-  $('https').checked = config.https;
-  $('filter-api').checked = config.filterApiOnly;
-  captureEnabled = config.captureEnabled !== false;
-  $('render-md').checked = config.renderMarkdown;
-  $('debug-events').checked = config.showDebugEvents;
-
-  if (token && isTokenExpiredByTime(tokenExpiresAt)) {
-    await clearAuthSession('Session expired — please Validate again');
-  } else {
-    refreshAuthStatus();
-    if (token) {
-      startTokenWatch();
-      probeTokenOnServer().catch(() => {});
-    }
-  }
-
-  setConnExpanded(!token);
-  updateCaptureToggleUi();
-  syncCaptureEnabled().catch(() => {});
-  updateSendButtons();
-}
-
-async function persistConnection() {
-  try {
-    await saveConfig(connectionConfigFromForm());
-  } catch (err) {
-    onContextLoss(err);
-  }
+  }, TOKEN_TICK_MS);
 }
 
 function connectionConfigFromForm() {
@@ -765,29 +324,38 @@ function connectionConfigFromForm() {
   };
 }
 
+async function persistConnection() {
+  try {
+    await saveConfig(connectionConfigFromForm());
+  } catch (err) {
+    onContextLoss(err);
+  }
+}
+
 async function onValidate() {
   if (validating) {
-    validateAbort?.abort();
-    setStatus('Cancelling...', 'warn');
+    if (validateAbort) validateAbort.abort();
+    setStatus('正在取消…', 'warn');
     return;
   }
   validating = true;
-  token = '';
-  tokenExpiresAt = '';
+  state.token = '';
+  state.tokenExpiresAt = '';
   invalidateCatalogCache();
-  updateSendButtons();
-  for (const id of ['host', 'port', 'https', 'username', 'password']) $(id).disabled = true;
+  updateActionButtons();
+  const fields = ['host', 'port', 'https', 'username', 'password'];
+  for (const id of fields) $(id).disabled = true;
   validateAbort = new AbortController();
-  $('btn-validate').textContent = 'Cancel';
-  setStatus('Validating...', 'pending');
+  $('btn-validate').textContent = '取消';
+  setStatus('正在校验…', 'pending');
 
   const nextConfig = connectionConfigFromForm();
   const baseUrl = baseUrlFrom(nextConfig);
   const password = $('password').value;
   let hostPermission;
   try {
-    // Invoke before the first await so Chrome still associates the optional
-    // permission prompt with the Validate button's user gesture.
+    // 必须在首个 await 前同步发起，Chrome 才把可选权限弹窗
+    // 关联到这次点击手势（见 lib/storage.js ensureHostPermission）。
     hostPermission = ensureHostPermission(baseUrl);
   } catch (err) {
     hostPermission = Promise.reject(err);
@@ -795,189 +363,473 @@ async function onValidate() {
 
   try {
     await hostPermission;
-    await saveConfig({ ...nextConfig, token: '', tokenExpiresAt: '' });
-    config = { ...config, ...nextConfig };
-    const auth = await loginAndValidate(baseUrl, nextConfig.username, password, validateAbort.signal);
-    token = auth.token;
-    tokenExpiresAt = auth.expiresAt || '';
-    await saveConfig({ token, tokenExpiresAt });
+    await saveConfig(Object.assign({}, nextConfig, { token: '', tokenExpiresAt: '' }));
+    state.config = Object.assign({}, state.config, nextConfig);
+    const auth = await loginAndValidate(
+      baseUrl, nextConfig.username, password, validateAbort.signal);
+    state.token = auth.token;
+    state.tokenExpiresAt = auth.expiresAt || '';
+    await saveConfig({ token: state.token, tokenExpiresAt: state.tokenExpiresAt });
     invalidateCatalogCache();
     refreshAuthStatus();
     startTokenWatch();
     setConnExpanded(false);
-    updateSendButtons();
   } catch (err) {
     if (onContextLoss(err)) return;
     if (err.name === 'AbortError') {
-      setStatus('Cancelled', 'warn');
+      setStatus('已取消', 'warn');
     } else {
-      token = '';
-      tokenExpiresAt = '';
+      state.token = '';
+      state.tokenExpiresAt = '';
       try {
         await saveConfig({ token: '', tokenExpiresAt: '' });
       } catch (saveErr) {
         onContextLoss(saveErr);
       }
-      setStatus('Failed: ' + err.message, 'error');
+      setStatus('校验失败：' + err.message, 'error');
       setConnExpanded(true);
     }
-    updateSendButtons();
   } finally {
-    for (const id of ['host', 'port', 'https', 'username', 'password']) $(id).disabled = false;
+    for (const id of fields) $(id).disabled = false;
     validating = false;
     validateAbort = null;
-    $('btn-validate').textContent = 'Validate';
+    $('btn-validate').textContent = '校验连接';
+    updateActionButtons();
   }
 }
 
-function fillAgentSelect(sel, selected) {
-  fillSelect(sel, AGENT_MODES.map((m) => ({ id: m.id, label: m.label })), selected || 'single');
+/* ---------------- 处置队列渲染 ---------------- */
+
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
-function csSelectWrap(input) {
-  return input && input.closest ? input.closest('.cs-select') : null;
+function selectedEntry() {
+  return state.entries.find((e) => e.id === state.selectedEntryId) || null;
 }
 
-function closeAllCsSelects(except) {
-  document.querySelectorAll('.cs-select.open').forEach((wrap) => {
-    if (except && wrap === except) return;
-    wrap.classList.remove('open');
-    const trigger = wrap.querySelector('.cs-select-trigger');
-    const menu = wrap.querySelector('.cs-select-menu');
-    if (trigger) trigger.setAttribute('aria-expanded', 'false');
-    if (menu) menu.hidden = true;
+function selectedRun() {
+  return state.runs.find((r) => r.id === state.selectedRunId) || null;
+}
+
+function dispositionBadge(entry) {
+  const d = dispositionOf(entry.id);
+  if (!d || (!d.dispatched && !d.evidenceId)) {
+    return '<span class="disposition disposition--pending">待处置</span>';
+  }
+  if (d.dispatched && d.evidenceId) {
+    return '<span class="disposition disposition--evidence">已送作业 · 已存证据</span>';
+  }
+  if (d.dispatched) {
+    return '<span class="disposition disposition--dispatched">已送作业</span>';
+  }
+  return '<span class="disposition disposition--evidence">已存证据</span>';
+}
+
+function entryMatches(entry) {
+  const q = ($('search').value || '').trim().toLowerCase();
+  if (q && !(entry.url || '').toLowerCase().includes(q)
+      && !(entry.title || '').toLowerCase().includes(q)) return false;
+  const d = dispositionOf(entry.id);
+  switch (state.queueFilter) {
+    case 'pending': return isPending(entry);
+    case 'dispatched': return !!(d && d.dispatched);
+    case 'evidence': return !!(d && d.evidenceId);
+    default: return true;
+  }
+}
+
+function renderQueue() {
+  const ul = $('request-list');
+  ul.innerHTML = '';
+  let shown = 0;
+  for (const e of state.entries) {
+    if (!entryMatches(e)) continue;
+    shown += 1;
+    const li = document.createElement('li');
+    li.dataset.id = e.id;
+    if (e.id === state.selectedEntryId) li.classList.add('selected');
+    const st = e.responseStatus || 0;
+    const stClass = st >= 200 && st < 400 ? 'status-ok' : 'status-err';
+    li.innerHTML =
+      `<span class="method">${escapeHtml(e.method || 'GET')}</span>` +
+      `<span class="${stClass}">${st || '—'}</span>` +
+      `<span class="req-main">` +
+      `<span class="req-path" title="${escapeHtml(e.url || '')}">${escapeHtml(e.title || e.url || '')}</span>` +
+      dispositionBadge(e) +
+      `</span>`;
+    li.addEventListener('click', () => selectEntry(e.id));
+    ul.appendChild(li);
+  }
+  $('queue-empty').classList.toggle('hidden', shown > 0);
+  if (shown === 0 && state.entries.length > 0) {
+    $('queue-empty').textContent = '当前筛选下没有事项。换个状态或清空搜索看看。';
+  } else if (shown === 0) {
+    $('queue-empty').textContent = state.captureEnabled
+      ? '暂无待处置事项。打开目标页面，捕获会出现在这里。'
+      : '捕获已暂停。恢复捕获后，新的请求会进入处置队列。';
+  }
+  renderWatch();
+  updateActionButtons();
+}
+
+function selectEntry(id) {
+  state.selectedEntryId = id;
+  const e = selectedEntry();
+  $('request-list').querySelectorAll('li').forEach((li) => {
+    li.classList.toggle('selected', li.dataset.id === id);
   });
+  if (!e) return;
+  $('view-request').textContent = formatRequestDisplay(e);
+  $('view-response').textContent = formatResponseDisplay(e);
+  updateActionButtons();
 }
 
-function fillSelect(sel, items, value) {
-  const wrap = csSelectWrap(sel);
-  const has = items.some((i) => i.id === value);
-  const resolved = has ? value : (items[0] && items[0].id) || '';
-  const selectedItem = items.find((i) => i.id === resolved) || items[0];
+function markDisposition(entryId, patch) {
+  const prev = dispositionOf(entryId) || {};
+  state.disposition.set(entryId, Object.assign({}, prev, patch));
+  renderQueue();
+}
 
-  sel.value = resolved;
+function updateActionButtons() {
+  const authed = !!state.token;
+  const entry = selectedEntry();
+  $('btn-send').disabled = !entry || !authed;
+  $('btn-save-evidence').disabled = !entry || entry.isPageContext || !authed;
+  $('btn-latest-xhr').disabled = !authed;
+  $('btn-stop').disabled = !activeRunId;
+}
 
-  if (!wrap) {
-    // Fallback for plain <select> if any remain
-    sel.innerHTML = '';
-    for (const item of items) {
-      const opt = document.createElement('option');
-      opt.value = item.id;
-      opt.textContent = item.label;
-      sel.appendChild(opt);
+/* ---------------- 捕获开关 ---------------- */
+
+function renderCaptureToggle() {
+  const btn = $('btn-capture-toggle');
+  btn.classList.toggle('btn--capture-on', state.captureEnabled);
+  btn.classList.toggle('btn--capture-off', !state.captureEnabled);
+  btn.setAttribute('aria-pressed', state.captureEnabled ? 'true' : 'false');
+  btn.textContent = state.captureEnabled ? '● 捕获中' : '○ 已暂停';
+  $('sidebar').classList.toggle('capture-paused', !state.captureEnabled);
+  $('capture-paused-hint').classList.toggle('hidden', state.captureEnabled);
+}
+
+async function syncCaptureEnabled() {
+  try {
+    await saveConfig({ captureEnabled: state.captureEnabled });
+  } catch (err) {
+    if (onContextLoss(err)) return;
+    throw err;
+  }
+  try {
+    await runtimeSendMessage({ type: 'set-capture-enabled', enabled: state.captureEnabled });
+  } catch (_) { /* 后台未就绪时靠 storage 同步 */ }
+  renderCaptureToggle();
+  renderQueue();
+}
+
+async function onFilterApiChange() {
+  await persistConnection();
+  if (bgPort && state.inspectedTabId != null) {
+    bgPort.postMessage({
+      type: 'subscribe',
+      tabId: state.inspectedTabId,
+      filterApiOnly: $('filter-api').checked,
+    });
+    runtimeSendMessage({
+      type: 'set-filter-api',
+      tabId: state.inspectedTabId,
+      filterApiOnly: $('filter-api').checked,
+    }).catch(() => {});
+  }
+}
+
+/* ---------------- 证据入账 ---------------- */
+
+function headerLinesToMap(raw) {
+  const out = {};
+  if (!raw) return out;
+  for (const line of String(raw).split(/\r?\n/)) {
+    const idx = line.indexOf(':');
+    if (idx <= 0) continue;
+    const key = line.slice(0, idx).trim();
+    if (!key || key.startsWith(':')) continue;
+    if (!out[key]) out[key] = [];
+    out[key].push(line.slice(idx + 1).trim());
+  }
+  return out;
+}
+
+/** payload 字段对照 evidence.rs EvidenceImportRequest。 */
+function buildEvidencePayload(entry, projectId, note) {
+  const reqBody = entry.requestBody || '';
+  const respBody = entry.responseBody || '';
+  const payload = {
+    source: 'browser_extension',
+    method: entry.method || 'GET',
+    url: entry.url || '',
+    status: Number(entry.responseStatus) || 0,
+    request_headers: headerLinesToMap(entry.requestHeaders),
+    request_body: reqBody,
+    response_headers: headerLinesToMap(entry.responseHeaders),
+    response_body: respBody,
+    truncated: Boolean(
+      entry.requestTruncated || entry.responseTruncated ||
+      reqBody.endsWith('\n… [truncated]') || respBody.endsWith('\n… [truncated]')),
+  };
+  if (projectId) payload.project_id = projectId;
+  if (note) payload.note = note;
+  return payload;
+}
+
+async function saveEvidence(entry, baseUrl, projectId, note) {
+  const res = await importEvidence(
+    baseUrl, state.token, buildEvidencePayload(entry, projectId, note));
+  const evidenceId = (res && res.evidence_id) || '';
+  if (evidenceId) markDisposition(entry.id, { evidenceId });
+  return evidenceId;
+}
+
+async function onSaveEvidenceOnly() {
+  const entry = selectedEntry();
+  if (!entry || entry.isPageContext) return;
+  if (!(await ensureAuthReady())) return;
+  const cfg = await loadConfig();
+  $('btn-save-evidence').disabled = true;
+  try {
+    const id = await saveEvidence(
+      entry, baseUrlFrom(cfg), cfg.lastProjectId || '', '经浏览器扩展捕获入账');
+    setStatus(id ? `证据已存入账本 ${id.slice(0, 8)}` : '证据已存入账本', 'ok');
+  } catch (err) {
+    if (await handleAuthFailure(err)) return;
+    setStatus('存入证据失败：' + (err.message || err), 'error');
+  } finally {
+    updateActionButtons();
+  }
+}
+
+/* ---------------- 作业记录与结果区 ---------------- */
+
+function createRun(entry, meta) {
+  const run = {
+    id: 'run_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+    title: entry ? entry.title : '未知目标',
+    status: 'running',
+    meta: meta || '',
+    progress: '',
+    final: '',
+    entry: entry ? Object.assign({}, entry) : null,
+    conversationId: '',
+  };
+  state.runs.unshift(run);
+  if (state.runs.length > PANGHU_LIMITS.MAX_RUNS) {
+    state.runs.length = PANGHU_LIMITS.MAX_RUNS;
+  }
+  state.selectedRunId = run.id;
+  return run;
+}
+
+function renderRuns() {
+  const ul = $('run-list');
+  ul.innerHTML = '';
+  for (const r of state.runs) {
+    const li = document.createElement('li');
+    li.dataset.id = r.id;
+    if (r.id === state.selectedRunId) li.classList.add('selected');
+    li.innerHTML =
+      `<span class="dot dot-${r.status}"></span>` +
+      `<span class="run-body">` +
+      `<span class="run-title">${escapeHtml(r.title)}</span>` +
+      `<span class="meta">${escapeHtml(r.meta)} · ${RUN_STATUS_LABEL[r.status] || r.status}</span>` +
+      `</span>`;
+    li.addEventListener('click', () => selectRun(r.id));
+    ul.appendChild(li);
+  }
+  $('runs-empty').classList.toggle('hidden', state.runs.length > 0);
+  renderWatch();
+  updateActionButtons();
+}
+
+function selectRun(id) {
+  state.selectedRunId = id;
+  $('run-list').querySelectorAll('li').forEach((li) => {
+    li.classList.toggle('selected', li.dataset.id === id);
+  });
+  const r = selectedRun();
+  if (!r) return;
+  flushOutputNow();
+  $('progress').textContent = r.progress;
+  refreshFinalView(r.final, { streaming: isStreaming(r.id) });
+  if (r.entry) {
+    $('view-request').textContent = formatRequestDisplay(r.entry);
+    $('view-response').textContent = formatResponseDisplay(r.entry);
+  }
+}
+
+function isStreaming(runId) {
+  if (runId !== activeRunId) return false;
+  const r = state.runs.find((x) => x.id === runId);
+  return !!(r && r.status === 'running');
+}
+
+function truncateProgress(text) {
+  const max = PANGHU_LIMITS.MAX_PROGRESS_CHARS;
+  if (text.length <= max) return text;
+  return text.slice(0, max) + `\n\n…［进度已截断至 ${max} 字］`;
+}
+
+function appendToRun(runId, field, text) {
+  const r = state.runs.find((x) => x.id === runId);
+  if (!r || !text) return;
+  if (field === 'progress') r.progress = truncateProgress(r.progress + text);
+  else r[field] = (r[field] || '') + text;
+  if (runId !== state.selectedRunId) return;
+  pendingFlush[field] = runId;
+  if (!flushScheduled) {
+    flushScheduled = true;
+    requestAnimationFrame(flushOutput);
+  }
+}
+
+function flushOutput() {
+  flushScheduled = false;
+  const pending = pendingFlush;
+  pendingFlush = { progress: null, final: null };
+  if (pending.progress === state.selectedRunId) {
+    const r = selectedRun();
+    if (r) {
+      $('progress').textContent = r.progress;
+      $('progress').scrollTop = $('progress').scrollHeight;
     }
-    sel.value = resolved;
+  }
+  if (pending.final === state.selectedRunId) {
+    const r = selectedRun();
+    if (r) refreshFinalView(r.final, { streaming: isStreaming(r.id) });
+  }
+}
+
+function flushOutputNow() {
+  flushScheduled = false;
+  pendingFlush = { progress: null, final: null };
+  const r = selectedRun();
+  if (r) $('progress').textContent = r.progress;
+}
+
+function refreshFinalView(text, options) {
+  const streaming = !!(options && options.streaming);
+  const raw = $('final-raw');
+  const md = $('final-md');
+  const value = text || '';
+
+  if (streaming) {
+    // 流式期间只增量写纯文本，结论定稿后再渲染 Markdown。
+    md.classList.add('hidden');
+    raw.classList.remove('hidden');
+    if (value.length < finalRenderedLen) {
+      raw.textContent = value;
+      finalRenderedLen = value.length;
+    } else if (value.length > finalRenderedLen) {
+      raw.append(document.createTextNode(value.slice(finalRenderedLen)));
+      finalRenderedLen = value.length;
+      raw.scrollTop = raw.scrollHeight;
+    }
     return;
   }
 
-  const valueEl = wrap.querySelector('.cs-select-value');
-  const menu = wrap.querySelector('.cs-select-menu');
-  if (valueEl) valueEl.textContent = (selectedItem && selectedItem.label) || '—';
-  if (!menu) return;
-
-  menu.innerHTML = '';
-  for (const item of items) {
-    const li = document.createElement('li');
-    li.setAttribute('role', 'option');
-    li.className = 'cs-select-option' + (item.id === resolved ? ' is-selected' : '');
-    li.setAttribute('data-value', item.id);
-    li.setAttribute('aria-selected', item.id === resolved ? 'true' : 'false');
-    li.innerHTML =
-      '<span class="cs-select-option-check" aria-hidden="true">✓</span>' +
-      '<span class="cs-select-option-label"></span>';
-    li.querySelector('.cs-select-option-label').textContent = item.label;
-    li.addEventListener('click', (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      sel.value = item.id;
-      if (valueEl) valueEl.textContent = item.label;
-      menu.querySelectorAll('.cs-select-option').forEach((opt) => {
-        const on = (opt.getAttribute('data-value') || '') === item.id;
-        opt.classList.toggle('is-selected', on);
-        opt.setAttribute('aria-selected', on ? 'true' : 'false');
-      });
-      closeAllCsSelects();
-    });
-    menu.appendChild(li);
+  raw.textContent = value;
+  finalRenderedLen = value.length;
+  markdownToken += 1;
+  const ticket = markdownToken;
+  const wantMd = $('render-md').checked && value.trim()
+    && value.length <= PANGHU_LIMITS.MAX_MARKDOWN_CHARS;
+  if (!wantMd) {
+    md.classList.add('hidden');
+    raw.classList.remove('hidden');
+    if (value.length > PANGHU_LIMITS.MAX_MARKDOWN_CHARS && $('render-md').checked) {
+      raw.textContent = value +
+        `\n\n…［内容超过 ${PANGHU_LIMITS.MAX_MARKDOWN_CHARS} 字，已跳过 Markdown 渲染］`;
+    }
+    return;
+  }
+  const render = () => {
+    if (ticket !== markdownToken) return;
+    md.srcdoc = markdownToHtml(value);
+    md.classList.remove('hidden');
+    raw.classList.add('hidden');
+  };
+  if (typeof requestIdleCallback === 'function') {
+    requestIdleCallback(render, { timeout: 500 });
+  } else {
+    setTimeout(render, 0);
   }
 }
 
-function setupCsSelects() {
-  document.querySelectorAll('.cs-select').forEach((wrap) => {
-    const trigger = wrap.querySelector('.cs-select-trigger');
-    const menu = wrap.querySelector('.cs-select-menu');
-    if (!trigger || !menu || trigger.dataset.csBound) return;
-    trigger.dataset.csBound = '1';
-    trigger.addEventListener('click', (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      const willOpen = !wrap.classList.contains('open');
-      closeAllCsSelects();
-      if (willOpen) {
-        wrap.classList.add('open');
-        trigger.setAttribute('aria-expanded', 'true');
-        menu.hidden = false;
-        const selected = menu.querySelector('.cs-select-option.is-selected');
-        if (selected) selected.scrollIntoView({ block: 'nearest' });
-      }
-    });
-  });
-
-  document.addEventListener('click', (ev) => {
-    if (ev.target.closest && ev.target.closest('.cs-select')) return;
-    closeAllCsSelects();
-  });
-
-  document.addEventListener('keydown', (ev) => {
-    if (ev.key === 'Escape') closeAllCsSelects();
-  });
-
-  const dlg = $('send-dialog');
-  if (dlg) {
-    dlg.addEventListener('close', () => closeAllCsSelects());
+function setRunStatus(runId, status) {
+  const r = state.runs.find((x) => x.id === runId);
+  if (!r || r.status === status) return;
+  r.status = status;
+  renderRuns();
+  if (runId === state.selectedRunId && status !== 'running') {
+    flushOutputNow();
+    refreshFinalView(r.final, { streaming: false });
   }
+}
+
+/* ---------------- 送入作业 ---------------- */
+
+function fillSelect(select, items, value) {
+  select.innerHTML = '';
+  for (const item of items) {
+    const opt = document.createElement('option');
+    opt.value = item.id;
+    opt.textContent = item.label;
+    select.appendChild(opt);
+  }
+  select.value = items.some((i) => i.id === value) ? value : (items[0] ? items[0].id : '');
 }
 
 async function openSendDialog(entryOverride) {
-  const e = entryOverride || selectedEntry();
-  if (!e) return;
+  const entry = entryOverride || selectedEntry();
+  if (!entry) return;
   if (!(await ensureAuthReady())) return;
   const dlg = $('send-dialog');
-  config = await loadConfig();
-  const baseUrl = baseUrlFrom(config);
+  state.config = await loadConfig();
+  const baseUrl = baseUrlFrom(state.config);
 
-  $('dlg-instruction').value = config.lastInstruction || defaultInstruction();
-  fillAgentSelect($('dlg-agent'), config.lastAgentMode);
-  fillSelect($('dlg-project'), [{ id: '', label: 'Loading…' }], '');
-  fillSelect($('dlg-role'), [{ id: '', label: 'Loading…' }], '');
+  $('dlg-instruction').value = state.config.lastInstruction || defaultInstruction();
+  fillSelect($('dlg-agent'),
+    AGENT_MODES.map((m) => ({ id: m.id, label: m.label })),
+    state.config.lastAgentMode || 'single');
+  fillSelect($('dlg-project'), [{ id: '', label: '正在加载…' }], '');
+  fillSelect($('dlg-role'), [{ id: '', label: '正在加载…' }], '');
+  dlg.dataset.entryId = entry.id;
   dlg.showModal();
 
   try {
-    const { projects, roles } = await fetchCatalogCached(baseUrl, token);
-    fillSelect($('dlg-project'), projects, config.lastProjectId);
-    const lastRole = config.lastRole === '默认' ? '' : config.lastRole;
-    fillSelect($('dlg-role'), roles, lastRole);
+    const catalog = await fetchCatalogCached(baseUrl, state.token);
+    fillSelect($('dlg-project'), catalog.projects, state.config.lastProjectId || '');
+    const lastRole = state.config.lastRole === '默认' ? '' : (state.config.lastRole || '');
+    fillSelect($('dlg-role'), catalog.roles, lastRole);
   } catch (err) {
-    if (await handleAuthFailure(err, 'Token invalid or expired — please Validate again')) {
-      dlg.close();
-      return;
-    }
-    fillSelect($('dlg-project'), [{ id: '', label: '(load failed)' }], '');
-    fillSelect($('dlg-role'), [{ id: '', label: 'Default' }], '');
+    if (await handleAuthFailure(err)) { dlg.close(); return; }
+    fillSelect($('dlg-project'), [{ id: '', label: '（加载失败）' }], '');
+    fillSelect($('dlg-role'), [{ id: '', label: '默认角色' }], '');
   }
-
-  dlg.dataset.entryId = e.id;
 }
 
 async function onSendConfirmed() {
   const entryId = $('send-dialog').dataset.entryId;
-  const e = entries.find((x) => x.id === entryId) || selectedEntry();
-  if (!e || !(await ensureAuthReady())) return;
+  const entry = state.entries.find((x) => x.id === entryId) || selectedEntry();
+  if (!entry || !(await ensureAuthReady())) return;
 
   const instruction = $('dlg-instruction').value.trim() || defaultInstruction();
   const projectId = $('dlg-project').value || '';
   const role = $('dlg-role').value || '';
   const agentMode = $('dlg-agent').value || 'single';
+  const roleLabel = $('dlg-role').selectedOptions[0]
+    ? $('dlg-role').selectedOptions[0].textContent : (role || '默认角色');
 
   try {
     await saveConfig({
@@ -991,289 +843,201 @@ async function onSendConfirmed() {
     throw err;
   }
 
-  const modeLabel = (AGENT_MODES.find((m) => m.id === agentMode) || {}).label || agentMode;
-  const roleValueEl = document.querySelector('[data-cs-select="dlg-role"] .cs-select-value');
-  const roleLabel = (roleValueEl && roleValueEl.textContent) || role || 'Default';
-  const run = createRun(e, modeLabel + ' · ' + roleLabel);
+  const mode = agentModeById(agentMode);
+  const run = createRun(entry, `${mode.label} · ${roleLabel}`);
   activeRunId = run.id;
-  prependRunItem(run);
-  finalRenderedLen = 0;
-  markdownRenderToken += 1;
+  markDisposition(entry.id, { dispatched: true });
+  renderRuns();
   selectRun(run.id);
+  finalRenderedLen = 0;
+  markdownToken += 1;
+  $('progress').textContent = '';
+  refreshFinalView('', { streaming: true });
 
   const baseUrl = baseUrlFrom(await loadConfig());
-  let prompt = toPrompt(e, instruction);
-  appendToRun(run.id, 'progress', `[*] ${e.title}\n[server] ${baseUrl}\n[mode] ${modeLabel}\n`);
-  if (projectId) appendToRun(run.id, 'progress', `[project] ${projectId}\n`);
-  if ($('dlg-save-evidence') && $('dlg-save-evidence').checked && !e.isPageContext) {
+  let prompt = toPrompt(entry, instruction);
+  appendToRun(run.id, 'progress',
+    `［目标］${entry.title}\n［服务端］${baseUrl}\n［模式］${mode.label}\n`);
+  if (projectId) appendToRun(run.id, 'progress', `［项目］${projectId}\n`);
+
+  if ($('dlg-save-evidence').checked && !entry.isPageContext) {
     try {
-      const saved = await importEvidence(
-        baseUrl,
-        token,
-        buildEvidenceImportPayload(e, projectId, 'Imported from Browser Extension during Send')
-      );
-      if (saved && saved.evidence_id) {
-        appendToRun(run.id, 'progress', `[evidence] ${saved.evidence_id}\n`);
-        prompt += `\n\n[HTTP Evidence ID: ${saved.evidence_id}]`;
+      const evidenceId = await saveEvidence(
+        entry, baseUrl, projectId, '送入作业时经浏览器扩展入账');
+      if (evidenceId) {
+        appendToRun(run.id, 'progress', `［证据］${evidenceId}\n`);
+        prompt += `\n\n[HTTP Evidence ID: ${evidenceId}]`;
       }
-    } catch (impErr) {
-      appendToRun(run.id, 'progress', `[evidence warning] failed to save: ${impErr.message || impErr}\n`);
+    } catch (err) {
+      appendToRun(run.id, 'progress',
+        `［证据提醒］存入失败：${err.message || err}\n`);
     }
   }
   appendToRun(run.id, 'progress', '\n');
 
   try {
-    await streamTest(
-      baseUrl,
-      token,
+    await streamTest(baseUrl, state.token,
       { message: prompt, role, projectId, agentMode },
       {
-        setAbortController(ctrl) {
-          activeAbort = ctrl;
-        },
-        onEvent(type, message, ev) {
-          handleStreamEvent(run.id, type, message, ev);
-        },
+        setAbortController(ctrl) { activeAbort = ctrl; },
+        onEvent(type, message, ev) { handleStreamEvent(run.id, type, message, ev); },
         onDone() {
-          appendToRun(run.id, 'progress', '\n[done]\n');
-          setRunStatus(run.id, 'done');
+          appendToRun(run.id, 'progress', '\n［处置完成］\n');
+          if (run.status === 'running') setRunStatus(run.id, 'done');
           activeAbort = null;
           activeRunId = null;
+          updateActionButtons();
         },
-      }
-    );
+      });
   } catch (err) {
     if (err.name === 'AbortError') {
-      appendToRun(run.id, 'progress', '\n[info] Local stream stopped.\n');
+      appendToRun(run.id, 'progress', '\n［提示］本地流已停止。\n');
       setRunStatus(run.id, 'cancelled');
     } else {
-      await handleAuthFailure(err, 'Token invalid or expired — please Validate again');
-      appendToRun(run.id, 'progress', '\n[error] ' + err.message + '\n');
+      await handleAuthFailure(err);
+      appendToRun(run.id, 'progress', '\n［失败］' + err.message + '\n');
       setRunStatus(run.id, 'error');
     }
     activeAbort = null;
     activeRunId = null;
+    updateActionButtons();
   }
 }
 
+/** 事件类型对照后端 runtime_routes.rs 的 SSE 映射。 */
 function handleStreamEvent(runId, type, message, ev) {
   const debug = $('debug-events').checked;
+  const cid = extractConversationId(ev);
+  if (cid) {
+    const r = state.runs.find((x) => x.id === runId);
+    if (r) r.conversationId = cid;
+  }
   switch (type) {
-    case 'response_start':
-      appendToRun(runId, 'progress', '\n\n[Main reply]\n');
+    case 'heartbeat':
       break;
     case 'response_delta':
-      if (message) appendToRun(runId, 'final', message);
-      break;
     case 'response':
       if (message) appendToRun(runId, 'final', message);
       break;
-    case 'eino_agent_reply_stream_start':
-    case 'agent_reply_stream_start':
-      appendToRun(runId, 'progress', '\n\n[Sub-agent reply]\n');
-      break;
-    case 'eino_agent_reply_stream_delta':
-    case 'agent_reply_stream_delta':
-      if (message) appendToRun(runId, 'progress', message);
-      break;
-    case 'eino_agent_reply':
-    case 'agent_reply':
-      if (message) appendToRun(runId, 'progress', '\n\n[Sub-agent reply]\n' + message + '\n');
-      break;
     case 'progress':
-      appendToRun(runId, 'progress', '\n[progress] ' + message + '\n');
-      setRunStatus(runId, 'running');
+      if (message) appendToRun(runId, 'progress', message + '\n');
+      break;
+    case 'tool_call':
+    case 'tool_result':
+      if (message) appendToRun(runId, 'progress', `［工具］${message}\n`);
+      break;
+    case 'hitl_interrupt':
+      appendToRun(runId, 'progress',
+        `\n［人工审核］${message || '工具调用等待人工决定，请到 Web 端安全防护处理。'}\n`);
+      break;
+    case 'hitl_resumed':
+      appendToRun(runId, 'progress', '\n［人工审核］已批准，继续推进。\n');
+      break;
+    case 'hitl_rejected':
+      appendToRun(runId, 'progress', '\n［人工审核］已驳回该工具调用。\n');
       break;
     case 'error':
-      appendToRun(runId, 'progress', '\n[error] ' + message + '\n');
+      appendToRun(runId, 'progress', '\n［失败］' + message + '\n');
       setRunStatus(runId, 'error');
       break;
     case 'cancelled':
-      appendToRun(runId, 'progress', '\n[cancelled] ' + message + '\n');
+      appendToRun(runId, 'progress', '\n［已停止］' + (message || '') + '\n');
       setRunStatus(runId, 'cancelled');
       break;
-    case 'conversation':
-    case 'message_saved': {
-      const cid = extractConversationId(ev);
-      if (cid) setRunConversationId(runId, cid);
-      if (type === 'conversation' && debug && message) {
-        appendToRun(runId, 'progress', '\n[conversation] ' + message + '\n');
-      }
+    case 'timeout':
+      appendToRun(runId, 'progress', '\n［超时］' + (message || '作业运行超时。') + '\n');
+      setRunStatus(runId, 'error');
       break;
-    }
-    case 'tool_call':
-    case 'tool_result':
-    case 'tool_result_delta':
-      if (debug && message) appendToRun(runId, 'progress', '\n[' + type + '] ' + message + '\n');
+    case 'conversation':
+    case 'done':
       break;
     default:
-      if (debug && message && !type.endsWith('_stream_delta') && !type.endsWith('_stream_start')) {
-        appendToRun(runId, 'progress', '\n[' + type + '] ' + message + '\n');
+      if (debug && message && !type.endsWith('_stream_delta')) {
+        appendToRun(runId, 'progress', `\n［${type}］${message}\n`);
       }
       break;
   }
 }
 
 async function onStop() {
-  const runId = activeRunId || selectedRunId;
-  const run = runs.find((x) => x.id === runId);
-  if (!run) return;
-
-  if (activeAbort) {
-    activeAbort.abort();
-    activeAbort = null;
-  }
-
+  const run = state.runs.find((x) => x.id === (activeRunId || state.selectedRunId));
+  if (!run || run.status !== 'running') return;
+  if (activeAbort) { activeAbort.abort(); activeAbort = null; }
   setRunStatus(run.id, 'cancelling');
-  appendToRun(run.id, 'progress', '\n[info] Stop requested (local stream + server cancel).\n');
+  appendToRun(run.id, 'progress', '\n［提示］已请求停止（本地流 + 服务端取消）。\n');
 
   const cid = run.conversationId;
-  if (!cid || !token) {
+  if (!cid || !state.token) {
     if (!cid) {
-      appendToRun(run.id, 'progress', '[info] conversationId not ready yet; only local stream was stopped.\n');
+      appendToRun(run.id, 'progress',
+        '［提示］conversationId 尚未就绪，仅停止了本地流。\n');
     }
     setRunStatus(run.id, 'cancelled');
     activeRunId = null;
+    updateActionButtons();
     return;
   }
-
-  const baseUrl = baseUrlFrom(await loadConfig());
   try {
-    await cancelByConversationId(baseUrl, token, cid);
-    appendToRun(run.id, 'progress', '[info] Server cancel acknowledged.\n');
-    setRunStatus(run.id, 'cancelled');
+    const baseUrl = baseUrlFrom(await loadConfig());
+    await cancelByConversationId(baseUrl, state.token, cid);
+    appendToRun(run.id, 'progress', '［提示］服务端已确认取消。\n');
   } catch (err) {
-    appendToRun(run.id, 'progress', '[error] Server cancel failed: ' + err.message + '\n');
-    setRunStatus(run.id, 'cancelled');
+    appendToRun(run.id, 'progress', '［提示］服务端取消未确认：' + err.message + '\n');
   }
+  setRunStatus(run.id, 'cancelled');
   activeRunId = null;
+  updateActionButtons();
 }
 
-function clearCurrentRunOutput() {
-  pendingProgressRunId = null;
-  pendingFinalRunId = null;
-  outputFlushScheduled = false;
-  finalRenderedLen = 0;
-  markdownRenderToken += 1;
-  const r = selectedRun();
-  if (r) {
-    r.progress = '';
-    r.final = '';
-    $('progress').textContent = '';
-    refreshFinalView('');
+/* ---------------- 其余动作 ---------------- */
+
+async function sendLatestXhr() {
+  if (state.inspectedTabId == null) return;
+  if (!(await ensureAuthReady())) return;
+  const resp = await runtimeSendMessage({
+    type: 'get-latest-api',
+    tabId: state.inspectedTabId,
+  });
+  if (resp && resp.entry) {
+    if (!state.entries.some((e) => e.id === resp.entry.id)) {
+      state.entries.unshift(resp.entry);
+      renderQueue();
+    }
+    selectEntry(resp.entry.id);
+    openSendDialog(resp.entry);
   } else {
-    $('progress').textContent = '';
-    refreshFinalView('');
-  }
-}
-
-function clearAllRuns() {
-  runs = [];
-  selectedRunId = null;
-  pendingProgressRunId = null;
-  pendingFinalRunId = null;
-  outputFlushScheduled = false;
-  finalRenderedLen = 0;
-  markdownRenderToken += 1;
-  renderRunList();
-  $('progress').textContent = '';
-  refreshFinalView('');
-}
-
-function connectBackground() {
-  connectRetryTimer = null;
-
-  if (!extensionAlive()) {
-    showContextBanner(true);
-    bgPort = null;
-    return;
-  }
-
-  showContextBanner(false);
-
-  try {
-    if (!chrome.devtools || !chrome.devtools.inspectedWindow) {
-      scheduleConnect(1000);
-      return;
-    }
-    inspectedTabId = chrome.devtools.inspectedWindow.tabId;
-    bgPort = chrome.runtime.connect({ name: 'panghu-panel' });
-  } catch (_) {
-    if (!extensionAlive()) {
-      showContextBanner(true);
-      bgPort = null;
-      return;
-    }
-    scheduleConnect(1000);
-    return;
-  }
-
-  bgPort.postMessage({
-    type: 'subscribe',
-    tabId: inspectedTabId,
-    filterApiOnly: $('filter-api').checked,
-  });
-  bgPort.onMessage.addListener((msg) => {
-    if (msg.type === 'list') {
-      entries = msg.entries || [];
-      renderRequestList();
-    } else if (msg.type === 'entry') {
-      entries.unshift(msg.entry);
-      if (entries.length > PANGHU_LIMITS.MAX_CAPTURED) entries.length = PANGHU_LIMITS.MAX_CAPTURED;
-      prependRequestEntry(msg.entry);
-    }
-  });
-  bgPort.onDisconnect.addListener(() => {
-    bgPort = null;
-    if (!extensionAlive()) {
-      showContextBanner(true);
-      return;
-    }
-    scheduleConnect(1000);
-  });
-}
-
-async function onFilterApiChange() {
-  await persistConnection();
-  if (bgPort && inspectedTabId != null) {
-    bgPort.postMessage({
-      type: 'subscribe',
-      tabId: inspectedTabId,
-      filterApiOnly: $('filter-api').checked,
-    });
-    runtimeSendMessage({
-      type: 'set-filter-api',
-      tabId: inspectedTabId,
-      filterApiOnly: $('filter-api').checked,
-    }).catch(() => {});
+    setStatus('队列里还没有 XHR/Fetch 捕获', 'warn');
   }
 }
 
 async function clearCaptures() {
-  if (inspectedTabId == null) return;
-  await runtimeSendMessage({ type: 'clear-captures', tabId: inspectedTabId });
-  entries = [];
-  selectedEntryId = null;
-  renderRequestList();
+  if (state.inspectedTabId == null) return;
+  await runtimeSendMessage({ type: 'clear-captures', tabId: state.inspectedTabId });
+  state.entries = [];
+  state.disposition.clear();
+  state.selectedEntryId = null;
+  renderQueue();
 }
 
-async function sendLatestXhr() {
-  if (inspectedTabId == null) return;
-  if (!(await ensureAuthReady())) return;
-  const resp = await runtimeSendMessage({
-    type: 'get-latest-api',
-    tabId: inspectedTabId,
-  });
-  if (resp && resp.entry) {
-    selectedEntryId = resp.entry.id;
-    selectEntry(resp.entry.id);
-    openSendDialog(resp.entry);
-  }
+function clearAllRuns() {
+  state.runs = [];
+  state.selectedRunId = null;
+  pendingFlush = { progress: null, final: null };
+  finalRenderedLen = 0;
+  markdownToken += 1;
+  renderRuns();
+  $('progress').textContent = '';
+  refreshFinalView('', { streaming: false });
 }
 
-function onSearchInput() {
-  clearTimeout(searchDebounceTimer);
-  searchDebounceTimer = setTimeout(renderRequestList, 150);
+function clearCurrentOutput() {
+  pendingFlush = { progress: null, final: null };
+  finalRenderedLen = 0;
+  markdownToken += 1;
+  const r = selectedRun();
+  if (r) { r.progress = ''; r.final = ''; }
+  $('progress').textContent = '';
+  refreshFinalView('', { streaming: false });
 }
 
 function onCopyOutput() {
@@ -1289,7 +1053,96 @@ function onCopyOutput() {
   navigator.clipboard.writeText(text || '').catch(() => {});
 }
 
-function setupTabs() {
+/* ---------------- 初始化与事件绑定 ---------------- */
+
+async function initConfig() {
+  try {
+    state.config = await loadConfig();
+  } catch (err) {
+    if (onContextLoss(err)) return;
+    throw err;
+  }
+  state.token = state.config.token || '';
+  state.tokenExpiresAt = state.config.tokenExpiresAt || '';
+  $('username').value = state.config.username;
+  $('host').value = state.config.host;
+  $('port').value = state.config.port;
+  $('https').checked = state.config.https;
+  $('filter-api').checked = state.config.filterApiOnly;
+  state.captureEnabled = state.config.captureEnabled !== false;
+  $('render-md').checked = state.config.renderMarkdown;
+  $('debug-events').checked = state.config.showDebugEvents;
+
+  if (state.token && isTokenExpiredByTime(state.tokenExpiresAt)) {
+    await clearAuthSession('会话已过期，请重新校验连接');
+  } else {
+    refreshAuthStatus();
+    if (state.token) {
+      startTokenWatch();
+      probeTokenOnServer().catch(() => {});
+    }
+  }
+  setConnExpanded(!state.token);
+  renderCaptureToggle();
+  syncCaptureEnabled().catch(() => {});
+  renderQueue();
+  renderRuns();
+}
+
+function bindEvents() {
+  $('btn-validate').addEventListener('click', onValidate);
+  $('btn-conn-toggle').addEventListener('click', () => {
+    const collapsed = $('watch').classList.contains('watch--conn-collapsed');
+    setConnExpanded(collapsed);
+  });
+  for (const id of ['host', 'port', 'https', 'username', 'password']) {
+    $(id).addEventListener(id === 'https' ? 'change' : 'input', () => {
+      updateConnSummary();
+      if (state.token) {
+        clearAuthSession('连接设置已变更，请重新校验连接').catch(onContextLoss);
+      }
+    });
+  }
+  $('btn-send').addEventListener('click', () => openSendDialog());
+  $('btn-save-evidence').addEventListener('click', onSaveEvidenceOnly);
+  $('btn-latest-xhr').addEventListener('click', sendLatestXhr);
+  $('btn-stop').addEventListener('click', onStop);
+  $('btn-copy').addEventListener('click', onCopyOutput);
+  $('btn-clear').addEventListener('click', clearCurrentOutput);
+  $('btn-clear-runs').addEventListener('click', clearAllRuns);
+  $('btn-clear-captures').addEventListener('click', clearCaptures);
+  $('search').addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(renderQueue, 150);
+  });
+  document.querySelectorAll('[data-queue-filter]').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      state.queueFilter = chip.dataset.queueFilter;
+      document.querySelectorAll('[data-queue-filter]').forEach((c) => {
+        c.classList.toggle('chip--active', c === chip);
+      });
+      renderQueue();
+    });
+  });
+  $('btn-capture-toggle').addEventListener('click', async () => {
+    state.captureEnabled = !state.captureEnabled;
+    await syncCaptureEnabled();
+  });
+  $('filter-api').addEventListener('change', onFilterApiChange);
+  $('render-md').addEventListener('change', () => {
+    const r = selectedRun();
+    refreshFinalView(r ? r.final : $('final-raw').textContent,
+      { streaming: r ? isStreaming(r.id) : false });
+    persistConnection();
+  });
+  $('debug-events').addEventListener('change', persistConnection);
+  $('send-form').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    $('send-dialog').close();
+    onSendConfirmed();
+  });
+  $('dlg-cancel').addEventListener('click', () => $('send-dialog').close());
+
   document.querySelectorAll('.tab').forEach((btn) => {
     btn.addEventListener('click', () => {
       document.querySelectorAll('.tab').forEach((b) => b.classList.remove('active'));
@@ -1298,46 +1151,18 @@ function setupTabs() {
       $('tab-' + btn.dataset.tab).classList.remove('hidden');
     });
   });
-}
 
-$('btn-validate').addEventListener('click', onValidate);
-$('btn-conn-toggle').addEventListener('click', onConnToggle);
-for (const id of ['host', 'port', 'https', 'username', 'password']) {
-  $(id).addEventListener(id === 'https' ? 'change' : 'input', () => {
-    clearAuthSession('Connection changed — please Validate again').catch(onContextLoss);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && state.token) {
+      probeTokenOnServer(true).catch(() => {});
+    }
+  });
+  window.addEventListener('focus', () => {
+    if (state.token) probeTokenOnServer(true).catch(() => {});
   });
 }
-$('btn-send').addEventListener('click', () => openSendDialog());
-if ($('btn-save-evidence')) {
-  $('btn-save-evidence').addEventListener('click', onSaveEvidenceOnly);
-}
-$('btn-latest-xhr').addEventListener('click', sendLatestXhr);
-$('btn-stop').addEventListener('click', onStop);
-$('btn-copy').addEventListener('click', onCopyOutput);
-$('btn-clear').addEventListener('click', clearCurrentRunOutput);
-$('btn-clear-runs').addEventListener('click', clearAllRuns);
-$('btn-clear-captures').addEventListener('click', clearCaptures);
-$('search').addEventListener('input', onSearchInput);
-$('btn-capture-toggle').addEventListener('click', onCaptureToggle);
-$('filter-api').addEventListener('change', onFilterApiChange);
-$('render-md').addEventListener('change', () => {
-  const r = selectedRun();
-  const text = r ? r.final : $('final-raw').textContent;
-  const streaming = r && r.status === 'running' && activeRunId === r.id;
-  refreshFinalView(text, { streaming });
-  persistConnection();
-});
-$('debug-events').addEventListener('change', persistConnection);
-$('send-form').addEventListener('submit', (ev) => {
-  ev.preventDefault();
-  $('send-dialog').close();
-  onSendConfirmed();
-});
-$('dlg-cancel').addEventListener('click', () => $('send-dialog').close());
 
-setupTabs();
-setupCsSelects();
-setupAuthProbeHooks();
+bindEvents();
 initConfig().then(() => {
   if (extensionAlive()) connectBackground();
   else showContextBanner(true);

@@ -1,21 +1,19 @@
 name: "arp-scan"
 command: "arp-scan"
 enabled: true
-short_description: "ARP网络发现工具"
+short_description: "在同一局域网里用 ARP 请求点名，列出活着的主机与 MAC 地址"
 description: |
-  Arp-scan是一个ARP网络发现工具，用于发现本地网络中的活动主机。
+  arp-scan 不走 IP 探测，而是直接在二层广播 ARP 请求：谁应答，谁就在线，
+  同时拿到它的 MAC 地址并能反查厂商。它只能看清与本机同网段的设备，
+  跨网段无效，但胜在快且准，连开了防火墙挡 ping 的主机也躲不过 ARP。
 
-  **主要功能：**
-  - ARP扫描
-  - 本地网络发现
-  - MAC地址识别
-  - 快速扫描
+  适用场景：进内网后先摸清同网段有哪些机器；核对资产清单与实际在线设备
+  是否对得上；定位某台设备的 MAC 做后续分析。
 
-  **使用场景：**
-  - 本地网络发现
-  - 主机发现
-  - 网络映射
-  - 渗透测试
+  输出要点：逐行给出 IP、MAC 与厂商名，末尾汇总应答主机数。`local_network`
+  为 true 时自动扫本机所在网段，否则用 `target` 指定范围，`interface`
+  指定从哪块网卡发包。注意：发 ARP 包需要 root 或相应权限，容器里可能
+  因缺 CAP_NET_RAW 失败；只在授权的内网环境使用。
 parameters:
   - name: "target"
     type: "string"
@@ -38,15 +36,6 @@ parameters:
     default: false
   - name: "additional_args"
     type: "string"
-    description: |
-      额外的arp-scan参数。用于传递未在参数列表中定义的arp-scan选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+    description: "透传给 arp-scan 的其余选项，如 `--retry 3` 增加重试、`--timeout 500` 调整超时毫秒数、`-x` 只输出主机行。多个选项空格分隔。"
     required: false
     format: "positional"

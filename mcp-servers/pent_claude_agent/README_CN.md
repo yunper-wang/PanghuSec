@@ -1,85 +1,83 @@
-# Pent Claude Agent MCP
+# 渗透测试 Agent MCP
 
 [English](README.md)
 
-AI 驱动的**渗透测试工程师** MCP 服务。PanghuSec 可指挥 pent_claude_agent 执行渗透测试任务、分析漏洞、进行安全诊断。Agent 内部使用 Claude Agent SDK，可独立配置 MCP、工具等，作为独立的渗透测试工程师运行。
+一个把 Claude 驱动的渗透测试工程师包装成 MCP 工具的服务。调用方下发
+任务后，内部以 `pent_claude_agent_config.yaml` 中的工具、可选的嵌套
+MCP 服务与系统提示词运行一轮 Agent 会话，并把最终报告以文本返回。
+任务串行执行；任务运行期间状态查询仍可应答。
 
-## 工具说明
+## 工具
 
-| 工具 | 说明 |
-|------|------|
-| `pent_claude_run_pentest_task` | 执行渗透测试任务，Agent 独立执行并返回结果。 |
-| `pent_claude_analyze_vulnerability` | 分析漏洞信息并给出修复建议。 |
-| `pent_agent_execute` | 执行指定任务，Agent 自动选择工具和方法。 |
-| `pent_agent_diagnose` | 对目标（URL、IP、域名）进行安全诊断。 |
-| `pent_claude_status` | 获取 pent_claude_agent 的当前状态。 |
+| 工具 | 参数 | 返回 |
+|------|------|------|
+| `pent_claude_run_pentest_task` | `task`（字符串） | 渗透测试任务的执行结果。 |
+| `pent_claude_analyze_vulnerability` | `vuln_info`（字符串） | 风险评级、影响、利用前提与修复建议。 |
+| `pent_agent_execute` | `task`（字符串） | 通用任务结果；Agent 自行选择工具。 |
+| `pent_agent_diagnose` | `target`（字符串：URL、IP 或域名） | 目标的初步安全评估。 |
+| `pent_claude_status` | — | 执行次数、最近任务/结果摘要、SDK 与配置可用性。 |
 
 ## 依赖
 
 - Python 3.10+
-- `mcp`、`claude-agent-sdk`、`pyyaml`（使用项目 venv 时已包含；单独运行需：`pip install mcp claude-agent-sdk pyyaml`）
+- 启动本服务的解释器中需有 `claude-agent-sdk` 与 `pyyaml`
+  （`pip install claude-agent-sdk pyyaml`，或使用项目 venv）。
+
+两个包均为懒加载：缺失时服务仍可启动、列出工具、应答
+`pent_claude_status`，任务类工具会返回指明缺失项的提示，而不是让
+连接直接失败。
 
 ## 配置
 
-Agent 默认使用本目录下的 `pent_claude_agent_config.yaml`。可通过以下方式覆盖：
+默认读取脚本同目录的 `pent_claude_agent_config.yaml`，可用
+`--config /path/to/config.yaml` 或环境变量 `PENT_CLAUDE_AGENT_CONFIG`
+覆盖。支持的键：
 
-- 启动 MCP 时传入 `--config /path/to/config.yaml`
-- 环境变量 `PENT_CLAUDE_AGENT_CONFIG`
+- `cwd` — Agent 工作目录
+- `allowed_tools` / `disallowed_tools` — Agent 工具允许/禁用名单
+- `mcp_servers` — Agent 可调用的嵌套 MCP 服务（例如同级的
+  `reverse_shell` 服务）
+- `env` — Agent 进程环境变量（API Key、模型、Base URL），值按字符串透传
+- `system_prompt` — Agent 的角色与规则
+- `setting_sources` — Agent 自身设置的加载来源
 
-配置项（参见 `pent_claude_agent_config.yaml`）：
-
-- `cwd`: Agent 工作目录
-- `allowed_tools`: Agent 可用的工具（Read、Write、Bash、Grep、Glob 等）
-- `mcp_servers`: Agent 可挂载的 MCP 服务器（如 reverse_shell）
-- `env`: 环境变量（API Key 等）
-- `system_prompt`: 角色与行为定义
-
-路径占位符：`${PROJECT_ROOT}` = PanghuSec 项目根目录，`${SCRIPT_DIR}` = 本脚本所在目录。
+`${PROJECT_ROOT}`（仓库根目录）与 `${SCRIPT_DIR}`（本目录）会在 `cwd`
+及 `mcp_servers` 内部任意位置展开。
 
 ## 在 PanghuSec 中接入
 
-1. **路径**  
-   例如项目根为 `/path/to/PanghuSec-main`，则脚本路径为：  
-   `/path/to/PanghuSec-main/mcp-servers/pent_claude_agent/mcp_pent_claude_agent.py`
-
-2. **Web 界面** → **设置** → **外部 MCP** → **添加外部 MCP**，填入以下 JSON（将路径替换为你的实际路径）：
+**设置 → 外部 MCP → 添加**，粘贴以下 JSON（替换为你的真实路径）：
 
 ```json
 {
   "pent-claude-agent": {
-    "command": "/path/to/PanghuSec-main/venv/bin/python3",
+    "command": "/absolute/path/to/PanghuSec/venv/bin/python3",
     "args": [
-      "/path/to/PanghuSec-main/mcp-servers/pent_claude_agent/mcp_pent_claude_agent.py",
+      "/absolute/path/to/PanghuSec/mcp-servers/pent_claude_agent/mcp_pent_claude_agent.py",
       "--config",
-      "/path/to/PanghuSec-main/mcp-servers/pent_claude_agent/pent_claude_agent_config.yaml"
+      "/absolute/path/to/PanghuSec/mcp-servers/pent_claude_agent/pent_claude_agent_config.yaml"
     ],
-    "description": "渗透测试工程师：下发任务后独立执行并返回结果",
+    "description": "渗透测试工程师 Agent",
     "timeout": 300,
     "external_mcp_enable": true
   }
 }
 ```
 
-   - `command`：建议使用项目 **venv** 中的 Python，或系统 `python3`。
-   - `args`：**必须使用绝对路径** 指向 `mcp_pent_claude_agent.py`。如需指定配置可追加 `--config` 及配置路径。
-   - `timeout`：建议 300（渗透测试任务可能较长）。
-   - 保存后点击该 MCP 的 **启动**，即可在对话中通过 AI 调用上述工具。
+保存后点**启动**。`timeout` 要给足：真实任务可能跑数分钟。其他 MCP
+客户端填同样的 stdio `command`/`args` 即可。
 
-3. **使用流程示例**
-   - PanghuSec 调用 `pent_claude_run_pentest_task("扫描目标 192.168.1.1 的开放端口")`。
-   - pent_claude_agent 内部启动 Claude Agent，可能使用 Bash、nmap 等工具执行。
-   - 结果返回给 PanghuSec。
-
-## 本地单独运行（可选）
+## 单独运行
 
 ```bash
-# 在项目根目录，使用 venv
-./venv/bin/python mcp-servers/pent_claude_agent/mcp_pent_claude_agent.py
+python3 mcp-servers/pent_claude_agent/mcp_pent_claude_agent.py [--config PATH]
 ```
 
-进程通过 stdio 与 MCP 客户端通信；PanghuSec 以 stdio 方式启动该脚本时行为相同。
+进程随即在 stdin/stdout 上说 MCP 协议。
 
-## 安全提示
+## 安全
 
-- 仅在有授权、隔离的测试环境中使用。
-- 配置中的 API Key 需妥善保管；生产环境建议使用环境变量。
+- 仅限已授权目标与范围；每个任务中都应写明。
+- Agent 可通过其允许工具执行 Shell 命令。请把配置（尤其是
+  `allowed_tools`、`mcp_servers`、`env`）视为特权配置，真实 API Key
+  不要进版本库，优先用环境变量。

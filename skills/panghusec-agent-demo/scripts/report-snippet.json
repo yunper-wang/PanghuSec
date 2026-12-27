@@ -1,8 +1,1 @@
-{
-  "title": "Example finding",
-  "severity": "medium",
-  "affected": "https://example.com/api/v1/search",
-  "summary": "Parameterized query reflects error message; verify with authorized DAST only.",
-  "remediation": "Use prepared statements; generic error pages in production.",
-  "references": ["OWASP SQL Injection"]
-}
+{"affected":"GET /api/skills/panghusec-agent-demo?resource_path=../probe","evidence":"附请求参数、状态码与响应首行，敏感内容先脱敏再入库。","references":["SKILL.md 判定标准","REFERENCE.md 详情接口"],"remediation":"读取前逐段校验相对路径，拒绝上级段、空段与符号链接段。","severity":"high","status":"open","summary":"含上级目录段的资源路径应被拒绝；若返回文件内容即判定成立。","title":"演示条目：资源路径越界未被拒绝"}

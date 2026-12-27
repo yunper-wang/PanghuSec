@@ -1,21 +1,18 @@
 name: "john"
 command: "john"
 enabled: true
-short_description: "John the Ripper密码破解工具"
+short_description: "离线字典攻击恢复哈希明文，自动识别格式也可手动指定"
 description: |
-  John the Ripper是一个快速的密码破解工具，支持多种哈希算法。
+  把哈希文件交给 John the Ripper 用字典逐条比对，format_type 不填时自动嗅探格式，填了则按指定算法跑。适合口令强度审计与遗忘凭据找回的离线场景。
 
-  **主要功能：**
-  - 多种哈希算法支持
-  - 字典攻击
-  - 暴力破解
-  - 规则引擎
+  **何时用：**
+  - 拿到一批哈希后先快速过一遍常见弱口令
+  - 格式嗅探不准（多算法同形）时手动锁定 format_type 提速
+  - 与 hashcat 分工：CPU 字典快筛用 john，重型掩码/GPU 交给 hashcat
 
-  **使用场景：**
-  - 密码恢复
-  - 哈希破解
-  - 安全测试
-  - 取证分析
+  **看什么输出：** 破解出的明文与对应账户/哈希，及剩余未破数量；已破解结果会进 john 的 pot 文件，复跑同一文件可能直接显示旧结果而非重新计算。
+
+  **边界：** 只处理有权处置的哈希；默认 rockyou 字典耗时长，先小字典试跑估算命中率与速度再扩量。
 parameters:
   - name: "hash_file"
     type: "string"
@@ -38,6 +35,7 @@ parameters:
     format: "flag"
   - name: "additional_args"
     type: "string"
-    description: "额外的John参数"
+    description: |
+      透传 john 其余开关，如 `--rules` 启用规则变形、`--show` 查看已破解、`--session=<名>` 隔离会话。空格分隔，拼在命令末尾。
     required: false
     format: "positional"

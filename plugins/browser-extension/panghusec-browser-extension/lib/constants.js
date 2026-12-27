@@ -14,4 +14,4 @@ const PANGHU_LIMITS = {
 };
 
 const PANGHU_DEFAULT_INSTRUCTION =
-  'Perform web penetration testing on this traffic and output results. Test only this endpoint; do not expand to other APIs.';
+  '对这条流量做 Web 安全测评并输出结果。只测这个端点，不要扩展到其他接口。';

@@ -1,21 +1,21 @@
 name: "enum4linux-ng"
 command: "enum4linux-ng"
 enabled: true
-short_description: "高级SMB枚举工具（Enum4linux的下一代版本）"
+short_description: "通过 SMB/NetBIOS 枚举 Windows 主机的共享、用户、组与密码策略"
 description: |
-  Enum4linux-ng是Enum4linux的下一代版本，提供更强大的SMB枚举功能。
+  enum4linux-ng 是经典 enum4linux 的现代重写：对一台 Windows/Samba
+  主机，它尝试以空会话或给定凭据连上去，把共享目录、本地与域用户、
+  用户组、密码策略、操作系统版本等信息尽量扒全。四个枚举开关
+  （`shares`/`users`/`groups`/`policy`）默认全开，一次跑满；
+  只想快速看共享时关掉其余三项能省不少时间。
 
-  **主要功能：**
-  - SMB共享枚举
-  - 用户和组枚举
-  - 策略枚举
-  - 系统信息收集
+  适用场景：内网评估中摸清一台 Windows 主机的暴露面；检查匿名访问
+  与弱密码策略；为后续口令喷洒、横向移动收集用户名单。
 
-  **使用场景：**
-  - Windows系统渗透测试
-  - SMB安全评估
-  - 域环境侦察
-  - 安全测试
+  输出要点：分段打印共享列表（含权限）、用户与组、策略细节（如最小
+  密码长度、锁定阈值）。注意：枚举会在目标留下大量 SMB 日志，
+  只对授权主机使用；现代 Windows 默认收紧空会话，拿到多少取决于
+  目标配置与凭据权限。
 parameters:
   - name: "target"
     type: "string"
@@ -71,15 +71,6 @@ parameters:
     default: true
   - name: "additional_args"
     type: "string"
-    description: |
-      额外的enum4linux-ng参数。用于传递未在参数列表中定义的enum4linux-ng选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+    description: "透传给 enum4linux-ng 的其余选项，如 `-oJ` 输出 JSON、`-R` 枚举 RID 范围、`-k` 使用 Kerberos。多个选项空格分隔。"
     required: false
     format: "positional"

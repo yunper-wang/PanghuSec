@@ -1,17 +1,64 @@
 ---
 name: wireless-hardware-attack
 description: >-
-  无线/硬件:WiFi PMKID/WPS/Evil Twin,BLE,Zigbee,NFC,SDR,UART/JTAG/SPI,侧信道,故障注入。Use when attacking WiFi, BLE, RFID, SDR, or hardware interfaces.
+  无线与硬件接口安全判定：WiFi、BLE、Zigbee、NFC/RFID、LoRa/SDR 等射频面，
+  以及 UART、JTAG/SWD、SPI 等板级调试面与侧信道、故障注入。适用于评估
+  物联网设备、门禁卡具与嵌入式终端的物理/近场攻击面时。
 metadata:
-  tags: [渗透测试, penetration-testing, 红队]
+  tags: [wireless, hardware, iot, rf]
 ---
 
-## 无线 / 硬件攻击
+# 无线与硬件攻击判定
 
-```
-=== 无线/硬件 ===
-WiFi: aircrack-ng/PMKID(hcxdumptool+hashcat)/WPS reaver/Evil Twin | BLE: gatttool枚举GATT/无认证读写/Just Works
-Zigbee killerbee | NFC/RFID proxmark3克隆/MIFARE mfoc | LoRa/SDR rtl-sdr+gnuradio重放
-硬件: UART波特率扫描拿shell | JTAG/SWD读写固件 | SPI flash dump | 侧信道DPA/时序 | 故障注入(电压/时钟毛刺跳认证) | binwalk -Me
-```
+## 触发场景
 
+- 目标包含无线接入点、蓝牙/Zigbee 设备、门禁读卡器或射频遥控终端。
+- 拿到实体设备，需要评估调试接口、固件提取与芯片级攻击的可行性。
+- 场景要求验证近场克隆、重放或未授权配对等物理邻近风险。
+
+## 判定标准
+
+### 射频与近场协议
+
+- **WiFi**：以 aircrack-ng 套件为基线；PMKID 路径用 hcxdumptool
+  抓取后交 hashcat 破解，无需等客户端握手；WPS 开启时评估 reaver
+  类 PIN 攻击；Evil Twin 用于验证客户端对同名热点的甄别能力。
+- **BLE**：gatttool 枚举 GATT 服务与特征，重点看无认证可读写特征、
+  Just Works 配对是否被滥用为未授权控制通道。
+- **Zigbee**：killerbee 框架做抓包与入网分析，核对网络密钥管理与
+  设备入网策略。
+- **NFC/RFID**：proxmark3 做卡片识别与克隆验证；MIFARE Classic
+  用 mfoc 一类工具评估密钥恢复可行性，判定门禁是否只认 UID。
+- **LoRa 与通用 SDR**：rtl-sdr 接收、gnuradio 解调，核心判定是
+  信号有无滚动码/加密与重放防护，固定码遥控基本等于可克隆。
+
+### 板级与芯片级接口
+
+- **UART**：扫描波特率找控制台输出，能进 shell 或 U-Boot 即判定
+  调试面未关闭。
+- **JTAG/SWD**：确认调试口是否熔断禁用；可达时能读写固件与内存，
+  影响按「完全控制设备」计。
+- **SPI Flash**：直接读芯片 dump 固件，配合 binwalk `-Me` 解包
+  文件系统找硬编码凭据与后门服务。
+- **侧信道**：功耗分析（DPA）与时序差异用于在无接口时推断密钥，
+  投入产出比低，仅在高价值目标且其他面关闭时考虑。
+- **故障注入**：电压/时钟毛刺跳过认证或安全启动校验，判定前先
+  评估设备变砖风险与样本数量是否允许试错。
+
+## 证据要求
+
+- 抓包类证据保留原始 pcap/信号采样与解码参数（频段、调制、速率），
+  使结论可复现。
+- 破解类结论附哈希类型、字典/规则与耗时，区分「理论可破」与
+  「已实证恢复」。
+- 固件 dump 记录芯片型号、读取方式与镜像哈希，解包发现定位到文件路径。
+- 物理操作拍照留档：接线点、接口位置、设备状态前后对比。
+
+## 处置出口
+
+- 射频发射类验证只在授权频段与受控环境（屏蔽、近场、低功率）进行，
+  不干扰第三方网络；不具备条件时降级为接收侧分析并注明。
+- 硬件改动前先备份原始固件与配置，故障注入等破坏性手法需单独确认
+  样本可损耗。
+- 判定完成后按「近场可达距离 + 所需设备成本」给风险定级，出口建议
+  落到关闭调试口、启用滚动码、卡片升级加密认证等具体整改项。

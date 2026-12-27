@@ -1,8 +1,8 @@
 ## PanghuSec 浏览器扩展
 
-**当前版本：0.3.11**（UI 为英文；中文说明见下文）
+**当前版本：0.4.0**（UI 为中文，守望台处置队列口径）
 
-Chrome / Edge（Chromium）DevTools 扩展：在开发者工具中捕获 **Network** 流量，发送到 PanghuSec 进行 AI 辅助安全测试。能力与 Burp Suite 插件对齐，并按生产场景做了性能与体验优化。
+Chrome / Edge（Chromium）DevTools 扩展，按 Web 守望台口径做成**处置队列**：捕获的 **Network** 流量先进入「待你处置」，再送入 PanghuSec 作业处置和/或存入证据账本。
 
 ---
 
@@ -11,8 +11,8 @@ Chrome / Edge（Chromium）DevTools 扩展：在开发者工具中捕获 **Netwo
 1. `chrome://extensions/` → 开发者模式 → **加载已解压的扩展程序**
 2. 选择目录：`plugins/browser-extension/panghusec-browser-extension/`
 3. 打开目标页面 → **F12** → 顶部 Tab **PanghuSec**
-4. 填写 Host / Port / Username / Password → **Validate**（首次会请求访问服务器地址权限）
-5. 左侧选中捕获请求 → **Send** → 在 **Output** 查看 AI 结果
+4. 填写主机 / 端口 / 用户名 / 密码 → **校验连接**（首次会请求访问服务器地址权限）
+5. 在「待你处置」选中一条捕获 → **送入作业** → 在 **处置结果** 查看推进进度与结论
 
 点击浏览器工具栏图标可查看 **只读连接状态**；完整配置与操作均在 DevTools 面板内完成。
 
@@ -21,24 +21,22 @@ Chrome / Edge（Chromium）DevTools 扩展：在开发者工具中捕获 **Netwo
 ### 界面说明
 
 ```
-┌─ 连接栏（Validate 成功后可收起）────────────────────────────┐
-│ Logo │ https://host:port │ 连接设置 │ ● OK                  │
-├─ 操作栏 ────────────────────────────────────────────────────┤
-│ Send │ Latest XHR │ Stop │ Copy │ Clear │ ●捕获中/○已暂停    │
-│                    XHR/Fetch only │ Debug │ Markdown         │
+┌─ 值守带：PanghuSec 守望台 · 今日值守 ───────────────────────┐
+│ 待处置 N │ 运行中作业 N │ 已完成作业 N │ 证据已存 N          │
+│ 连接（校验后收起）│ 送入作业 存入证据 最近XHR 停止 ●捕获中   │
 ├──────────────┬──────────────────────────────────────────────┤
-│ Test History │ Output │ Request │ Response                   │
-│ Captured Req │ Progress + Final Response                    │
+│ 待你处置队列  │ 处置结果 │ 请求 │ 响应                        │
+│ 作业记录      │ 推进进度 + 结论                               │
 └──────────────┴──────────────────────────────────────────────┘
 ```
 
 | 区域 | 说明 |
 |------|------|
-| **连接栏** | Host、Port、HTTPS、Username、Password、Validate；成功后收起为 `https://host:port` 摘要 |
-| **Test History** | 最多 50 次 Send 记录，可回看 Progress / Final |
-| **Captured Requests** | 当前 Tab 捕获列表，最多 200 条，支持搜索 |
-| **Output** | 默认 Tab：流式 Progress + Final Response |
-| **Request / Response** | 查看选中流量的 HTTP/1.1 格式原文 |
+| **值守带** | 今日值守句 + 待处置/运行中/已完成/证据已存四个真实计数；连接区含主机、端口、HTTPS、用户名、密码、校验连接，成功后收起为 `https://host:port` 摘要 |
+| **待你处置** | 捕获队列（最多 200 条/Tab，支持搜索与状态筛选）；每条标注待处置 / 已送作业 / 已存证据 |
+| **作业记录** | 最多 50 次作业，可回看推进进度 / 结论 |
+| **处置结果** | 默认 Tab：流式推进进度 + 结论 |
+| **请求 / 响应** | 查看选中流量的 HTTP/1.1 格式原文 |
 
 ---
 
@@ -66,9 +64,9 @@ Cookie: ...
 #### 发送到 PanghuSec
 
 - 弹窗选择：**项目 / 角色 / 对话模式**（动态 API）+ 测试指令
-- 支持 **Single Agent**、**Deep**、**Plan-Execute**、**Supervisor**
-- **Latest XHR**：一键选中最近 API 请求并打开发送弹窗
-- **Stop**：中止本地 SSE + 调用服务端 `/api/agent-loop/cancel`
+- 支持 **单智能体**、**深度探索（多智能体）**、**计划执行（多智能体）**、**监督协作（多智能体）**（与 Web 对话页模式口径一致）
+- **最近 XHR**：一键选中最近 API 请求并打开送入作业弹窗
+- **停止**：中止本地 SSE + 调用服务端 `/api/agent-loop/cancel`
 
 #### 流式输出
 
@@ -82,13 +80,13 @@ Cookie: ...
 
 - Token 存 **chrome.storage.session**（关浏览器失效）
 - 登录后保存 **`expires_at`**，状态栏显示 **剩余时间**（如 `OK · 剩余 11h 30m`）
-- **不会自动续期**：过期后需重新 Validate（需 Password）
+- **不会自动续期**：过期后需重新 校验连接（需 Password）
 - 本地过期检测（30s）+ 服务端 `/api/auth/validate` 探测（同周期；切回面板时立即探测）
 - 服务不可达时显示 **无法连接服务**；重启后 Token 失效显示 **服务已重启或 Token 已失效**
 - **401/403** 时自动清空 Token 并展开连接栏
-- Send 前主动校验 Token 有效性
-- **optional_host_permissions**：Validate 时按需授权
-- 权限申请直接绑定 Validate 点击事件，仅申请当前 PanghuSec 服务 origin；已授权地址不会重复弹窗
+- 送入作业 前主动校验 Token 有效性
+- **optional_host_permissions**：校验连接 时按需授权
+- 权限申请直接绑定 校验连接 点击事件，仅申请当前 PanghuSec 服务 origin；已授权地址不会重复弹窗
 
 ---
 
@@ -96,17 +94,17 @@ Cookie: ...
 
 | 控件 | 作用 |
 |------|------|
-| **Validate** | 登录并校验 Token；进行中再次点击为 Cancel |
+| **校验连接** | 登录并校验 Token；进行中再次点击为 Cancel |
 | **连接设置 / 收起** | 展开或折叠 Host/Port/Username/Password 表单 |
-| **Send** | 对选中捕获发起到 PanghuSec |
-| **Latest XHR** | 选中最近 XHR/Fetch 并 Send |
+| **送入作业** | 对选中捕获发起到 PanghuSec |
+| **Latest XHR** | 选中最近 XHR/Fetch 并 送入作业 |
 | **Stop** | 停止当前 AI 流（本地 + 服务端） |
 | **Clear Output** | 清空当前 run 的 Progress / Final |
 | **● 捕获中 / ○ 已暂停** | 启用或暂停 Network 捕获 |
 | **XHR/Fetch only** | 只捕获 API 类请求 |
 | **Debug events** | 在 Progress 显示更多 SSE 事件 |
 | **Markdown** | Final 完成后渲染富文本 |
-| **Clear All** | 清空 Test History |
+| **Clear All** | 清空 作业记录 |
 | **Clear** | 清空当前 Tab 捕获列表 |
 
 ---
@@ -148,7 +146,7 @@ Cookie: ...
 扩展重载后旧 DevTools 面板上下文失效。请：**关闭 DevTools → 重新加载扩展 → 再开 F12**。
 
 **Token 过期会自动刷新吗？**  
-**不会自动续期**（无 refresh token）。插件会保存 `expires_at`、显示剩余时间；每 30s 向服务端校验，切回 DevTools 时立即校验。服务重启后 session 清空，会提示重新 Validate。
+**不会自动续期**（无 refresh token）。插件会保存 `expires_at`、显示剩余时间；每 30s 向服务端校验，切回 DevTools 时立即校验。服务重启后 session 清空，会提示重新 校验连接。
 
 **重启服务后状态还显示 OK？**  
 v0.3.7 起每 30s 探测 `/api/auth/validate`；不可达显示黄色警告，Token 失效则清空并展开连接栏。重载扩展后请关闭 DevTools 再开 F12。
@@ -159,16 +157,16 @@ HTTP/2 伪首部。展示与 AI Prompt 已归一化为 HTTP/1.1；原始 HAR 仍
 **Console 里 localhost CORS 报错是插件造成的吗？**  
 不是。那是页面自身请求本机服务被浏览器拦截，与扩展无关。
 
-**Validate 显示 `cross-origin request denied`？**  
-升级并重启 PanghuSec 服务。新版服务会自动识别格式合法的 Chrome/Edge 扩展 Origin，无需复制插件 ID 或配置 CORS 白名单；插件首次 Validate 时仍会请求访问目标服务地址的浏览器权限。
+**校验连接 显示 `cross-origin request denied`？**  
+升级并重启 PanghuSec 服务。新版服务会自动识别格式合法的 Chrome/Edge 扩展 Origin，无需复制插件 ID 或配置 CORS 白名单；插件首次 校验连接 时仍会请求访问目标服务地址的浏览器权限。
 
-**Validate 要求允许访问 PanghuSec 服务？**  
-在浏览器弹出的权限框中允许访问当前服务地址。插件只按需申请所填写的服务 origin，不需要开启全站访问。如果未出现权限框，请在 `chrome://extensions/` 重新加载扩展，完全关闭 DevTools 后再打开并点击 Validate。
+**校验连接 要求允许访问 PanghuSec 服务？**  
+在浏览器弹出的权限框中允许访问当前服务地址。插件只按需申请所填写的服务 origin，不需要开启全站访问。如果未出现权限框，请在 `chrome://extensions/` 重新加载扩展，完全关闭 DevTools 后再打开并点击 校验连接。
 
 **HTTPS 显示无法连接，但 Burp 正常？**  
 Burp 插件会信任自签名证书，浏览器扩展不能绕过 Chromium 的 TLS 校验。请先在浏览器中打开服务地址并信任证书；生产环境建议使用包含服务 IP/域名 SAN 的受信任证书。
 
-**Test History 很多会挡住 Captured Requests 吗？**  
+**作业记录 很多会挡住 待你处置队列 吗？**  
 不会。历史区最高占侧边栏 **42%**，超出部分区域内滚动；捕获区占剩余空间。
 
 **会拖慢网页吗？**  
@@ -180,7 +178,7 @@ Burp 插件会信任自签名证书，浏览器扩展不能绕过 Chromium 的 T
 
 | 位置 | 用途 |
 |------|------|
-| **DevTools 面板** | 连接、Validate、捕获、Send、Output（主工作区） |
+| **DevTools 面板** | 连接、校验连接、捕获、Send、Output（主工作区） |
 | **扩展 Popup** | 只读连接状态 + 版本号 + 打开 DevTools 引导 |
 
 不在 Popup 中重复完整配置表单，避免与主流程脱节。
@@ -194,15 +192,7 @@ bash plugins/browser-extension/panghusec-browser-extension/package.sh
 # → dist/panghusec-browser-extension.zip
 ```
 
-图标从项目根 `images/logo.png` 生成：
-
-```bash
-LOGO="images/logo.png"
-ICONS="plugins/browser-extension/panghusec-browser-extension/icons"
-for size in 16 48 128; do
-  sips -z $size $size "$LOGO" --out "$ICONS/icon${size}.png"
-done
-```
+图标为原创守望台盾形（海军蓝底 + 橙盾 + 对勾），16 / 48 / 128 三档已随扩展打包在 `icons/`。
 
 ---
 
@@ -248,12 +238,12 @@ package.sh
 | 流量来源 | Proxy 历史 | DevTools Network |
 | 连接配置 | Tab 内 | Tab 内（可折叠） |
 | HTTP 格式 | HTTP/1.1 | 展示/Prompt 归一化为 HTTP/1.1 |
-| 项目/角色/模式 | Send 弹窗 | Send 弹窗 |
+| 项目/角色/模式 | 送入作业 弹窗 | 送入作业 弹窗 |
 | SSE 输出 | Progress + Final | Progress + Final |
 | 捕获开关 | — | ● 捕获中 / ○ 已暂停 |
 
 ### RBAC 用户名与密码
 
-Username 填网页登录用户名（默认 `admin`，自建账号填写自己的用户名），Password 填该账号密码，不要拼接成 `用户名:密码`。用户名保存在本地，密码不持久化。修改连接信息或账号密码后，旧 Token 会清除，需要重新 Validate。
+Username 填网页登录用户名（默认 `admin`，自建账号填写自己的用户名），Password 填该账号密码，不要拼接成 `用户名:密码`。用户名保存在本地，密码不持久化。修改连接信息或账号密码后，旧 Token 会清除，需要重新 校验连接。
 
 若提示“用户名不能为空”且界面只有 Password，请在 `chrome://extensions/` 重新加载更新后的插件，再完全关闭并重新打开 DevTools。

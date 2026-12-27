@@ -1,30 +1,18 @@
 name: "linpeas"
 command: "linpeas.sh"
 enabled: true
-short_description: "Linux 权限提升枚举脚本，自动检测常见提权路径"
+short_description: "在已获立足点的 Linux 主机上枚举常见提权线索"
 description: |
-  LinPEAS (Linux Privilege Escalation Awesome Script) 是一个自动化权限提升枚举脚本，用于检测 Linux 系统中的常见提权路径。
+  一支自动化枚举脚本，系统性翻查 SUID/SGID、可写路径、定时任务、凭据文件、内核与软件版本等提权相关面，把值得人工跟进的线索高亮出来。
 
-  **主要功能：**
-  - 系统信息收集
-  - 权限和组检查
-  - 可写文件和目录检测
-  - SUID/SGID 文件查找
-  - 环境变量检查
-  - 定时任务分析
-  - 网络配置检查
-  - 敏感文件查找
+  **何时用：**
+  - 拿到低权限 shell 后快速摸清提权路径
+  - 主机加固自查：站在攻击者角度看配置疏漏
+  - CTF 与演练环境里节省手工枚举时间
 
-  **使用场景：**
-  - 渗透测试中的权限提升
-  - 安全审计
-  - 后渗透测试
-  - CTF 竞赛
+  **看什么输出：** 分段报告信息量很大，优先看高亮项与可写/SUID 段落；建议 output 落盘后慢慢筛，fast 模式跳过耗时检查适合先粗扫一遍。
 
-  **注意事项：**
-  - 需要目标系统上已下载 linpeas.sh 脚本
-  - 执行时间可能较长
-  - 输出信息量大，建议保存到文件
+  **边界：** 需要目标机上已有 linpeas.sh 且可执行；它只枚举不利用，报告里的线索逐条人工验证，别把高亮当已提权。
 parameters:
   - name: "output"
     type: "string"
@@ -41,14 +29,6 @@ parameters:
   - name: "additional_args"
     type: "string"
     description: |
-      额外的linpeas参数。用于传递未在参数列表中定义的linpeas选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+      透传 linpeas 其余开关（如 `-a` 全量检查、`-q` 静默横幅，以脚本帮助为准）。空格分隔，拼在命令末尾。
     required: false
     format: "positional"

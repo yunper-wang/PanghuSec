@@ -1,21 +1,20 @@
 name: "feroxbuster"
 command: "feroxbuster"
 enabled: false
-short_description: "递归内容发现工具"
+short_description: "递归式 Web 内容发现：发现目录就钻进去继续扫（默认禁用）"
 description: |
-  Feroxbuster是一个快速、简单的递归内容发现工具。
+  feroxbuster 和 dirsearch 做的是同一类事——拿字典试探站点路径——
+  区别在于它天生递归：扫到一个新目录立刻以它为根继续扫下一层，
+  不用人工一层层跟进，速度也快。它会用通配符响应自动校准，
+  减少把软 404 误报成命中。
 
-  **主要功能：**
-  - 递归目录发现
-  - 多线程支持
-  - 自动过滤
-  - 多种输出格式
+  适用场景：站点结构深、想一次摸清多层目录；对 dirsearch 结果做
+  递归深挖。
 
-  **使用场景：**
-  - Web内容发现
-  - 目录枚举
-  - 文件发现
-  - 安全测试
+  输出要点：命中的 URL、状态码、响应大小与字数。它请求量随目录
+  层数指数增长，容易把目标打满或触发封禁，因此默认 `enabled: false`，
+  确认目标承受得住、且在授权范围内再启用，并用 `threads` 与
+  `additional_args` 里的深度/限速选项收着跑。默认镜像未必预装。
 parameters:
   - name: "url"
     type: "string"
@@ -38,15 +37,6 @@ parameters:
     default: 10
   - name: "additional_args"
     type: "string"
-    description: |
-      额外的feroxbuster参数。用于传递未在参数列表中定义的feroxbuster选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+    description: "透传给 feroxbuster 的其余选项，如 `-d 2` 限定递归深度、`--rate-limit` 限速、`-x php,html` 拼扩展名。多个选项空格分隔。"
     required: false
     format: "positional"

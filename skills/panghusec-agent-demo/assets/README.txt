@@ -1,8 +1,11 @@
-PanghuSec skill package — assets/ smoke test
-==============================================
+演示包占位资源（assets/）
+==========================
 
-This plain-text file checks that arbitrary subfolders under a skill package
-(e.g. assets/) are listed and readable via /api/skills/...?resource_path=...
+这个纯文本文件存在的唯一理由，是证明技能包里
+scripts/ 之外的子目录同样被当作一等公民：
+它应出现在包文件清单中，也应能被
+resource_path=assets/README.txt 原样取回。
 
-You may replace this with real binaries (images, zips, etc.) in authorized tests.
-Max read size is enforced by the server (see skillpackage default limits).
+换成图片、压缩包等二进制做读取上限试验时，
+请注意资源接口按文本读取，二进制不在承诺范围内；
+试验结论写回 FORMS.md 的验收表，不要只留在终端里。

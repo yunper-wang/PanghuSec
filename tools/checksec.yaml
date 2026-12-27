@@ -1,21 +1,20 @@
 name: "checksec"
 command: "checksec"
 enabled: true
-short_description: "二进制安全特性检查工具"
+short_description: "一眼看清一个 ELF 二进制开了哪些编译期防护（NX/PIE/Canary/RELRO）"
 description: |
-  Checksec是一个用于检查二进制文件安全特性的工具。
+  checksec 读取 ELF 头与符号信息，报告这个二进制的防护配置：栈不可执行
+  （NX）、地址随机化（PIE）、栈溢出哨兵（Canary）、重定位只读（RELRO
+  是 Partial 还是 Full）、有没有 fortify 加固等。做漏洞利用前先跑它，
+  能立刻知道哪些利用手法被堵死、还剩哪些路可走。
 
-  **主要功能：**
-  - 安全特性检查
-  - 保护机制检测
-  - 多种架构支持
-  - 详细报告
+  适用场景：pwn 题与二进制漏洞研究的前置侦察；评估自家程序的编译加固
+  是否达标；批量核查固件里抽出的程序。
 
-  **使用场景：**
-  - 二进制安全分析
-  - 保护机制检查
-  - 漏洞研究
-  - 安全评估
+  输出要点：一行汇总各防护项的开/关状态，版本不同字段略有差异。
+  `binary` 传文件路径即可，其余如查进程、查目录、JSON 输出等模式
+  走 `additional_args`。注意：它只看静态属性，不代表程序没有逻辑漏洞；
+  默认镜像未必预装 checksec。
 parameters:
   - name: "binary"
     type: "string"
@@ -25,15 +24,6 @@ parameters:
     format: "positional"
   - name: "additional_args"
     type: "string"
-    description: |
-      额外的checksec参数。用于传递未在参数列表中定义的checksec选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+    description: "透传给 checksec 的其余选项，如 `--output json` 输出 JSON、查运行中进程或整个目录的对应开关（视版本而定）。多个选项空格分隔。"
     required: false
     format: "positional"

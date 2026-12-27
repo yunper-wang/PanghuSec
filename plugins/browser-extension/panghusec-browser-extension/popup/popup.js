@@ -14,12 +14,12 @@ async function renderPopup() {
     const endpoint = baseUrlFrom(cfg);
     if (!cfg.token) {
       statusEl.className = 'conn-status conn-status--idle';
-      statusEl.textContent = `Not validated · ${endpoint}`;
+      statusEl.textContent = `未校验 · ${endpoint}`;
       return;
     }
     if (isTokenExpiredByTime(cfg.tokenExpiresAt)) {
       statusEl.className = 'conn-status conn-status--idle';
-      statusEl.textContent = `Session expired · ${endpoint}`;
+      statusEl.textContent = `会话已过期 · ${endpoint}`;
       return;
     }
 
@@ -30,18 +30,18 @@ async function renderPopup() {
     } catch (err) {
       if (isAuthHttpStatus(err.status)) {
         statusEl.className = 'conn-status conn-status--idle';
-        statusEl.textContent = `Server restarted or token invalid · ${endpoint}`;
+        statusEl.textContent = `服务端已重启或令牌失效 · ${endpoint}`;
       } else if (isNetworkFetchError(err)) {
         statusEl.className = 'conn-status conn-status--idle';
-        statusEl.textContent = `Cannot reach server · ${endpoint}`;
+        statusEl.textContent = `无法连接服务端 · ${endpoint}`;
       } else {
         statusEl.className = 'conn-status conn-status--idle';
-        statusEl.textContent = `Validation failed · ${endpoint}`;
+        statusEl.textContent = `校验失败 · ${endpoint}`;
       }
     }
   } catch (_) {
     statusEl.className = 'conn-status conn-status--idle';
-    statusEl.textContent = 'Cannot read config';
+    statusEl.textContent = '无法读取配置';
   }
 }
 

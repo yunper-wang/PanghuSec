@@ -1,79 +1,137 @@
-## PanghuSec Burp Suite Extension
+# PanghuSec Burp Suite Extension
 
-中文说明见：`README.zh-CN.md`
+中文说明见：[`README.zh-CN.md`](README.zh-CN.md)
 
-### What it does
+Send HTTP traffic captured in Burp Suite to a PanghuSec backend for
+streaming agent testing, and save interesting exchanges into the
+PanghuSec evidence ledger — without leaving Burp.
 
-- Configure **Host / Port / HTTPS / Username / Password** and choose an agent mode
-- Click **Validate** to login (`POST /api/auth/login`) and verify token (`GET /api/auth/validate`)
-- Right-click any HTTP message in Burp and send it to PanghuSec for **streaming web pentest** (agent modes: **Single Agent**, Deep, Plan-Execute, Supervisor — maps to `/api/agent/stream` or `/api/multi-agent/stream`)
-- Keep a **test history sidebar** (searchable) so you can revisit previous runs
-- Output is split into **collapsible Progress** + **Final Response** (Markdown rendering supported)
-- View captured **Request / Response** for each run
-- **Stop** a running task (calls `/api/agent-loop/cancel` once `conversationId` is available)
+## What it does
 
-### Build
+- A **PanghuSec** tab in Burp: configure **Host / Port / HTTPS /
+  Username / Password**, then click **Validate**. The extension logs in
+  (`POST /api/auth/login`) and verifies the token
+  (`GET /api/auth/validate`); the token is kept in memory for the Burp
+  session only, and changing any connection field or credential clears
+  it so you validate again.
+- Right-click any HTTP message → **Send to PanghuSec (stream test)**.
+  A dialog lets you pick, per request:
+  - **Project** (`GET /api/projects`, bound as `projectId` on the new
+    conversation),
+  - **Role** (`GET /api/roles`),
+  - **Agent mode** — Single Agent (`POST /api/agent/stream`) or Deep /
+    Plan-Execute / Supervisor (`POST /api/multi-agent/stream` with the
+    matching `orchestration` value),
+  - the **test instruction** sent ahead of the captured request (and a
+    truncated response excerpt). Choices are remembered for the session.
+- Output streams back over SSE into a **test history sidebar**
+  (searchable by title). Each run keeps a collapsible **Progress** log,
+  a **Final Response** pane (raw text, or rendered Markdown once the
+  final answer arrives), and the captured **Request / Response** for
+  reference. **Copy** copies the visible pane; **Clear Output** /
+  **Clear All** tidy up.
+- **Stop** aborts the live stream, or — once the server has created the
+  session — asks the backend to cancel via `POST /api/agent-loop/cancel`.
+- Right-click → **Save to PanghuSec Evidence Ledger** stores the
+  request/response pair through `POST /api/evidence/import`
+  (`source: burp_suite`), optionally bound to a project with a note,
+  and reports the returned evidence ID.
 
-Requirements:
+If the agent asks for human approval mid-run (`hitl_interrupt`), the
+extension surfaces it in the Progress log; approve or reject in the
+PanghuSec web UI.
 
-- JDK 11+
-- Maven (recommended) OR Burp Extender API jar (offline mode)
+## Build
 
-#### Option A (recommended): Maven build (no need to locate Burp)
+Requirements: JDK 11+. The extension has no runtime dependencies —
+JSON handling is implemented in-tree, and the Burp Extender API is
+provided by Burp at load time.
+
+### Option A: Maven (recommended)
+
+Needs Maven 3.9+ on `PATH`; it fetches the compile-only Burp API from
+Maven Central, so no local Burp install is required.
 
 ```bash
 cd plugins/burp-suite/panghusec-burp-extension
 ./build-mvn.sh
 ```
 
-Output:
+Output: `dist/panghusec-burp-extension.jar`
 
-- `dist/panghusec-burp-extension.jar`
+### Option B: Offline, plain JDK
 
-#### Option B: Offline build with `build.sh` (needs Burp API jar)
-
-1) Create `lib/` and copy Burp's API jar into it:
-
-```bash
-mkdir -p lib
-# copy from your Burp installation, for example:
-# cp "/path/to/burp-extender-api.jar" lib/
-```
-
-2) Build:
+Copy `burp-extender-api.jar` from your Burp installation into `lib/`,
+then:
 
 ```bash
 cd plugins/burp-suite/panghusec-burp-extension
+mkdir -p lib
+cp /path/to/burp-extender-api.jar lib/
 ./build.sh
 ```
 
-Output:
+Output: `dist/panghusec-burp-extension.jar`
 
-- `dist/panghusec-burp-extension.jar`
+### Option C: Gradle
 
-#### Option C: Gradle (optional)
+```bash
+cd plugins/burp-suite/panghusec-burp-extension
+gradle jar
+```
 
-If you already have Gradle available, you can still use `build.gradle` to build.
+Output: `build/libs/panghusec-burp-extension.jar`
 
-### Load in Burp Suite
+## Load in Burp Suite
 
-- Burp Suite → **Extensions** → **Installed** → **Add**
-- Extension type: **Java**
-- Select the jar above
+**Extensions → Installed → Add**, extension type **Java**, select the
+jar. A **PanghuSec** tab appears in the top bar.
 
-### Notes
+## Usage notes
 
-- Default connection is `https://127.0.0.1:8080` (**HTTPS** checked). Self-signed / local certs are trusted automatically (no import).
-- Uncheck **HTTPS** only if your server runs plain HTTP.
-- It uses **Bearer Token** authentication obtained from the configured password.
+- Default target is `https://127.0.0.1:8080` (**HTTPS** checked).
+  PanghuSec local deployments typically use a self-signed certificate,
+  so the extension trusts certificates automatically **for its own
+  connections only** (Burp's and other extensions' TLS behavior is
+  untouched). That means this channel does not protect against
+  man-in-the-middle attacks — point it only at PanghuSec instances you
+  control (local machine or trusted LAN). Uncheck **HTTPS** only for a
+  plain-HTTP deployment.
+- Sign in with the same username/password as the PanghuSec web UI.
+  Username defaults to `admin`; the password is never persisted, and
+  entering `username:password` in the Password field does not work.
+- Multi-agent modes require the backend's multi-agent feature to be
+  enabled; otherwise the stream returns the backend's error message.
+- Validate is capped at roughly 10 seconds; **Cancel**/**Stop** aborts
+  it immediately.
 
+## Tests
 
-### RBAC login
+From the repository root:
 
-Use the same username and password as the web UI. Username defaults to `admin`; enter your own username for a custom account. Changing connection settings or credentials clears the cached token and requires Validate again. Passwords are not persisted.
+```bash
+bash scripts/test-plugin-auth.sh
+```
 
-If the server reports a missing username and the plugin only has Password, rebuild and reload the JAR with the Username field. Entering `username:password` in Password does not work.
+Requires Node.js and JDK 11+. It runs the browser-extension auth tests
+plus this extension's `burp.AuthRegressionTest` against local HTTP
+fixtures (login/validate flow, username rules, credential escaping,
+account-switch token invalidation, JSON/Markdown helpers). The script
+downloads the compile-only Burp API jar; set `BURP_API_JAR` to an
+existing jar for offline runs.
 
-### Authentication regression tests
+## Source layout
 
-From the repository root, run `bash scripts/test-plugin-auth.sh` (Node.js and JDK 11+). This tests both clients against local HTTP fixtures, username validation, credential escaping, settings migration, and Burp account-switch invalidation. The script downloads the compile-only Burp API; set `BURP_API_JAR` to an existing JAR for offline use.
+All classes live in the `burp` package (Burp's legacy loader requires
+`burp.BurpExtender`); the rest follow PanghuSec naming:
+
+| File | Responsibility |
+| --- | --- |
+| `BurpExtender.java` | Entry point: tab + context menus, SSE event dispatch |
+| `PanghuSecPanel.java` | The PanghuSec tab UI and per-run history |
+| `PanghuSecApiClient.java` | Backend API calls (auth, catalogs, SSE stream, cancel, evidence) |
+| `SendRequestDialog.java` | Per-request project/role/mode/instruction dialog |
+| `CapturedMessageText.java` | Captured message → instruction text / evidence fields |
+| `JsonLite.java` | Dependency-free JSON reader/writer |
+| `MarkdownHtml.java` | Markdown subset → HTML for the final-response pane |
+| `PanghuSecTls.java` | Connections to PanghuSec (self-signed friendly, per-connection) |

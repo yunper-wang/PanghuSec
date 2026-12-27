@@ -1,21 +1,17 @@
 name: "smbmap"
 command: "smbmap"
 enabled: true
-short_description: "SMB共享枚举和访问工具"
+short_description: "枚举 SMB 共享及读写权限，可列目录与下载文件"
 description: |
-  SMBMap是一个用于枚举SMB共享并提供文件访问功能的工具。
-
-  **主要功能：**
-  - SMB共享枚举
-  - 文件列表和下载
-  - 权限检查
-  - 支持多种认证方式
-
-  **使用场景：**
-  - SMB安全测试
-  - 文件共享审计
-  - 渗透测试
-  - 网络侦察
+  用途：连接目标 SMB 服务，列出共享列表并逐个测试当前凭据（或匿名）的读/写权限，需要时可递归列目录、按模式找文件或下载。
+  适用场景：
+  - 内网渗透中定位可读共享里的敏感文件与可写共享的投放点
+  - 验证匿名访问与共享权限配置是否过宽
+  - 资产排查时确认文件服务器的暴露面
+  输出要点：
+  - 共享名、类型、注释与权限判定（READ/WRITE/NO ACCESS）
+  - 经 additional_args 可递归列目录（-r）、按文件名模式搜索（-A）等
+  注意：会产生真实 SMB 会话与访问日志；仅对授权目标使用，下载文件前确认必要性。
 parameters:
   - name: "target"
     type: "string"
@@ -43,6 +39,9 @@ parameters:
     format: "flag"
   - name: "additional_args"
     type: "string"
-    description: "额外的SMBMap参数"
+    description: |
+      未单独建模的 smbmap 选项，空格分隔后追加到命令末尾。
+      示例：-r（递归列目录）、-A 模式（按文件名模式搜索）等本机版本支持的选项；不确定时先查本机 smbmap --help。
+      注意：内容会原样进入命令行，只填可信的选项字符串。
     required: false
     format: "positional"

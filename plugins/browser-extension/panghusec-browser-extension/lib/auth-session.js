@@ -25,14 +25,14 @@ function tokenExpiresWithin(expiresAtIso, withinMs) {
 
 function formatTokenExpiryHint(expiresAtIso) {
   const d = parseExpiresAt(expiresAtIso);
-  if (!d) return 'OK (token saved)';
+  if (!d) return '已连接（令牌已保存）';
   const ms = d.getTime() - Date.now();
-  if (ms <= 0) return 'Session expired';
+  if (ms <= 0) return '会话已过期';
   const h = Math.floor(ms / 3600000);
   const m = Math.floor((ms % 3600000) / 60000);
-  if (h >= 1) return `OK · ${h}h ${m}m left`;
-  if (m >= 1) return `OK · ${m}m left`;
-  return 'OK · expiring soon';
+  if (h >= 1) return `已连接 · 会话还剩 ${h} 小时 ${m} 分`;
+  if (m >= 1) return `已连接 · 会话还剩 ${m} 分钟`;
+  return '已连接 · 会话即将过期';
 }
 
 function isAuthHttpStatus(status) {

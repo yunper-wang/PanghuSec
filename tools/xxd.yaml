@@ -1,52 +1,48 @@
 name: "xxd"
 command: "xxd"
 enabled: true
-short_description: "十六进制转储工具"
+short_description: "把文件按十六进制展开查看，也可反向还原"
 description: |
-  Xxd是一个十六进制转储工具，用于以十六进制格式显示文件内容。
+  xxd 把文件内容按十六进制与 ASCII 对照展开，是看二进制文件最顺手的
+  小工具，也能把十六进制文本反向还原成二进制。
 
-  **主要功能：**
-  - 十六进制转储
-  - 可配置偏移和长度
-  - 反向转换
-  - 多种输出格式
+  **适用场景：**
+  - 快速确认文件头、魔数与内嵌字符串位置
+  - 取证与逆向时定点查看某段偏移处的数据
+  - 配合 length 只截取关心的片段，避免整文件刷屏
 
-  **使用场景：**
-  - 二进制分析
-  - 文件检查
-  - 数据提取
-  - 取证分析
+  **输出要点：**
+  - 每行给出偏移、十六进制字节与可打印字符对照
+  - offset 支持从指定位置起读，大文件不必从头翻
+
+  **注意：** 反向还原（-r）等写操作需经 additional_args 显式传入，
+  执行前确认输出去向，别覆盖原始文件。
 parameters:
   - name: "file_path"
     type: "string"
-    description: "要转储的文件路径"
+    description: "要展开查看的文件路径"
     required: true
     position: 0
     format: "positional"
   - name: "offset"
     type: "string"
-    description: "开始读取的偏移量"
+    description: "起始偏移量（字节），默认从文件头读起"
     required: false
     flag: "-s"
     format: "flag"
     default: "0"
   - name: "length"
     type: "string"
-    description: "要读取的字节数"
+    description: "最多读取的字节数，不填则读到文件尾"
     required: false
     flag: "-l"
     format: "flag"
   - name: "additional_args"
     type: "string"
     description: |
-      额外的xxd参数。用于传递未在参数列表中定义的xxd选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+      未单列的 xxd 选项从这里透传，空格分隔，拼在命令末尾。
+      例：-c 16（每行 16 字节）、-g 1（按单字节分组）、
+      -p（纯十六进制输出）、-b（二进制位形式输出）。
+      注意：-r 反向还原会写出二进制，执行前确认输出去向。
     required: false
     format: "positional"

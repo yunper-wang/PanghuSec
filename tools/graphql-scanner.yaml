@@ -1,21 +1,18 @@
 name: "graphql-scanner"
 command: "graphqlmap"
 enabled: true
-short_description: "GraphQL安全扫描和自省工具"
+short_description: "探 GraphQL 端点的自省开关、查询深度与变更操作暴露面"
 description: |
-  高级GraphQL安全扫描和自省工具，用于检测GraphQL API中的安全问题。
+  对 GraphQL 接口做配置层面的体检：自省是否开放、嵌套查询能压多深、mutation 是否可达。先摸清 schema 暴露程度，再决定要不要做字段级授权测试。
 
-  **主要功能：**
-  - GraphQL自省
-  - 查询深度测试
-  - 突变操作测试
-  - 漏洞评估
+  **何时用：**
+  - 新接手的 GraphQL API 先确认自省在生产环境是否误开
+  - 评估深层嵌套查询带来的资源消耗风险
+  - 盘点哪些变更操作未做鉴权即可触达
 
-  **使用场景：**
-  - GraphQL安全测试
-  - API安全评估
-  - 漏洞发现
-  - 安全测试
+  **看什么输出：** 自省结果里的类型与字段清单、深度测试的响应变化、mutation 探测结论。test_mutations 已改为默认关闭——变更操作可能真实写数据，确认目标可承受后再显式打开。
+
+  **边界：** 自省被关不等于接口安全，字段级越权仍需带不同身份令牌实测；深度压测别对生产接口无节制加码。
 parameters:
   - name: "endpoint"
     type: "string"
@@ -39,22 +36,14 @@ parameters:
     format: "flag"
   - name: "test_mutations"
     type: "bool"
-    description: "测试突变操作"
+    description: "探测变更操作（默认关闭：mutation 可能真实写数据，确认可承受后再开）"
     required: false
-    default: true
+    default: false
     flag: "--mutations"
     format: "flag"
   - name: "additional_args"
     type: "string"
     description: |
-      额外的graphql-scanner参数。用于传递未在参数列表中定义的graphql-scanner选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+      透传扫描器其余开关（如自定义请求头、代理）。空格分隔，拼在命令末尾；带鉴权的端点把令牌放请求头里传。
     required: false
     format: "positional"

@@ -1,65 +1,94 @@
 ---
 name: component-vuln-intel
 description: >-
-  联网情报收集:识别组件后必做CVE/搜索引擎/中文社区/GitHub PoC/资产引擎/即时情报/依赖扩展+受阻换路。Use when a framework/component/version is identified and must search before exploit.
+  PanghuSec 组件情报手册：识别出框架、组件或版本后，
+  系统检索已知漏洞、公开利用与在野情报，并把线索与
+  已验证事实严格分开。Use right after fingerprinting
+  identifies a component and version.
 metadata:
-  tags: [渗透测试, penetration-testing, 红队]
+  tags:
+    - vulnerability-intel
+    - cve-research
+    - penetration-testing
 ---
 
-## 联网情报收集（识别组件→立即全网搜；结果=线索/tentative，验证前不是 confirmed Fact）
+# 组件漏洞情报（PanghuSec）
 
-```
-🔴一识别出框架/组件/版本 → 必须停本地扫描立即联网(不搜就利用=盲打=违反铁律)。
-🔴以下序列全部执行(不是选做),用{C}=组件名 {V}=版本替换。每步都用browser_navigate或terminal实际访问:
+指纹识别给出「是什么、哪个版本」之后，先查情报再动手。
+查到的每条都只是线索：未经目标上复现，不得写成已确认
+漏洞。本手册规定检索的覆盖面与受阻时的换路顺序。
 
-1.CVE漏洞库(必做,找已知漏洞):
-  terminal: searchsploit {C} {V}
-  terminal: curl -s "https://cve.circl.lu/api/search/{C}/{V}" | python3 -c "import sys,json;[print(x['id'],x.get('summary','')[:80]) for x in json.load(sys.stdin)[:10]]"
-  browser_navigate: https://github.com/advisories?query={C}+{V}
-  browser_navigate: https://www.cvedetails.com/google-search-results.php?q={C}+{V}&sa=Search
+## 触发场景
 
-2.搜索引擎(至少执行3个,找漏洞分析+PoC):
-  browser_navigate: https://www.google.com/search?q={C}+{V}+exploit+PoC+RCE+site:github.com
-  browser_navigate: https://www.google.com/search?q={C}+{V}+漏洞+利用+复现
-  browser_navigate: https://www.baidu.com/s?wd={C}+{V}+漏洞+利用+poc+getshell
-  browser_navigate: https://www.bing.com/search?q={C}+{V}+CVE+exploit+poc
-  browser_navigate: https://duckduckgo.com/?q={C}+{V}+vulnerability+exploit
+- 测绘或手工探测识别出框架、中间件、CMS、库或其版本
+  时立即启用，暂停本地盲扫。
+- 拿到依赖清单（包管理文件、锁文件）时，对其中每个
+  直接依赖重复本流程，传递依赖按风险挑重点。
+- 已知漏洞利用失败、怀疑版本判断有误时，回来复查
+  情报是否对版。
 
-3.中文安全社区(必做,中文首发多且深度分析好):
-  browser_navigate: https://xz.aliyun.com/search?keyword={C}+漏洞
-  browser_navigate: https://www.seebug.org/search/?keywords={C}
-  browser_navigate: https://paper.seebug.org/search/?keyword={C}
-  browser_navigate: https://www.freebuf.com/search?search={C}+{V}
-  browser_navigate: https://ti.qianxin.com/vulnerability?keyword={C}
-  browser_navigate: https://www.anquanke.com/search?s={C}
+## 判定标准
 
-4.GitHub搜PoC/exploit代码(必做,最直接拿利用代码):
-  terminal: curl -s "https://api.github.com/search/repositories?q={C}+{V}+exploit+OR+poc+OR+CVE&sort=updated&per_page=10" | python3 -c "import sys,json;d=json.load(sys.stdin);[print(x['full_name'],x['html_url'],x.get('description','')[:60]) for x in d.get('items',[])]"
-  terminal: curl -s "https://api.github.com/search/code?q={C}+RCE+OR+shell+OR+exploit+language:python&per_page=5" | python3 -c "import sys,json;d=json.load(sys.stdin);[print(x['html_url']) for x in d.get('items',[])]"
-  terminal: curl -s "https://api.github.com/search/repositories?q={C}+CVE&sort=stars&per_page=5" | python3 -c "import sys,json;d=json.load(sys.stdin);[print(x['full_name'],x['stargazers_count'],'★',x.get('description','')[:50]) for x in d.get('items',[])]"
-  找到仓库后: curl -s "https://api.github.com/repos/{owner}/{repo}/readme" | python3 -c "import sys,json,base64;print(base64.b64decode(json.load(sys.stdin)['content']).decode())"
+以下渠道按序覆盖，用组件名与版本替换占位符；每个
+渠道记录「查过、无结果」也算完成，空白不算。
 
-5.资产引擎(找同类目标/暴露面):
-  browser_navigate: https://fofa.info/result?qbase64=$(echo -n 'app="{C}"' | base64)
-  browser_navigate: https://www.shodan.io/search?query={C}+{V}
-  browser_navigate: https://www.zoomeye.org/searchResult?q={C}
-  browser_navigate: https://search.censys.io/search?resource=hosts&q=services.software.product:{C}
+### 漏洞库与公告
 
-6.即时情报(最新0day/在野利用):
-  browser_navigate: https://x.com/search?q={C}+CVE+OR+0day+OR+exploit&f=live
-  browser_navigate: https://www.reddit.com/r/netsec/search/?q={C}&sort=new&t=month
-  browser_navigate: https://www.exploit-db.com/search?q={C}
+- 本地利用库检索（如 searchsploit）先行，快速确认
+  是否有现成公开利用。
+- CVE 聚合接口、GitHub 安全公告、CVE 详情站三处
+  交叉核对受影响版本范围与修复版本，避免只看标题。
 
-7.扩展链(必做): 搜完{C}后,提取其依赖清单(package.json/pom.xml/requirements.txt/go.mod)→对每个依赖重复1-6
+### 搜索引擎
 
-🔴搜索受阻处理序列(碰到403/验证码/空结果/超时→按序执行不放弃):
-  ①换UA: curl -H "User-Agent: Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)" "{URL}"
-  ②Jina读取器: browser_navigate: https://r.jina.ai/{原始URL}
-  ③Google缓存: browser_navigate: https://webcache.googleusercontent.com/search?q=cache:{域名}+{关键词}
-  ④Archive: browser_navigate: https://web.archive.org/web/{URL}
-  ⑤GitHub API替代(GitHub页面拦但API不拦): 用上面第4步的curl命令
-  ⑥换引擎: Google拦→执行Bing/DuckDuckGo/百度; 百度拦→执行Google/Bing
-  ⑦走代理: 按 `proxy-tool-bootstrap` 序列获取SOCKS5代理后重试
-  全部受阻仍无结果→写负Fact"已搜{C} {V}全渠道无公开漏洞"→转 `zero-day-discovery`
-```
+- 至少换三种引擎与中英文关键词组合，分别搜利用
+  代码、复现文章与漏洞分析；限定代码托管站点的
+  搜索能更快定位 PoC 仓库。
 
+### 中文安全社区
+
+- 国内组件与国产系统的问题常先在中文社区披露，
+  覆盖先知、Seebug、FreeBuf、奇安信威胁情报、
+  安全客等平台的站内检索。
+
+### 代码托管平台
+
+- 用 GitHub 搜索接口按组件、版本、CVE 编号检索
+  仓库与代码，优先看近期更新与高星仓库；命中后
+  读其 README 确认适用版本与前置条件，再决定
+  是否在隔离环境试跑，禁止直接对目标盲打。
+
+### 资产引擎与即时情报
+
+- FOFA、Shodan、ZoomEye、Censys 用于评估同类暴露
+  面规模与目标是否在已知受影响集合内。
+- X、Reddit 的 netsec 板块、Exploit-DB 用于捕捉
+  最新披露与在野利用信号；即时消息可信度最低，
+  必须回漏洞库或公告交叉验证。
+
+### 依赖扩展
+
+- 从组件的依赖清单提取下层依赖，对每个依赖重复
+  上述检索；很多实际入口藏在传递依赖而非主框架。
+
+## 证据要求
+
+- 每条线索记录：来源链接、披露日期、受影响与修复
+  版本、利用前置条件、与目标版本的匹配程度。
+- 线索状态分三档：未验证、已在隔离环境复现、
+  已在目标上确认；只有第三档能进漏洞报告。
+- 检索覆盖面留痕：查过哪些渠道、用什么关键词，
+  使「没查到」成为可复查的结论而非印象。
+
+## 处置出口
+
+- 有匹配线索：转 `web-attack-methods` 或对应专题
+  手册在目标上最小化验证，验证结果回写本记录。
+- 全部渠道无公开问题：写一条负结论事实（组件、
+  版本、检索范围、日期），转 `zero-day-discovery`
+  自主挖掘。
+- 检索受阻（403、验证码、超时、空结果）时按序换路：
+  换请求头伪装、换文本提取型阅读代理、查搜索引擎
+  缓存、查网页存档、用代码平台 API 代替网页、
+  换搜索引擎、按 `proxy-tool-bootstrap` 取代理后
+  重试。全部走完仍无结果，才允许写负结论。

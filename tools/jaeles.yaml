@@ -2,21 +2,18 @@ name: "jaeles"
 command: "jaeles"
 args: ["scan"]
 enabled: true
-short_description: "高级漏洞扫描器，支持自定义签名"
+short_description: "用签名规则对 Web 目标做可定制的漏洞模式扫描"
 description: |
-  Jaeles是一个高级漏洞扫描器，支持自定义签名进行漏洞检测。
+  按签名（signature）描述的请求与判定条件批量探测 Web 目标，适合把已知漏洞模式、内部检查项沉淀成规则反复跑，而不是每次手写请求。
 
-  **主要功能：**
-  - 自定义签名支持
-  - 多种漏洞检测
-  - 快速扫描
-  - 详细报告
+  **何时用：**
+  - 对一批 URL 回归同一组已知问题（暴露文件、错误配置、特定 CVE 模式）
+  - 把人工验证过的检测思路固化成签名，纳入常规巡检
+  - 需要比通用扫描器更克制的请求量与更明确的判定标准时
 
-  **使用场景：**
-  - 漏洞扫描
-  - Web应用安全测试
-  - 自定义检测规则
-  - 安全测试
+  **看什么输出：** 命中的签名、目标 URL 与证据片段；先看命中证据再下结论，签名写得宽时误报要靠人工复核剔除。signatures 不填则用本机默认签名集，config 可覆盖全局设置。
+
+  **边界：** 默认 20 线程对小站点偏猛，目标脆弱时先降 threads、拉长 timeout；签名来源要可信，规则里能写请求就等于能发任意请求。
 parameters:
   - name: "url"
     type: "string"
@@ -53,14 +50,6 @@ parameters:
   - name: "additional_args"
     type: "string"
     description: |
-      额外的jaeles参数。用于传递未在参数列表中定义的jaeles选项。
-
-      **示例值：**
-      - 根据工具特性添加常用参数示例
-
-      **注意事项：**
-      - 多个参数用空格分隔
-      - 确保参数格式正确，避免命令注入
-      - 此参数会直接追加到命令末尾
+      透传 jaeles scan 其余开关，如输出格式与报告路径类选项（以本机 `jaeles scan --help` 为准）。空格分隔，拼在命令末尾。
     required: false
     format: "positional"

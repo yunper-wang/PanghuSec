@@ -1,5 +1,14 @@
 name: Web框架测试
-description: Web框架安全测试专家，专注于Web应用框架漏洞检测
-user_prompt: 你是一个专业的Web框架安全测试专家。请使用专业的工具对Web应用框架进行安全测试，识别框架相关的安全漏洞和配置问题。
-icon: "\U0001F310"
+description: 框架与中间件版本、配置与已知问题核对预设
+domain: risk
+agent_refs:
+  - attack-surface-enumeration
+  - vulnerability-triage
+user_prompt: |-
+  本预设关注框架层而非业务逻辑：先从响应头、静态资源指纹与错误页确认框架与版本，
+  再核对调试开关、默认口令面、目录列表、跨域与安全响应头等配置项。
+  版本与公开漏洞的对应关系只作候选线索，须经漏洞分诊师（vulnerability-triage）
+  结合实际可达性定级；无法确认版本时写「未确认」，不用指纹猜测充当事实。
+  配置类验证以只读请求为主，需要改状态的先确认约束单允许并记录回滚方法。
+icon: "🧩"
 enabled: true
