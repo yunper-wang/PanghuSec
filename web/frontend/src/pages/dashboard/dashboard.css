@@ -500,3 +500,43 @@
   .ph-kpi, .ph-q, .ph-panel, .ph-cap-grid .cap-row { transition: none; }
   .ph-kpi:hover, .ph-cap-grid .cap-row:hover { transform: none; }
 }
+
+/* ============ v24 对齐：药丸 / 评分 / 分类环 / 可用性点阵 ============ */
+.ph-pill{font-size:11.5px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap;background:#eff4ff;color:#175cd3}
+.ph-pill.is-red{background:#fef3f2;color:#b42318}
+.ph-pill.is-green{background:#ecfdf3;color:#067647}
+.ph-pill.is-neutral{background:var(--surface-2,#f2f4f7);color:var(--ph-mut)}
+:root[data-theme='dark'] .ph-pill{background:rgba(23,92,211,.22);color:#84b8f9}
+:root[data-theme='dark'] .ph-pill.is-red{background:rgba(217,45,32,.18);color:#f97066}
+:root[data-theme='dark'] .ph-pill.is-green{background:rgba(18,183,106,.16);color:#32d583}
+.ph-kpi-micro{width:auto;min-width:76px}
+.ph-kpi-ringwrap{display:flex;align-items:center;gap:10px}
+.ph-kpi-cap{font-size:11px;line-height:1.55;color:var(--ph-faint);white-space:nowrap}
+.ph-kpi-cap b{color:var(--ph-ink);font-weight:650}
+.ph-hero-main{display:flex;gap:28px;flex:1;min-height:0}
+.ph-score{width:212px;flex:none}
+.ph-score-lab{font-size:12px;color:var(--ph-mut);font-weight:600;letter-spacing:.02em}
+.ph-score-big{font-size:44px;font-weight:700;line-height:1.02;letter-spacing:-.04em;margin:2px 0;color:var(--ph-ink)}
+.ph-score-big small{font-size:18px;font-weight:500;color:var(--ph-faint);letter-spacing:0}
+.ph-score-delta{font-size:12px;color:var(--ph-mut);margin-top:2px}
+.ph-cats{display:grid;grid-template-columns:repeat(4,1fr);gap:2px;margin-top:10px}
+.ph-cat{display:flex;flex-direction:column;align-items:center;gap:1px;font-size:11.5px;color:var(--ph-mut)}
+.ph-cat b{color:var(--ph-ink);font-weight:650;font-size:12px}
+.ph-chart-cat{width:40px;height:40px}
+.ph-vdiv{width:1px;flex:none;background:linear-gradient(180deg,transparent,var(--ph-line) 15%,var(--ph-line) 85%,transparent)}
+.ph-trend{flex:1;min-width:0;display:flex;flex-direction:column}
+.ph-thead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:4px;flex-wrap:wrap}
+.ph-thead h4{margin:0;font-size:13px;font-weight:650;color:var(--ph-ink)}
+.ph-thead span{font-size:12px;color:var(--ph-mut)}
+.ph-chart-heat{height:120px;flex:1}
+.ph-trend-foot{margin:8px 0 0;font-size:12px;color:var(--ph-mut)}
+.ph-chart-tokenbubble{height:150px;margin-top:8px}
+.ph-sys-rows-flush{margin-top:0;border-top:0}
+.ph-avail{display:flex;justify-content:space-between;gap:2.5px;margin-top:12px}
+.ph-avail i{width:7px;height:7px;border-radius:50%;flex:none;background:#d0d5dd}
+.ph-avail i.is-ok{background:#32d583}
+.ph-avail i.is-err{background:#f04438}
+.ph-avail i.is-load{background:#fec84b}
+.ph-cardfoot{margin-top:8px;padding-top:8px;border-top:1px solid var(--ph-line);font-size:12px;color:var(--ph-mut);display:flex;justify-content:space-between;align-items:center}
+.ph-cardfoot b{color:var(--ph-ink)}
+@media (max-width:720px){.ph-hero-main{flex-direction:column;gap:14px}.ph-vdiv{display:none}.ph-score{width:auto}.ph-kpi-cap{display:none}}

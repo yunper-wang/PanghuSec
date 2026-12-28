@@ -517,8 +517,8 @@ test.describe('主题切换', () => {
     const { dataTheme } = await themeState(page);
     expect(['light', 'dark'],
       `非法偏好应回退为 light/dark，实际 data-theme=${dataTheme}`).toContain(dataTheme);
-    // v3 仪表盘主标题为「今日值守」（已无 .page-head 页头）
-    await expect(page.getByRole('heading', { name: '今日值守', exact: true }))
+    // v3 仪表盘主标题为「态势总览」（已无 .page-head 页头）
+    await expect(page.getByRole('heading', { name: '态势总览', exact: true }))
       .toBeVisible();
     expectClean(page, errors, 'theme-invalid-fallback');
   });

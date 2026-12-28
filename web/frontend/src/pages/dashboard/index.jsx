@@ -25,11 +25,14 @@ import './dashboard.css';
 /**
  * 仪表盘：只读聚合（契约盘点 §5 dashboard，17 个端点 / 18 个分区请求，
  * 漏洞统计按全部与待处理各请求一次）。
- * 布局对齐小样 dashboard-design-v24：页头 + KPI 4 列 + 主网格 2fr/1fr 两行
- * （左 Token 热力/最近漏洞，右工具气泡/待处置队列）+ 底行三栏
- * 1.1fr/1.35fr/.9fr（环排行/漏洞处置桑基/能力健康），其余真实区块
- * （项目/活动流/快捷作业）排次级 2fr/1fr 网格。工具调用与执行成功率
- * 同源合并为一 KPI 卡，成功率保留在副文案与环形构成中，不丢数据。
+ * 布局逐项对齐小样 dashboard-design-v24：页头「态势总览」+ KPI 4 列
+ * （未修复漏洞环形/活跃事件点阵/受管资产覆盖环/平均修复 MTTR 环）+
+ * 主网格 2fr/1fr 两行（左安全态势与事件趋势/攻击路径 Attack Path，
+ * 右 MITRE ATT&CK 战术分布/优先处置队列）+ 底行三栏 1.1fr/1.35fr/.9fr
+ * （高风险资产 Top 5 评分环/漏洞处置流向桑基/系统状态）。
+ * 无真实接口的攻击路径/MITRE/MTTR 显示诚实空状态，不造假；安全评分
+ * 为派生值（非待处理/总数），文案标明口径。其余真实区块（工具气泡/
+ * 最近漏洞/项目/活动流/快捷作业）排次级 2fr/1fr 网格，不丢数据。
  * 只用折线/柱状/条形之外的图型；全部数值来自现有接口真实字段，
  * 派生值（非待处理 = 总数 − 待处理、占比、成功率）在文案中标明口径，
  * 无数据一律空状态，不造假数据。每分区独立请求、独立错误态；
@@ -59,7 +62,9 @@ const SECTIONS = [
   ['webshell', () => api.get('/webshell/connections')],
   ['c2Listeners', () => api.get('/c2/listeners')],
   ['c2Sessions', () => api.get('/c2/sessions', { limit: 200 })],
-  ['toolsConfig', () => api.get('/config/tools', { page: 1, page_size: 1, include_external: false })]
+  ['toolsConfig', () => api.get('/config/tools', { page: 1, page_size: 1, include_external: false })],
+  ['assetStats', () => api.get('/assets/stats', { days: 30 })],
+  ['assetList', () => api.get('/assets', { page: 1, page_size: 50, sort_by: 'last_seen_at', sort_order: 'desc' })]
 ];
 
 function asCount(value) {
@@ -377,11 +382,10 @@ function MultiSectionState({ sections, emptyTitle, emptyDescription, onRetry, ch
   return children;
 }
 
-function Panel({ icon, title, sub, extra, children, className = '' }) {
+function Panel({ title, sub, extra, children, className = '' }) {
   return (
     <section className={`ph-panel ${className}`} aria-label={title}>
       <header className="ph-panel-head">
-        <span className="ph-panel-icon" aria-hidden="true"><Icon name={icon} size={17} /></span>
         <span className="ph-panel-titles">
           <h2>{title}</h2>
           {sub ? <span className="ph-panel-sub">{sub}</span> : null}
@@ -656,33 +660,18 @@ export default function DashboardPage() {
   /* ---------------- 图表 options（主题切换时整体重建） ---------------- */
 
   const severityDonutOption = useMemo(() => donutOption(palette, {
-    slices: severityRows.filter(r => (r.count || 0) > 0).map(row => ({
+    slices: severityRows.filter(r => (r.open || 0) > 0).map(row => ({
       name: row.label,
-      value: row.count,
+      value: row.open,
       severityKey: row.key,
       itemStyle: { color: palette.sev[row.key] },
-      tooltipText: `${row.label} ${showCount(row.count)} 个`
-        + `（占 ${formatShare(row.count, severityTotal)}）· 点击查看待处理`
+      tooltipText: `未修复${row.label} ${showCount(row.open)} 个`
+        + `（占未修复 ${formatShare(row.open, openTotal || 0)}）· 点击查看待处理`
     })),
-    centerText: compactCount(severityTotal),
-    centerSub: '漏洞总数'
+    centerText: compactCount(openTotal),
+    centerSub: '未修复'
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [palette, JSON.stringify(severityRows), severityTotal]);
-
-  const toolDonutOption = useMemo(() => donutOption(palette, {
-    slices: [
-      { name: '成功', value: successCalls || 0, itemStyle: { color: palette.teal } },
-      { name: '失败', value: failedCalls || 0, itemStyle: { color: palette.sev.critical } },
-      ...(blockedCalls ? [{
-        name: '安全拦截', value: blockedCalls,
-        itemStyle: { color: palette.sev.medium }
-      }] : [])
-    ].filter(s => s.value > 0).map(s => ({
-      ...s, tooltipText: `${s.name} ${showCount(s.value)} 次`
-    })),
-    centerText: compactCount(monitorSummary.totalCalls),
-    centerSub: '总调用'
-  }), [palette, successCalls, failedCalls, blockedCalls, monitorSummary.totalCalls]);
+  }), [palette, JSON.stringify(severityRows), openTotal]);
 
   const tokenBubbleOption = useMemo(() => bubbleOption(palette,
     tokenByModel.map((row, index) => ({
@@ -775,52 +764,40 @@ export default function DashboardPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [palette, JSON.stringify(toolRows)]);
 
-  // Token 热力矩阵：近 7 天 × 输入/输出/缓存/推理，色深 = 占当日总 Token 比例
+  // 日历热力（v24 方格矩阵）：近 7 天每日 Token 量，色深 = 占峰值日比例。
+  // 事件日历无真实接口，故以 Token 用量填充并在卡片文案标明，不冒充事件量。
   const heatmapOption = useMemo(() => {
     const base = chartBase(palette);
-    const types = [
-      ['promptTokens', '输入'], ['completionTokens', '输出'],
-      ['cachedTokens', '缓存读取'], ['reasoningTokens', '推理']
-    ];
-    const cells = [];
-    tokenByDay.forEach((row, x) => {
-      const dayTotal = asCount(row.totalTokens)
-        ?? ((asCount(row.promptTokens) || 0) + (asCount(row.completionTokens) || 0));
-      types.forEach(([field, label], y) => {
-        const raw = asCount(row[field]);
-        const share = raw === null || !dayTotal ? null
-          : Math.min(100, (raw / dayTotal) * 100);
-        cells.push({
-          value: [x, types.length - 1 - y, share === null ? '-' : Math.round(share)],
-          raw, share,
-          dateLabel: String(row.date || row.day || '—'),
-          typeLabel: label
-        });
-      });
+    const peak = Math.max(...tokenByDay.map(r => asCount(r.totalTokens) || 0), 1);
+    const cells = tokenByDay.map((row, x) => {
+      const raw = asCount(row.totalTokens);
+      return {
+        value: [x, 0, raw === null ? '-' : Math.round((raw / peak) * 100)],
+        raw,
+        dateLabel: String(row.date || row.day || '—')
+      };
     });
     return {
       ...base,
       tooltip: {
         ...base.tooltip,
         formatter: p => (p.data.raw === null
-          ? `${p.data.dateLabel} · ${p.data.typeLabel}：接口未返回`
-          : `${p.data.dateLabel} · ${p.data.typeLabel} ${showCount(p.data.raw)} Token`
-            + (p.data.share === null ? '' : `（占当日 ${p.data.share.toFixed(1)}%）`))
+          ? `${p.data.dateLabel}：接口未返回`
+          : `${p.data.dateLabel} · ${showCount(p.data.raw)} Token`)
       },
       grid: { left: 4, right: 8, top: 8, bottom: 2, containLabel: true },
       xAxis: {
         type: 'category',
         data: tokenByDay.map(row => {
-          const s = String(row.date || row.day || '—');
-          return s.length >= 10 ? s.slice(5, 10) : s;
+          const d = String(row.date || row.day || '—');
+          return d.length >= 10 ? d.slice(5, 10) : d;
         }),
         axisLine: { show: false }, axisTick: { show: false },
         axisLabel: { color: palette.faint, fontSize: 10.5, margin: 8 },
         splitArea: { show: false }
       },
       yAxis: {
-        type: 'category',
-        data: types.map(([, label]) => label).reverse(),
+        type: 'category', data: ['Token'],
         axisLine: { show: false }, axisTick: { show: false },
         axisLabel: { color: palette.mut, fontSize: 11, fontWeight: 550 },
         splitArea: { show: false }
@@ -834,34 +811,73 @@ export default function DashboardPage() {
         type: 'heatmap',
         data: cells,
         label: {
-          show: true, fontSize: 10, fontWeight: 600,
-          color: '#fff',
+          show: true, fontSize: 10, fontWeight: 600, color: '#fff',
           textShadowColor: 'rgba(16,24,40,.4)', textShadowBlur: 3,
-          formatter: p => (p.data.share === null ? '—' : `${Math.round(p.data.share)}%`)
+          formatter: p => (p.data.raw === null ? '—' : compactCount(p.data.raw))
         },
-        itemStyle: {
-          borderColor: palette.surface, borderWidth: 3, borderRadius: 8
-        },
-        emphasis: {
-          itemStyle: { shadowBlur: 10, shadowColor: 'rgba(23,92,211,.35)' }
-        }
+        itemStyle: { borderColor: palette.surface, borderWidth: 3, borderRadius: 8 },
+        emphasis: { itemStyle: { shadowBlur: 10, shadowColor: 'rgba(23,92,211,.35)' } }
       }]
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [palette, JSON.stringify(tokenByDay)]);
 
-  // 环排行：各严重度待处理率 = 待处理 / 该严重度总数，按待处理数降序
-  const ringRankRows = useMemo(() => severityRows
-    .map((row, index) => ({ ...row, index, rate: ratioOf(row.open, row.count) }))
-    .sort((a, b) => (b.open || 0) - (a.open || 0) || a.index - b.index),
+  /* ---------- v24 派生：安全评分 / 资产覆盖 / 高风险资产 ---------- */
+  const disposedRate = severityTotal > 0 && openTotal !== null
+    ? Math.max(0, Math.min(1, (severityTotal - openTotal) / severityTotal)) : null;
+  const secureScore = disposedRate === null ? null : Math.round(disposedRate * 100);
+  const catRows = severityRows.slice(0, 4).map(row => ({
+    ...row,
+    disposed: row.count > 0 && row.open !== null
+      ? Math.max(0, Math.min(1, (row.count - row.open) / row.count)) : null
+  }));
+  const catRingOptions = useMemo(() => catRows.map(row => ringOption(palette, {
+    percent: row.disposed === null ? null : row.disposed * 100,
+    color: row.disposed !== null && row.disposed < 0.5 ? palette.sev.high : palette.blue,
+    centerText: row.disposed === null ? '—' : String(Math.round(row.disposed * 100)),
+    width: 5, fontSize: 11
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [JSON.stringify(severityRows)]);
-  const ringRankOptions = useMemo(() => ringRankRows.map(row => ringOption(palette, {
-    percent: row.rate === null ? null : row.rate * 100,
-    color: palette.sev[row.key],
-    centerText: row.rate === null ? '—' : `${Math.round(row.rate * 100)}%`,
-    width: 7, fontSize: 14
-  })), [palette, ringRankRows]);
+  })), [palette, JSON.stringify(catRows)]);
+  const assetStats = data('assetStats');
+  const assetCoverage = assetStats?.coverage || {};
+  const coverageRate = (() => {
+    const rate = asCount(assetCoverage.rate);
+    if (rate !== null) return rate <= 1 ? rate : rate / 100;
+    return ratioOf(assetCoverage.scanned, assetStats?.total);
+  })();
+  const coverageRingOption = useMemo(() => ringOption(palette, {
+    percent: coverageRate === null ? null : coverageRate * 100,
+    color: palette.teal,
+    centerText: coverageRate === null ? '—' : `${Math.round(coverageRate * 100)}%`,
+    width: 7, fontSize: 12
+  }), [palette, coverageRate]);
+  const mttrRingOption = useMemo(() => ringOption(palette, {
+    percent: null, color: palette.faint, centerText: '—', width: 7, fontSize: 13
+  }), [palette]);
+  const riskWeight = { critical: 4, high: 3, medium: 2, low: 1 };
+  const topAssets = (listOf(data('assetList'), 'assets', 'items') || [])
+    .map(asset => ({
+      id: asset.id,
+      name: asset.host || asset.domain || asset.ip || asset.name || '未命名资产',
+      vulns: asCount(asset.vulnerability_count ?? asset.vuln_count),
+      risk: String(asset.risk_level || '').toLowerCase(),
+      env: asset.environment || asset.criticality || ''
+    }))
+    .sort((a, b) => (b.vulns || 0) - (a.vulns || 0)
+      || (riskWeight[b.risk] || 0) - (riskWeight[a.risk] || 0))
+    .slice(0, 5);
+  const topAssetMax = Math.max(...topAssets.map(a => a.vulns || 0), 1);
+  const topAssetOptions = useMemo(() => topAssets.map(asset => ringOption(palette, {
+    percent: asset.vulns === null ? null : (asset.vulns / topAssetMax) * 100,
+    color: palette.sev[asset.risk] || palette.blue,
+    centerText: asset.vulns === null ? '—' : String(asset.vulns),
+    width: 6, fontSize: 14
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  })), [palette, JSON.stringify(topAssets), topAssetMax]);
+  const openCritical = severityCount(openVulnStats, 'critical');
+  const fixedCount = asCount(byStatus.fixed);
+  const okSections = SECTIONS.filter(([key]) => sections[key]?.status === 'ok'
+    || sections[key]?.status === 'disabled').length;
 
   const mcpRingOption = useMemo(() => ringOption(palette, {
     percent: mcpRatio === null ? null : mcpRatio * 100,
@@ -880,26 +896,29 @@ export default function DashboardPage() {
     params?.event?.event?.stopPropagation?.();
   };
 
+  const todayLabel = (() => {
+    const d = new Date();
+    return `${d.getMonth() + 1} 月 ${d.getDate()} 日`;
+  })();
+
   return (
     <div className="dash ph-dash" aria-busy={refreshing}>
       <section className="ph-dash-head" aria-label="态势总览">
         <div className="ph-dash-title ph3-dash-title">
-          <h1>今日值守</h1>
-          <p className="ph-dash-sentence">
-            {attnLoading
-              ? '正在汇总待处置事项…'
-              : alerts.length > 0
-                ? <>当前有 <b>{alerts.length} 类事项</b>待你处置，下方队列可一键直达。</>
-                : failedCount > 0
-                  ? '暂未发现需要关注的事项，但有数据分区加载失败，结论可能不完整。'
-                  : <>暂无待处置事项，可以开始新的安全作业。</>}
-          </p>
-          <p className="ph-dash-meta">
-            <span className={`ph-live-dot${autoRefresh ? '' : ' paused'}`} aria-hidden="true" />
-            {updatedAt
-              ? `最近更新：${formatTime(updatedAt)} · ${refreshing ? '正在刷新…' : autoRefresh ? '自动刷新已开启（每 60 秒）' : '自动刷新已暂停'}`
-              : '正在加载各分区数据…'}
-          </p>
+          <div>
+            <h1>态势总览</h1>
+            <p className="ph-dash-sentence">
+              {todayLabel} · <b>{showCount(openTotal)}</b> 个未修复漏洞，其中 <b>{showCount(openCritical)}</b> 个严重
+              {attnLoading ? ' · 正在汇总待处置事项…'
+                : alerts.length > 0 ? ` · ${alerts.length} 类事项待处置` : ''}
+            </p>
+            <p className="ph-dash-meta">
+              <span className={`ph-live-dot${autoRefresh ? '' : ' paused'}`} aria-hidden="true" />
+              {updatedAt
+                ? `最近更新：${formatTime(updatedAt)} · ${refreshing ? '正在刷新…' : autoRefresh ? '自动刷新已开启（每 60 秒）' : '自动刷新已暂停'}`
+                : '正在加载各分区数据…'}
+            </p>
+          </div>
           <div className="ph-dash-actions">
             <Switch checked={autoRefresh} onChange={setAutoRefresh} label="60 秒自动刷新" />
             <Button icon="refresh" loading={refreshing} onClick={load}>刷新</Button>
@@ -918,44 +937,49 @@ export default function DashboardPage() {
         </Alert>
       ) : null}
 
-      {/* KPI 大数字 + 微图 */}
+      {/* KPI 行（v24）：未修复漏洞环形 / 活跃事件点阵 / 受管资产覆盖环 / MTTR 环 */}
       <section className="ph-kpis" aria-label="关键态势数字">
-        <KpiCard label="漏洞总数" icon="shield"
-          loading={isLoading('vulnStats')} error={isError('vulnStats')}
-          value={compactCount(vulnStats?.total)}
-          valueTitle={vulnStats ? `漏洞总数 ${showCount(vulnStats.total)} 个` : undefined}
-          tone={critical > 0 ? 'danger' : undefined}
+        <KpiCard label="未修复漏洞" icon="shield"
+          loading={isLoading('openVulnStats')} error={isError('openVulnStats')}
+          value={compactCount(openTotal)}
+          valueTitle={openTotal !== null ? `未修复漏洞 ${showCount(openTotal)} 个（总数 ${showCount(severityTotal)}）` : undefined}
+          tone={openCritical > 0 ? 'danger' : undefined}
           sub={pendingVerification === null
-            ? `待处理高危 ${showCount(pendingHigh)} 个`
-            : `待验证 ${showCount(pendingVerification)} 个 · 待处理高危 ${showCount(pendingHigh)} 个`}
-          onClick={() => navigate('vulnerabilities',
-            pendingVerification > 0 ? { verification_status: 'pending' } : undefined)}>
-          {isLoading('vulnStats') || isError('vulnStats')
-            ? <MicroPlaceholder loading={isLoading('vulnStats')} error={isError('vulnStats')} />
+            ? `漏洞总数 ${showCount(severityTotal)} 个`
+            : `待验证 ${showCount(pendingVerification)} 个 · 总数 ${showCount(severityTotal)}`}
+          onClick={() => navigate('vulnerabilities', { status: 'open' })}>
+          {isLoading('openVulnStats') || isError('openVulnStats')
+            ? <MicroPlaceholder loading={isLoading('openVulnStats')} error={isError('openVulnStats')} />
             : (
-              <EChart option={severityDonutOption} className="ph-chart-micro"
-                ariaLabel={`严重度环形分布：${severityRows.map(r => `${r.label} ${showCount(r.count)} 个`).join('，')}`}
-                onClick={params => {
-                  if (params.data?.severityKey) {
-                    stopDomEvent(params);
-                    navigate('vulnerabilities', { severity: params.data.severityKey, status: 'open' });
-                  }
-                }} />
+              <span className="ph-kpi-ringwrap">
+                <EChart option={severityDonutOption} className="ph-chart-micro"
+                  ariaLabel={`未修复严重度环形分布：${severityRows.map(r => `${r.label} ${showCount(r.open)} 个`).join('，')}`}
+                  onClick={params => {
+                    if (params.data?.severityKey) {
+                      stopDomEvent(params);
+                      navigate('vulnerabilities', { severity: params.data.severityKey, status: 'open' });
+                    }
+                  }} />
+                <span className="ph-kpi-cap">
+                  严重 <b>{showCount(severityRows[0]?.open)}</b> · 高 <b>{showCount(severityRows[1]?.open)}</b><br />
+                  中 <b>{showCount(severityRows[2]?.open)}</b> · 低 <b>{showCount(severityRows[3]?.open)}</b>
+                </span>
+              </span>
             )}
         </KpiCard>
 
-        <KpiCard label="运行中任务" icon="checklist"
+        <KpiCard label="活跃事件" icon="target"
           loading={isLoading('agentTasks')} error={isError('agentTasks')}
           value={showCount(countOf(data('agentTasks'), 'tasks'))}
-          sub={`批量队列运行中 ${showCount(data('batchQueues')?.total)} 个`}
+          sub={`运行中任务 · 批量队列 ${showCount(data('batchQueues')?.total)} 个 · 待审批 ${showCount(data('hitlPending')?.total)} 条`}
           onClick={() => navigate('tasks')}>
           {isLoading('agentTasks') || isError('agentTasks')
             ? <MicroPlaceholder loading={isLoading('agentTasks')} error={isError('agentTasks')} />
             : (
               <div className="ph-dots" role="img"
                 aria-label={agentTaskRows.length
-                  ? `任务点阵：共 ${agentTaskRows.length} 个实时任务，每点一个任务`
-                  : '任务点阵：暂无实时任务'}>
+                  ? `活跃事件点阵：共 ${agentTaskRows.length} 个实时任务，每点一个任务`
+                  : '活跃事件点阵：暂无实时任务'}>
                 {Array.from({ length: 18 }, (_, i) => {
                   const task = agentTaskRows[i];
                   const status = String(task?.status || '').toLowerCase();
@@ -973,130 +997,113 @@ export default function DashboardPage() {
             )}
         </KpiCard>
 
-        {/* 工具调用与执行成功率同源（monitorStats），合并为一卡：环形构成 + 成功率副文案 */}
-        <KpiCard label="工具调用 · 执行成功率" icon="terminal"
-          loading={isLoading('monitorStats')} error={isError('monitorStats')}
-          value={compactCount(monitorSummary.totalCalls)}
-          valueTitle={monitorSummary.totalCalls !== undefined
-            ? `工具调用 ${showCount(monitorSummary.totalCalls)} 次` : undefined}
-          tone={successRate !== null && successRate < 0.8 ? 'warning' : undefined}
-          sub={effectiveCalls === null
-            ? `涉及 ${showCount(monitorSummary.toolCount)} 个工具 · 暂无调用结果数据`
-            : effectiveCalls === 0
-              ? `涉及 ${showCount(monitorSummary.toolCount)} 个工具 · 暂无工具调用`
-              : `成功率 ${formatPercent(successRate, { ratio: true })} · 成功 ${showCount(successCalls)} · 失败 ${showCount(failedCalls)} 次 · 涉及 ${showCount(monitorSummary.toolCount)} 个工具`}
-          onClick={() => navigate('mcp', { tab: 'monitor' })}>
-          {isLoading('monitorStats') || isError('monitorStats')
-            ? <MicroPlaceholder loading={isLoading('monitorStats')} error={isError('monitorStats')} />
+        <KpiCard label="受管资产" icon="box"
+          loading={isLoading('assetStats')} error={isError('assetStats')}
+          value={compactCount(assetStats?.total)}
+          valueTitle={assetStats ? `受管资产 ${showCount(assetStats.total)} 个` : undefined}
+          sub={`近 30 天发现 ${showCount(assetStats?.recent)} 个 · IP ${showCount(assetStats?.ips)} · 域名 ${showCount(assetStats?.domains)}`}
+          onClick={() => navigate('assets')}>
+          {isLoading('assetStats') || isError('assetStats')
+            ? <MicroPlaceholder loading={isLoading('assetStats')} error={isError('assetStats')} />
             : (
-              <EChart option={toolDonutOption} className="ph-chart-micro"
-                ariaLabel={`工具调用构成：成功 ${showCount(successCalls)} 次，失败 ${showCount(failedCalls)} 次${blockedCalls ? `，安全拦截 ${showCount(blockedCalls)} 次` : ''}；执行成功率 ${successRate === null ? '暂无数据' : formatPercent(successRate, { ratio: true })}`} />
+              <span className="ph-kpi-ringwrap">
+                <EChart option={coverageRingOption} className="ph-chart-micro"
+                  ariaLabel={`扫描覆盖率 ${coverageRate === null ? '暂无数据' : formatPercent(coverageRate, { ratio: true })}`} />
+                <span className="ph-kpi-cap">
+                  扫描覆盖率 <b>{coverageRate === null ? '—' : formatPercent(coverageRate, { ratio: true })}</b><br />
+                  已扫描 <b>{showCount(assetCoverage.scanned)}</b>
+                </span>
+              </span>
             )}
         </KpiCard>
 
-        <KpiCard label="Token 用量（7 天）" icon="bolt"
-          loading={isLoading('tokenUsage')} error={isError('tokenUsage')}
-          value={compactCount(tokenSummary.totalTokens)}
-          valueTitle={tokenSummary.totalTokens !== undefined
-            ? `7 天 Token 用量 ${showCount(tokenSummary.totalTokens)}` : undefined}
-          sub={`模型调用 ${showCount(tokenSummary.modelCalls ?? tokenSummary.calls)} 次`}
-          onClick={() => navigate('settings', { section: 'token-usage' })}>
-          {isLoading('tokenUsage') || isError('tokenUsage')
-            ? <MicroPlaceholder loading={isLoading('tokenUsage')} error={isError('tokenUsage')} />
-            : tokenByModel.length ? (
-              <EChart option={tokenBubbleOption} className="ph-chart-micro ph-chart-micro-wide"
-                ariaLabel={`按模型 Token 气泡：${tokenByModel.map(r => `${r.name} ${showCount(r.total)}`).join('，')}`} />
-            ) : <MicroPlaceholder text="暂无按模型数据" />}
+        <KpiCard label="平均修复 MTTR" icon="clock"
+          loading={isLoading('vulnStats')} error={isError('vulnStats')}
+          value="—"
+          sub={`接口未提供修复时长 · 已修复 ${showCount(fixedCount)} 个 · 已处置率 ${disposedRate === null ? '—' : formatPercent(disposedRate, { ratio: true })}`}
+          onClick={() => navigate('vulnerabilities', { status: 'fixed' })}>
+          <span className="ph-kpi-ringwrap">
+            <EChart option={mttrRingOption} className="ph-chart-micro"
+              ariaLabel="平均修复 MTTR：接口未提供修复时长数据" />
+            <span className="ph-kpi-cap">暂无 MTTR<br />数据接口</span>
+          </span>
         </KpiCard>
       </section>
 
-      {/* 主网格 2fr/1fr 两行（v24）：左 Token 热力 + 最近漏洞，右工具气泡 + 待处置队列 */}
+      {/* 主网格 2fr/1fr 两行（v24）：左态势/攻击路径，右 MITRE/优先处置队列 */}
       <div className="ph-grid">
         <div className="ph-col">
-          <Panel icon="bolt" title="Token 用量热力矩阵"
-            sub="近 7 天 × 用量类型 · 色深 = 占当日总 Token 比例"
-            extra={<Button variant="text" size="sm" onClick={() => navigate('settings', { section: 'token-usage' })}>用量详情 <Icon name="arrowRight" size={13} /></Button>}>
-            <SectionState section={sections.tokenUsage} onRetry={() => loadSection('tokenUsage')} emptyTitle="暂无 Token 用量"
-              emptyDescription="产生模型调用后，这里会展示按日用量热力。">
-              {tokenByDay.length && tokenDayTotal > 0 ? (
-                <EChart option={heatmapOption} className="ph-chart-heat"
-                  ariaLabel={`Token 热力矩阵：近 ${tokenByDay.length} 天合计 ${showCount(tokenDayTotal)} Token`}
-                  onClick={() => navigate('settings', { section: 'token-usage' })} />
-              ) : null}
-            </SectionState>
-          </Panel>
-
-          <Panel icon="bug" title="最近漏洞"
-            extra={<Button variant="text" size="sm" onClick={() => navigate('vulnerabilities')}>查看全部 <Icon name="arrowRight" size={13} /></Button>}>
-            <SectionState section={sections.vulnList} onRetry={() => loadSection('vulnList')} emptyTitle="暂无漏洞记录"
-              emptyDescription="新发现的漏洞会出现在这里。">
-              {recentVulns?.length ? (
-                <div className="ph-feed">
-                  {recentVulns.map(item => (
-                    <button key={item.id} type="button" className="row-line"
-                      style={{ '--ph-feed-dot': `var(--sev-${severityMeta(item.severity).key})` }}
-                      onClick={() => navigate('vulnerabilities', { id: item.id })}>
-                      <SeverityTag severity={item.severity} />
-                      <span className="row-line-body">
-                        <span className="row-line-title" style={{ display: 'block' }}
-                          title={item.title || item.name || '未命名漏洞'}>
-                          {item.title || item.name || '未命名漏洞'}
-                        </span>
-                        <span className="row-line-meta mono" style={{ display: 'block' }}>
-                          {item.host || item.target || '—'}
-                        </span>
-                      </span>
-                      <span className="row-line-side">
-                        {item.status ? (
-                          <span className="row-line-state"
-                            style={{ color: `var(--${statusMeta(item.status).tone})` }}>
-                            {statusMeta(item.status).label}
-                          </span>
-                        ) : null}
-                        <span className="row-line-time" style={{ display: 'block' }}>
-                          {formatRelative(item.created_at)}
-                        </span>
-                      </span>
-                    </button>
-                  ))}
+          <Panel title="安全态势与事件趋势"
+            sub="Secure Score（派生：非待处理 / 漏洞总数）· 近 7 天用量日历热力"
+            extra={secureScore !== null
+              ? <span className="ph-pill is-green">已处置率 {secureScore}%</span> : null}>
+            <MultiSectionState
+              sections={[sections.vulnStats, sections.openVulnStats]}
+              onRetry={() => { loadSection('vulnStats'); loadSection('openVulnStats'); }}
+              emptyTitle="暂无漏洞" emptyDescription="当前没有漏洞记录，安全评分与热力为空。">
+              {vulnStats && openVulnStats && severityTotal > 0 ? (
+                <div className="ph-hero-main">
+                  <div className="ph-score">
+                    <div className="ph-score-lab">安全评分 SECURE SCORE</div>
+                    <div className="ph-score-big">{secureScore ?? '—'}<small> / 100</small></div>
+                    <div className="ph-score-delta">
+                      非待处理 {showCount(severityTotal - (openTotal || 0))} / 总数 {showCount(severityTotal)}
+                    </div>
+                    <div className="ph-cats">
+                      {catRows.map((row, i) => (
+                        <div key={row.key} className="ph-cat">
+                          <EChart option={catRingOptions[i]} className="ph-chart-cat"
+                            ariaLabel={`${row.label}已处置率 ${row.disposed === null ? '暂无数据' : formatPercent(row.disposed, { ratio: true })}`}
+                            onClick={() => navigate('vulnerabilities', { severity: row.key, status: 'open' })} />
+                          <span>{row.label}</span>
+                          <b>{row.disposed === null ? '—' : Math.round(row.disposed * 100)}</b>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="ph-vdiv" aria-hidden="true" />
+                  <div className="ph-trend">
+                    <div className="ph-thead">
+                      <h4>近 7 天 Token 日历热力</h4>
+                      <span>色深 = 当日 Token 量 · 事件日历无接口</span>
+                    </div>
+                    {isLoading('tokenUsage') || isError('tokenUsage')
+                      ? <MicroPlaceholder loading={isLoading('tokenUsage')} error={isError('tokenUsage')} />
+                      : tokenByDay.length && tokenDayTotal > 0 ? (
+                        <EChart option={heatmapOption} className="ph-chart-heat"
+                          ariaLabel={`Token 日历热力：近 ${tokenByDay.length} 天合计 ${showCount(tokenDayTotal)} Token`}
+                          onClick={() => navigate('settings', { section: 'token-usage' })} />
+                      ) : <Empty title="暂无 Token 用量" description="产生模型调用后，这里会展示按日用量热力。" />}
+                    <p className="ph-trend-foot">
+                      7 天 Token {showCount(tokenSummary.totalTokens)} · 模型调用 {showCount(tokenSummary.modelCalls ?? tokenSummary.calls)} 次
+                      {tokenByModel.length ? ` · 主要模型 ${tokenByModel[0].name}` : ''}
+                    </p>
+                  </div>
                 </div>
               ) : null}
-            </SectionState>
+            </MultiSectionState>
+          </Panel>
+
+          <Panel title="攻击路径 Attack Path"
+            sub="毒性组合 · 互联网可达生产数据"
+            extra={<span className="ph-pill is-neutral">无数据接口</span>}>
+            <Empty title="暂无攻击路径数据"
+              description="当前接口未提供攻击路径 / 毒性组合数据，无法绘制真实路径；接入后将在此展示入口 → 资产 → 身份 → 数据资产链路。" />
           </Panel>
         </div>
 
         <div className="ph-col">
-          <Panel icon="terminal" title="工具调用气泡"
-            sub="气泡大小 = 调用次数 · 颜色 = 成功率"
-            extra={<Button variant="text" size="sm" onClick={() => navigate('mcp', { tab: 'monitor' })}>调用监控 <Icon name="arrowRight" size={13} /></Button>}>
-            <SectionState section={sections.monitorStats} onRetry={() => loadSection('monitorStats')} emptyTitle="暂无工具调用"
-              emptyDescription="智能体调用工具后，这里会展示调用气泡与排行。">
-              {toolRows.length ? (
-                <div>
-                  <EChart option={toolBubbleOption} className="ph-chart-bubble"
-                    ariaLabel={`工具调用气泡：${toolRows.map(t => `${t.name} ${showCount(t.count)} 次`).join('，')}`}
-                    onClick={() => navigate('mcp', { tab: 'monitor' })} />
-                  <div className="ph-tool-list">
-                    {toolRows.map((tool, index) => (
-                      <div key={`${tool.name}-${index}`} className="tool-top-row">
-                        <span className="tool-top-rank">{index + 1}</span>
-                        <span className="tool-top-name" title={tool.name}>{tool.name}</span>
-                        <span className="muted small">
-                          {showCount(tool.count)} 次
-                          {tool.rate === null ? '' : ` · ${formatPercent(tool.rate, { ratio: true })}`}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-            </SectionState>
+          <Panel title="MITRE ATT&CK 战术分布"
+            sub="近 7 天检测"
+            extra={<span className="ph-pill is-neutral">无数据接口</span>}>
+            <Empty title="暂无 MITRE 战术数据"
+              description="当前接口未提供 ATT&CK 战术检测分布，无法绘制真实气泡分布；接入后将在此展示各战术检测次数。" />
           </Panel>
 
-          <Panel icon="alert" title="待你处置"
-            sub="优先处置队列 · 按风险排序，一键直达"
+          <Panel title="优先处置队列"
+            sub="按优先级评分与 SLA 排序"
             extra={alerts.length > 0
-              ? <span className="ph-queue-pill">待处理 {alerts.length} 类</span> : null}>
+              ? <span className="ph-pill is-red">待处理 {alerts.length} 类</span> : null}>
             {attnLoading ? (
               <div className="ph-attn-loading" role="status" aria-busy="true">
                 <SkeletonRows rows={2} />
@@ -1142,42 +1149,42 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* 底行三栏 1.1fr/1.35fr/.9fr（v24）：环排行 / 漏洞处置桑基 / 能力健康 */}
+      {/* 底行三栏 1.1fr/1.35fr/.9fr（v24）：高风险资产评分环 / 处置桑基 / 系统状态 */}
       <div className="ph-grid-bottom">
-        <Panel icon="target" title="严重度待处理率排行"
-          sub="评分环 = 待处理 / 该严重度总数 · 按待处理数排序"
-          extra={<Button variant="text" size="sm" onClick={() => navigate('vulnerabilities', { status: 'open' })}>待处理 <Icon name="arrowRight" size={13} /></Button>}>
-          <MultiSectionState
-            sections={[sections.vulnStats, sections.openVulnStats]}
-            onRetry={() => { loadSection('vulnStats'); loadSection('openVulnStats'); }}
-            emptyTitle="暂无漏洞" emptyDescription="当前没有漏洞记录，待处理率为空。">
-            {vulnStats && openVulnStats && severityTotal > 0 ? (
+        <Panel title="高风险资产 Top 5"
+          sub="评分环 = 漏洞数 / 最高资产漏洞数 · 最近 50 个资产中排序"
+          extra={topAssets.some(a => a.risk === 'critical' || a.risk === 'high')
+            ? <span className="ph-pill is-red">{topAssets.filter(a => a.risk === 'critical' || a.risk === 'high').length} 个高风险</span> : null}>
+          <SectionState section={sections.assetList} onRetry={() => loadSection('assetList')}
+            emptyTitle="暂无资产" emptyDescription="接入资产后，这里会展示漏洞最多的资产。">
+            {topAssets.length ? (
               <div className="ph-ring-rank">
-                {ringRankRows.map((row, index) => (
-                  <div key={row.key} className="ph-ring-item">
+                {topAssets.map((asset, index) => (
+                  <div key={asset.id || index} className="ph-ring-item">
                     <span className="ph-ring-rk">{String(index + 1).padStart(2, '0')}</span>
-                    <EChart option={ringRankOptions[index]} className="ph-chart-ring"
-                      ariaLabel={`${row.label}待处理率 ${row.rate === null ? '暂无数据' : formatPercent(row.rate, { ratio: true })}，待处理 ${showCount(row.open)} / 共 ${showCount(row.count)}`}
-                      onClick={() => navigate('vulnerabilities', { severity: row.key, status: 'open' })} />
-                    <button type="button" className="ph-ring-name"
-                      aria-label={`查看${row.label}待处理漏洞`}
-                      onClick={() => navigate('vulnerabilities', { severity: row.key, status: 'open' })}>
-                      {row.label}
+                    <EChart option={topAssetOptions[index]} className="ph-chart-ring"
+                      ariaLabel={`${asset.name}：漏洞 ${showCount(asset.vulns)} 个${asset.risk ? `，风险等级 ${asset.risk}` : ''}`}
+                      onClick={() => navigate('assets')} />
+                    <button type="button" className="ph-ring-name" title={asset.name}
+                      aria-label={`查看资产 ${asset.name}`}
+                      onClick={() => navigate('assets')}>
+                      {truncate(asset.name, 12)}
                     </button>
                     <span className="ph-ring-meta">
-                      待处理 <b style={{ color: palette.sev[row.key] }}>{showCount(row.open)}</b>
-                      {' / '}{showCount(row.count)}
+                      <b style={{ color: palette.sev[asset.risk] || palette.blue }}>{showCount(asset.vulns)} 漏洞</b>
+                      {asset.env ? ` · ${asset.env}` : asset.risk ? ` · ${asset.risk}` : ''}
                     </span>
                   </div>
                 ))}
               </div>
             ) : null}
-          </MultiSectionState>
+          </SectionState>
         </Panel>
 
-        <Panel icon="branch" title="漏洞处置流向"
+        <Panel title="漏洞处置流向"
           sub="桑基流向 · 总数 → 严重度 → 待处理 / 非待处理（非待处理 = 总数 − 待处理）"
-          extra={<Button variant="text" size="sm" onClick={() => navigate('vulnerabilities', { status: 'open' })}>查看待处理 <Icon name="arrowRight" size={13} /></Button>}>
+          extra={disposedRate !== null
+            ? <span className="ph-pill is-green">已处置率 {formatPercent(disposedRate, { ratio: true })}</span> : null}>
           <MultiSectionState
             sections={[sections.vulnStats, sections.openVulnStats]}
             onRetry={() => { loadSection('vulnStats'); loadSection('openVulnStats'); }}
@@ -1220,75 +1227,123 @@ export default function DashboardPage() {
           </MultiSectionState>
         </Panel>
 
-        <Panel icon="check" title="能力健康"
-          sub="连接率 / 成功率进度环 · 点击直达">
-          <div className="ph-health-rings">
-            <div className="ph-health-item">
-              {isLoading('externalMcp') || isError('externalMcp')
-                ? <MicroPlaceholder loading={isLoading('externalMcp')} error={isError('externalMcp')} />
-                : (
-                  <EChart option={mcpRingOption} className="ph-chart-ring"
-                    ariaLabel={`外部 MCP 连接率 ${mcpRatio === null ? '暂无数据' : formatPercent(mcpRatio, { ratio: true })}`}
-                    onClick={() => navigate('mcp', { tab: 'management' })} />
-                )}
-              <button type="button" className="ph-ring-name"
-                onClick={() => navigate('mcp', { tab: 'management' })}>外部 MCP 连接率</button>
-              <span className="ph-ring-meta">
-                {showCount(data('externalMcp')?.connected)} / {showCount(data('externalMcp')?.total)} 已连接
-              </span>
-            </div>
-            <div className="ph-health-item">
-              {isLoading('skillsStats') || isError('skillsStats')
-                ? <MicroPlaceholder loading={isLoading('skillsStats')} error={isError('skillsStats')} />
-                : (
-                  <EChart option={skillsRingOption} className="ph-chart-ring"
-                    ariaLabel={`技能调用成功率 ${skillsRatio === null ? '暂无数据' : formatPercent(skillsRatio, { ratio: true })}`}
-                    onClick={() => navigate('skills', { tab: 'management' })} />
-                )}
-              <button type="button" className="ph-ring-name"
-                onClick={() => navigate('skills', { tab: 'management' })}>技能调用成功率</button>
-              <span className="ph-ring-meta">
-                成功 {showCount(data('skillsStats')?.total_success)} / {showCount(data('skillsStats')?.total_calls)} 次
-              </span>
-            </div>
-          </div>
-          <div className="ph-sys-rows">
+        <Panel title="系统状态"
+          sub="平台组件健康度"
+          extra={<span className={`ph-pill ${failedCount ? 'is-red' : 'is-green'}`}>{failedCount ? `${failedCount} 个分区异常` : '正常'}</span>}>
+          <div className="ph-sys-rows ph-sys-rows-flush">
+            <button type="button" className="ph-sys-row" onClick={() => navigate('agents', { tab: 'catalog' })}>
+              <i className={isError('agents') ? 'is-warn' : 'is-ok'} aria-hidden="true" />
+              智能体运行时
+              <span>{isError('agents') ? '暂不可用' : `${showCount(countOf(data('agents'), 'agents'))} 个智能体`}</span>
+            </button>
+            <button type="button" className="ph-sys-row" onClick={() => navigate('mcp', { tab: 'management' })}>
+              <i className={mcpRatio !== null && mcpRatio < 1 ? 'is-warn' : 'is-ok'} aria-hidden="true" />
+              外部 MCP
+              <span>{isError('externalMcp') ? '暂不可用' : `已连接 ${showCount(data('externalMcp')?.connected)} / ${showCount(data('externalMcp')?.total)}`}</span>
+            </button>
             <button type="button" className="ph-sys-row"
               onClick={() => sections.knowledgeStats?.status === 'disabled'
                 ? navigate('settings', { section: 'knowledge' })
                 : navigate('knowledge', { tab: 'management' })}>
               <i className={sections.knowledgeStats?.status === 'disabled' ? 'is-warn' : 'is-ok'} aria-hidden="true" />
-              知识库
+              知识库检索
               <span>{sections.knowledgeStats?.status === 'disabled'
                 ? '未启用'
                 : isError('knowledgeStats') ? '暂不可用'
                   : `${showCount(data('knowledgeStats')?.total_items ?? data('knowledgeStats')?.total)} 条`}</span>
             </button>
-            <button type="button" className="ph-sys-row" onClick={() => navigate('webshell')}>
-              <i className="is-ok" aria-hidden="true" />
-              WebShell 连接
-              <span>{isError('webshell') ? '暂不可用' : `${showCount(countOf(data('webshell'), 'connections'))} 个`}</span>
-            </button>
-            <button type="button" className="ph-sys-row" onClick={() => navigate('c2', { tab: 'listeners' })}>
-              <i className="is-ok" aria-hidden="true" />
-              C2 监听器 / 会话
-              <span>{isError('c2Listeners') && isError('c2Sessions')
-                ? '暂不可用'
-                : `${showCount(countOf(data('c2Listeners'), 'listeners'))} / ${showCount(countOf(data('c2Sessions'), 'sessions', 'items'))}`}</span>
-            </button>
             <button type="button" className="ph-sys-row" onClick={() => navigate('security', { tab: 'hitl' })}>
               <i className={asCount(data('hitlPending')?.total) > 0 ? 'is-warn' : 'is-ok'} aria-hidden="true" />
-              人工审核待审批
-              <span>{isError('hitlPending') ? '暂不可用' : `${showCount(data('hitlPending')?.total)} 条`}</span>
+              人工审核
+              <span>{isError('hitlPending') ? '暂不可用' : `待审批 ${showCount(data('hitlPending')?.total)} 条`}</span>
             </button>
+          </div>
+          <div className="ph-avail" role="img"
+            aria-label={`数据分区可用性：${okSections} / ${SECTIONS.length} 个分区正常`}>
+            {SECTIONS.map(([key]) => (
+              <i key={key} title={key}
+                className={sections[key]?.status === 'error' ? 'is-err'
+                  : sections[key]?.status === 'ok' || sections[key]?.status === 'disabled' ? 'is-ok' : 'is-load'} />
+            ))}
+          </div>
+          <div className="ph-cardfoot">
+            <span>数据分区可用性</span>
+            <b>{okSections} / {SECTIONS.length} 正常</b>
           </div>
         </Panel>
       </div>
 
-      {/* 次级网格 2fr/1fr：项目概览 / 活动流 + 快捷作业（v24 一屏外真实区块，保留不丢） */}
+      {/* 次级网格 2fr/1fr：v24 一屏外真实区块（工具气泡/最近漏洞/项目/活动/快捷作业），保留不丢 */}
       <div className="ph-grid">
         <div className="ph-col">
-          <Panel icon="briefcase" title="项目概览"
+          <Panel title="工具调用气泡"
+            sub={`气泡大小 = 调用次数 · 颜色 = 成功率 · 成功率 ${successRate === null ? '暂无数据' : formatPercent(successRate, { ratio: true })}（成功 ${showCount(successCalls)} / 失败 ${showCount(failedCalls)}）`}
+            extra={<Button variant="text" size="sm" onClick={() => navigate('mcp', { tab: 'monitor' })}>调用监控 <Icon name="arrowRight" size={13} /></Button>}>
+            <SectionState section={sections.monitorStats} onRetry={() => loadSection('monitorStats')} emptyTitle="暂无工具调用"
+              emptyDescription="智能体调用工具后，这里会展示调用气泡与排行。">
+              {toolRows.length ? (
+                <div>
+                  <EChart option={toolBubbleOption} className="ph-chart-bubble"
+                    ariaLabel={`工具调用气泡：${toolRows.map(t => `${t.name} ${showCount(t.count)} 次`).join('，')}`}
+                    onClick={() => navigate('mcp', { tab: 'monitor' })} />
+                  <div className="ph-tool-list">
+                    {toolRows.map((tool, index) => (
+                      <div key={`${tool.name}-${index}`} className="tool-top-row">
+                        <span className="tool-top-rank">{index + 1}</span>
+                        <span className="tool-top-name" title={tool.name}>{tool.name}</span>
+                        <span className="muted small">
+                          {showCount(tool.count)} 次
+                          {tool.rate === null ? '' : ` · ${formatPercent(tool.rate, { ratio: true })}`}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+            </SectionState>
+          </Panel>
+
+          <Panel title="最近漏洞"
+            extra={<Button variant="text" size="sm" onClick={() => navigate('vulnerabilities')}>查看全部 <Icon name="arrowRight" size={13} /></Button>}>
+            <SectionState section={sections.vulnList} onRetry={() => loadSection('vulnList')} emptyTitle="暂无漏洞记录"
+              emptyDescription="新发现的漏洞会出现在这里。">
+              {recentVulns?.length ? (
+                <div className="ph-feed">
+                  {recentVulns.map(item => (
+                    <button key={item.id} type="button" className="row-line"
+                      style={{ '--ph-feed-dot': `var(--sev-${severityMeta(item.severity).key})` }}
+                      onClick={() => navigate('vulnerabilities', { id: item.id })}>
+                      <SeverityTag severity={item.severity} />
+                      <span className="row-line-body">
+                        <span className="row-line-title" style={{ display: 'block' }}
+                          title={item.title || item.name || '未命名漏洞'}>
+                          {item.title || item.name || '未命名漏洞'}
+                        </span>
+                        <span className="row-line-meta mono" style={{ display: 'block' }}>
+                          {item.host || item.target || '—'}
+                        </span>
+                      </span>
+                      <span className="row-line-side">
+                        {item.status ? (
+                          <span className="row-line-state"
+                            style={{ color: `var(--${statusMeta(item.status).tone})` }}>
+                            {statusMeta(item.status).label}
+                          </span>
+                        ) : null}
+                        <span className="row-line-time" style={{ display: 'block' }}>
+                          {formatRelative(item.created_at)}
+                        </span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </SectionState>
+          </Panel>
+        </div>
+
+        <div className="ph-col">
+          <Panel title="项目概览"
             extra={<Button variant="text" size="sm" onClick={() => navigate('projects')}>全部项目 <Icon name="arrowRight" size={13} /></Button>}>
             <SectionState section={sections.projectSummary} onRetry={() => loadSection('projectSummary')} emptyTitle="暂无项目"
               emptyDescription="创建项目后，这里会展示项目与事实概览。">
@@ -1317,7 +1372,7 @@ export default function DashboardPage() {
             </SectionState>
           </Panel>
 
-          <Panel icon="history" title="活动流 · 近期事实"
+          <Panel title="活动流 · 近期事实"
             extra={<span className="muted small">项目事实沉淀 · 非实时事件流</span>}>
             <SectionState section={sections.projectSummary} onRetry={() => loadSection('projectSummary')} emptyTitle="暂无近期事实"
               emptyDescription="项目中沉淀的事实会出现在这里。">
@@ -1344,10 +1399,8 @@ export default function DashboardPage() {
               ) : null}
             </SectionState>
           </Panel>
-        </div>
 
-        <div className="ph-col">
-          <Panel icon="grid" title="快捷作业入口">
+          <Panel title="快捷作业入口">
             <div className="ph-cap-grid">
               {capabilities.map(item => (
                 <button key={item.id} type="button" className="cap-row" onClick={item.go}
@@ -1363,8 +1416,45 @@ export default function DashboardPage() {
             </div>
             <p className="ph-cap-foot">
               外部 MCP 已连接 {showCount(data('externalMcp')?.connected)} / {showCount(data('externalMcp')?.total)}；
-              技能调用成功 {showCount(data('skillsStats')?.total_success)} / {showCount(data('skillsStats')?.total_calls)} 次。
+              技能调用成功 {showCount(data('skillsStats')?.total_success)} / {showCount(data('skillsStats')?.total_calls)} 次；
+              工具调用 {showCount(monitorSummary.totalCalls)} 次（涉及 {showCount(monitorSummary.toolCount)} 个工具）；
+              Token 气泡见用量详情。
             </p>
+            {tokenByModel.length ? (
+              <EChart option={tokenBubbleOption} className="ph-chart-tokenbubble"
+                ariaLabel={`按模型 Token 气泡：${tokenByModel.map(r => `${r.name} ${showCount(r.total)}`).join('，')}`}
+                onClick={() => navigate('settings', { section: 'token-usage' })} />
+            ) : null}
+            <div className="ph-health-rings">
+              <div className="ph-health-item">
+                {isLoading('externalMcp') || isError('externalMcp')
+                  ? <MicroPlaceholder loading={isLoading('externalMcp')} error={isError('externalMcp')} />
+                  : (
+                    <EChart option={mcpRingOption} className="ph-chart-ring"
+                      ariaLabel={`外部 MCP 连接率 ${mcpRatio === null ? '暂无数据' : formatPercent(mcpRatio, { ratio: true })}`}
+                      onClick={() => navigate('mcp', { tab: 'management' })} />
+                  )}
+                <button type="button" className="ph-ring-name"
+                  onClick={() => navigate('mcp', { tab: 'management' })}>外部 MCP 连接率</button>
+                <span className="ph-ring-meta">
+                  {showCount(data('externalMcp')?.connected)} / {showCount(data('externalMcp')?.total)} 已连接
+                </span>
+              </div>
+              <div className="ph-health-item">
+                {isLoading('skillsStats') || isError('skillsStats')
+                  ? <MicroPlaceholder loading={isLoading('skillsStats')} error={isError('skillsStats')} />
+                  : (
+                    <EChart option={skillsRingOption} className="ph-chart-ring"
+                      ariaLabel={`技能调用成功率 ${skillsRatio === null ? '暂无数据' : formatPercent(skillsRatio, { ratio: true })}`}
+                      onClick={() => navigate('skills', { tab: 'management' })} />
+                  )}
+                <button type="button" className="ph-ring-name"
+                  onClick={() => navigate('skills', { tab: 'management' })}>技能调用成功率</button>
+                <span className="ph-ring-meta">
+                  成功 {showCount(data('skillsStats')?.total_success)} / {showCount(data('skillsStats')?.total_calls)} 次
+                </span>
+              </div>
+            </div>
           </Panel>
         </div>
       </div>
