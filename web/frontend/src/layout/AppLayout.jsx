@@ -628,7 +628,7 @@ export default function AppLayout({ pageId, children }) {
         {/* 上下文面板：当前域页面（移动端为抽屉，列全部域） */}
         <div className="context-panel">
           <div className="context-brand">
-            <span className="context-brand-name">PanghuSec <span>胖虎安全</span></span>
+            <span className="context-brand-name">Panghu<span style={{ color: '#175cd3', fontSize: 'inherit' }}>Sec</span>{' '}<span>胖虎安全</span></span>
             <IconBtn icon="x" label="关闭导航" plain className="sidebar-close"
               onClick={() => setMobileOpen(false)} />
           </div>

@@ -21,8 +21,9 @@
         } catch (e) { /* localStorage 不可用时保持默认浅色 */ }
       })();
     </script>
-    <!-- 内联 SVG favicon，不依赖部署环境的 logo.png，避免破图 -->
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230A1F44'/%3E%3Cpath d='M16 6l7 2.5V15c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V8.5L16 6z' fill='none' stroke='%23F59E0B' stroke-width='2'/%3E%3Cpath d='M12.5 15.5l2.5 2.5 4.5-4.5' fill='none' stroke='white' stroke-width='2'/%3E%3C/svg%3E" />
+    <!-- 内联 SVG favicon（DF-5 光圈守望粗线版：sw6 墨蓝叶片/外环 + 青绿核心），
+         不依赖部署环境的 logo.png，避免破图 -->
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='26' fill='none' stroke='%230b2a4a' stroke-width='6'/%3E%3Cg fill='none' stroke='%230b2a4a' stroke-width='6' stroke-linecap='round'%3E%3Cline x1='32' y1='6' x2='41.5' y2='28.9'/%3E%3Cline x1='54.5' y1='19' x2='39.4' y2='38.7'/%3E%3Cline x1='54.5' y1='45' x2='29.9' y2='41.8'/%3E%3Cline x1='32' y1='58' x2='22.5' y2='35.1'/%3E%3Cline x1='9.5' y1='45' x2='24.6' y2='25.3'/%3E%3Cline x1='9.5' y1='19' x2='34.1' y2='22.2'/%3E%3C/g%3E%3Ccircle cx='32' cy='32' r='6' fill='%230e9384'/%3E%3C/svg%3E" />
   </head>
   <body>
     <div id="root"></div>
