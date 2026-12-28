@@ -1,12 +1,12 @@
-/* PanghuSec 业务页样式（组C 重设计）：仅 security / webshell / c2 /
-   chat-files / plugin-hub / mcp / knowledge / skills / agents /
+/* PanghuSec 业务页样式 · 方向 F Bento 卡片指挥风：仅 security / webshell /
+   c2 / chat-files / plugin-hub / mcp / knowledge / skills / agents /
    roles-management / platform-rbac / settings / api-docs 引用，
    根类 .pgb + .pgb-<page> 作用域，不改 tokens/base/共享组件。
-   体系：深海军蓝 #0A1F44 / 盾牌蓝 #123063 / 胖虎橙黄渐变
-   #F59E0B→#F97316，深色为主；卡片描边+柔影、筛选栏悬浮面、
-   状态标签色点+软底、列表选中态橙色指示条。颜色经变量取新令牌、
-   带 fallback，tokens 组切换后自动跟随。下方旧分区规则保留排布，
-   文件末尾「PanghuSec 新体系」段统一皮肤并覆盖冲突项。 */
+   语言：暖白底 + 奶油面 + 墨 #1c1b17 + 黄 #ffd23f，语义软底
+   珊瑚/薄荷/紫；大圆角 26 卡片、胶囊分段/标签、暖 hover。
+   面层/文字走 tokens 变量（值由 tokens 任务换 F），语义块用文件末尾
+   --tile-* 变量并给深色覆盖；下方旧分区规则保留排布（已换 F 色值），
+   文件末尾「方向 F」段统一皮肤并覆盖冲突项。 */
 
 /* ============ 通用：筛选胶囊浅底 ============ */
 .pgb .toolbar .input,
@@ -298,20 +298,20 @@
    PanghuSec 新体系（组C）：卡片 / 列表 / 筛选栏 / 状态标签
    ============================================================ */
 .pgb {
-  --panghusec-navy: #0a1f44;
-  --panghusec-shield: #123063;
-  --panghusec-accent: #f97316;
-  --panghusec-accent-2: #f59e0b;
-  --panghusec-grad: linear-gradient(135deg, #f59e0b, #f97316);
-  --panghusec-grad-navy: linear-gradient(135deg, #123063, #0a1f44);
-  --panghusec-surface: var(--surface, #0d1b33);
-  --panghusec-surface-2: var(--surface-2, #12244a);
-  --panghusec-hover: var(--surface-hover, #16294f);
-  --panghusec-line: var(--hairline, rgba(148, 178, 255, .16));
-  --panghusec-line-2: var(--hairline-2, rgba(148, 178, 255, .1));
-  --panghusec-text: var(--text, #eef2fb);
-  --panghusec-text-2: var(--text-2, #b9c4da);
-  --panghusec-text-3: var(--text-3, #8b99b5);
+  --panghusec-navy: #1c1b17;
+  --panghusec-shield: #6d4bd8;
+  --panghusec-accent: #e5481f;
+  --panghusec-accent-2: #ffd23f;
+  --panghusec-grad: linear-gradient(135deg, #ffd23f, #e5481f);
+  --panghusec-grad-navy: linear-gradient(135deg, #2a2822, #1c1b17);
+  --panghusec-surface: var(--surface, #fffdf8);
+  --panghusec-surface-2: var(--surface-2, #f7f4ec);
+  --panghusec-hover: var(--surface-hover, #f3f1ea);
+  --panghusec-line: var(--hairline, rgba(28, 27, 23, .16));
+  --panghusec-line-2: var(--hairline-2, rgba(28, 27, 23, .1));
+  --panghusec-text: var(--text, #1c1b17);
+  --panghusec-text-2: var(--text-2, #55503f);
+  --panghusec-text-3: var(--text-3, #6f6a58);
   --panghusec-accent-soft: color-mix(in srgb, var(--panghusec-accent) 14%, transparent);
   --panghusec-shield-soft: color-mix(in srgb, var(--panghusec-shield) 16%, var(--panghusec-surface));
 }
@@ -324,7 +324,7 @@ html[data-theme='dark'] .pgb {
   background: var(--panghusec-surface);
   border: 1px solid var(--panghusec-line-2);
   border-radius: var(--radius-xl, 18px);
-  box-shadow: 0 10px 28px -22px rgba(4, 12, 32, .6);
+  box-shadow: 0 10px 28px -22px rgba(60, 50, 20, .6);
 }
 .pgb .card-head { border-bottom: 1px solid var(--panghusec-line-2); }
 .pgb .card-head h2, .pgb .card-head h3, .pgb .card-head h4 {
@@ -335,7 +335,7 @@ html[data-theme='dark'] .pgb {
 .pgb .pgb-result { border-top-color: var(--panghusec-line-2); }
 .pgb .pgb-result:hover { background: color-mix(in srgb, var(--panghusec-shield) 6%, transparent); }
 
-/* 统计带：大数字海军蓝/深色提亮 + 顶部橙色刻度 */
+/* 统计带（方向 F 段改语义瓷砖） */
 .pgb .grid-stats, .pgb .stats-grid { border-bottom-color: var(--panghusec-line-2); }
 .pgb .stats-grid > .stat + .stat { border-left-color: var(--panghusec-line-2); }
 .pgb .stat { position: relative; }
@@ -387,12 +387,12 @@ html[data-theme='dark'] .pgb {
   border-color: color-mix(in srgb, var(--panghusec-shield) 55%, transparent);
   color: var(--panghusec-text);
 }
-/* 主按钮：胖虎橙黄渐变 */
+/* 主按钮（方向 F 段改墨块黄字） */
 .pgb .btn-primary {
   background: var(--panghusec-grad);
   border-color: transparent;
   color: #fff;
-  box-shadow: 0 8px 18px -8px rgba(249, 115, 22, .75);
+  box-shadow: 0 8px 18px -8px rgba(229, 72, 31, .75);
 }
 .pgb .btn-primary:hover:not(:disabled) {
   background: var(--panghusec-grad);
@@ -401,7 +401,7 @@ html[data-theme='dark'] .pgb {
 .pgb .btn-primary:active:not(:disabled) { filter: brightness(.97); }
 .pgb .btn-primary:disabled { box-shadow: none; filter: grayscale(.35); }
 
-/* ---- 状态标签：软底 + 色点，严重度保持红橙黄蓝灰 ---- */
+/* ---- 状态标签：软底 + 色点，严重度语义色 ---- */
 .pgb .tag {
   border: 1px solid transparent;
   border-radius: var(--radius-pill, 999px);
@@ -415,37 +415,37 @@ html[data-theme='dark'] .pgb {
 .pgb .tag-info {
   background: color-mix(in srgb, var(--panghusec-shield) 22%, transparent);
   border-color: color-mix(in srgb, var(--panghusec-shield) 45%, transparent);
-  color: var(--info, #60a5fa);
+  color: var(--info, #6d4bd8);
 }
 .pgb .tag-success {
-  background: var(--success-soft, rgba(52, 211, 153, .14));
-  border-color: color-mix(in srgb, var(--success, #34d399) 40%, transparent);
-  color: var(--success, #34d399);
+  background: var(--success-soft, rgba(10, 125, 92, .14));
+  border-color: color-mix(in srgb, var(--success, #0a7d5c) 40%, transparent);
+  color: var(--success, #0a7d5c);
 }
 .pgb .tag-warning {
-  background: var(--warning-soft, rgba(245, 158, 11, .14));
-  border-color: color-mix(in srgb, var(--warning, #f59e0b) 45%, transparent);
-  color: var(--warning, #f59e0b);
+  background: var(--warning-soft, rgba(255, 210, 63, .14));
+  border-color: color-mix(in srgb, var(--warning, #ffd23f) 45%, transparent);
+  color: var(--warning, #ffd23f);
 }
 .pgb .tag-danger, .pgb .tag-sev-critical {
-  background: var(--danger-soft, rgba(248, 113, 113, .14));
-  border-color: color-mix(in srgb, var(--danger, #f87171) 45%, transparent);
-  color: var(--danger, #f87171);
+  background: var(--danger-soft, rgba(229, 72, 31, .14));
+  border-color: color-mix(in srgb, var(--danger, #e5481f) 45%, transparent);
+  color: var(--danger, #e5481f);
 }
 .pgb .tag-sev-high {
-  background: var(--sev-high-soft, rgba(249, 115, 22, .14));
-  border-color: color-mix(in srgb, var(--sev-high, #f97316) 45%, transparent);
-  color: var(--sev-high, #f97316);
+  background: var(--sev-high-soft, rgba(229, 72, 31, .14));
+  border-color: color-mix(in srgb, var(--sev-high, #e5481f) 45%, transparent);
+  color: var(--sev-high, #e5481f);
 }
 .pgb .tag-sev-medium {
-  background: var(--sev-medium-soft, rgba(245, 158, 11, .14));
-  border-color: color-mix(in srgb, var(--sev-medium, #f59e0b) 45%, transparent);
-  color: var(--sev-medium, #f59e0b);
+  background: var(--sev-medium-soft, rgba(255, 210, 63, .14));
+  border-color: color-mix(in srgb, var(--sev-medium, #ffd23f) 45%, transparent);
+  color: var(--sev-medium, #ffd23f);
 }
 .pgb .tag-sev-low {
-  background: var(--sev-low-soft, rgba(96, 165, 250, .14));
-  border-color: color-mix(in srgb, var(--sev-low, #60a5fa) 45%, transparent);
-  color: var(--sev-low, #60a5fa);
+  background: var(--sev-low-soft, rgba(109, 75, 216, .14));
+  border-color: color-mix(in srgb, var(--sev-low, #6d4bd8) 45%, transparent);
+  color: var(--sev-low, #6d4bd8);
 }
 .pgb .state-chip {
   border: 1px solid var(--panghusec-line);
@@ -455,7 +455,7 @@ html[data-theme='dark'] .pgb {
 }
 .pgb .state-chip:hover { border-color: var(--panghusec-shield); color: var(--panghusec-text); }
 
-/* ---- 表格：表头盾牌蓝软底、行 hover、发丝线 ---- */
+/* ---- 表格：表头软底、行 hover、发丝线 ---- */
 .pgb .table th {
   background: color-mix(in srgb, var(--panghusec-shield) 10%, var(--panghusec-surface));
   color: var(--panghusec-text-2);
@@ -469,7 +469,7 @@ html[data-theme='dark'] .pgb {
 .pgb .kv dt, .pgb .kv dd { border-bottom-color: var(--panghusec-line-2); }
 .pgb .kv dt { color: var(--panghusec-text-3); }
 
-/* ---- 列表选中态：盾牌蓝软底 + 橙色指示条（webshell/c2/api-docs/skills） ---- */
+/* ---- 列表选中态（webshell/c2/api-docs/skills，方向 F 段覆盖） ---- */
 .pgb .ws3-conn-item, .pgb .c2s-item, .pgb-api-docs .ad3-op {
   border-bottom-color: var(--panghusec-line-2);
   border-radius: var(--radius, 10px);
@@ -502,7 +502,7 @@ html[data-theme='dark'] .pgb {
 .pgb .hitl-actions .btn { min-height: 40px; }
 .pgb-security .grid > * + * { border-top-color: var(--panghusec-line-2); }
 
-/* ---- settings：分区导航海军蓝面 + 选中橙条 ---- */
+/* ---- settings：分区导航（方向 F 段覆盖） ---- */
 .pgb-settings .settings-nav-card {
   background: color-mix(in srgb, var(--panghusec-shield) 8%, var(--panghusec-surface));
   border: 1px solid var(--panghusec-line-2);
@@ -516,12 +516,12 @@ html[data-theme='dark'] .pgb {
 .pgb-settings .settings-nav-item.active .nav-label { color: var(--panghusec-text); }
 .pgb-settings .settings-nav-item .nav-dot { color: var(--panghusec-accent); }
 .pgb-settings .pgb-yaml {
-  background: var(--code-bg, #0a1f44);
-  color: var(--code-text, #dbe6fb);
+  background: var(--code-bg, #1c1b17);
+  color: var(--code-text, #fffdf8);
   border: 1px solid var(--panghusec-line-2);
 }
 
-/* ---- mcp 趋势柱：盾牌蓝→橙渐变 ---- */
+/* ---- mcp 趋势柱（方向 F 段改墨柱） ---- */
 .pgb-mcp .pgb-bar {
   background: linear-gradient(180deg, var(--panghusec-accent-2), var(--panghusec-shield));
 }
@@ -571,4 +571,368 @@ html[data-theme='dark'] .pgb {
   .pgb .table th:first-child, .pgb .table td:first-child { padding-left: var(--sp-4); }
   .pgb .table th:last-child, .pgb .table td:last-child { padding-right: var(--sp-4); }
   .pgb .rp-filter .select, .pgb .rp-filter .input { min-height: 44px; }
+}
+
+/* ============================================================
+   方向 F Bento 卡片指挥风（覆盖上方历次版式的皮肤，排布沿用）
+   卡片/列表/表单/开关/分段控件/设置导航：大圆角 26、胶囊分段、
+   语义软底标签、暖 hover；统计带改语义瓷砖。
+   ============================================================ */
+.pgb {
+  --tile-ink-bg: #1c1b17;    --tile-ink-text: #fffdf8;
+  --tile-ink-sub: #d8d2bf;   --tile-ink-accent: #ffd23f;
+  --tile-coral-bg: #ffe3d9;  --tile-coral-text: #7a2410;  --tile-coral-accent: #b3270e;
+  --tile-mint-bg: #d7f0e6;   --tile-mint-text: #0c4a34;   --tile-mint-accent: #0a6b4f;
+  --tile-violet-bg: #e6e0ff; --tile-violet-text: #35206e; --tile-violet-accent: #5b3bc4;
+  --tile-yellow-bg: #fdf0bd; --tile-yellow-text: #6b5200; --tile-yellow-accent: #7a5c00;
+  --tile-warm: #f7f4ec;
+  --tile-line: #e7e2d4;
+  --tile-shadow: 0 10px 30px rgba(60, 50, 20, .06);
+  min-width: 0;
+}
+html[data-theme='dark'] .pgb {
+  /* 深色：墨块翻成黄块墨字，其余语义块压深、文字提亮 */
+  --tile-ink-bg: #ffd23f;    --tile-ink-text: #1c1b17;
+  --tile-ink-sub: #4a3f00;   --tile-ink-accent: #1c1b17;
+  --tile-coral-bg: #4a2015;  --tile-coral-text: #ffd9cc;  --tile-coral-accent: #ff9a7a;
+  --tile-mint-bg: #0e3527;   --tile-mint-text: #c9f0dd;   --tile-mint-accent: #5fd3a5;
+  --tile-violet-bg: #2c1e5e; --tile-violet-text: #e6e0ff; --tile-violet-accent: #b7a6ff;
+  --tile-yellow-bg: #453a08; --tile-yellow-text: #fdf0bd; --tile-yellow-accent: #ffd23f;
+  --tile-warm: var(--surface-2);
+  --tile-line: var(--hairline);
+  --tile-shadow: var(--shadow-sm);
+}
+
+/* ---- 卡片：奶油面 + 大圆角 26 + 暖影 ---- */
+.pgb .card {
+  background: var(--surface);
+  border: 1px solid var(--tile-line);
+  border-radius: 26px;
+  box-shadow: var(--tile-shadow);
+  min-width: 0;
+}
+.pgb .card-head { border-bottom: 1px solid var(--tile-line); }
+.pgb .card-head h2, .pgb .card-head h3, .pgb .card-head h4 {
+  color: var(--text); font-weight: 800; letter-spacing: -.01em;
+}
+.pgb .pgb-sec, .pgb .pgb-subsec { border-top-color: var(--tile-line); }
+.pgb .pgb-result { border-top-color: var(--tile-line); border-radius: 16px; }
+.pgb .pgb-result:hover { background: var(--tile-warm); }
+.pgb .empty.ph-empty {
+  background: var(--tile-warm); border: 1px dashed var(--tile-line);
+  border-radius: 26px; color: var(--text-2);
+}
+.pgb .card .empty.ph-empty { background: transparent; border: 0; }
+.pgb .alert { border-radius: 20px; }
+.pgb .modal, .pgb .drawer { border-radius: 26px; }
+
+/* ---- 统计带：Bento 语义瓷砖（轮换软底，大数字） ---- */
+.pgb .grid-stats, .pgb .stats-grid {
+  border-bottom: 0; padding: 0; margin-bottom: 22px;
+  gap: 14px;
+}
+.pgb .stats-grid {
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+}
+.pgb .stats-grid > .stat + .stat { border-left: 0; padding-left: 18px; }
+.pgb .stat {
+  border: 1px solid transparent; border-radius: 22px;
+  background: var(--tile-warm); padding: 18px;
+  min-width: 0; box-shadow: none;
+}
+.pgb .stat::before { content: none; }
+.pgb .grid-stats > .stat:nth-child(4n+1),
+.pgb .stats-grid > .stat:nth-child(4n+1) { background: var(--tile-yellow-bg); color: var(--tile-yellow-text); }
+.pgb .grid-stats > .stat:nth-child(4n+2),
+.pgb .stats-grid > .stat:nth-child(4n+2) { background: var(--tile-mint-bg); color: var(--tile-mint-text); }
+.pgb .grid-stats > .stat:nth-child(4n+3),
+.pgb .stats-grid > .stat:nth-child(4n+3) { background: var(--tile-violet-bg); color: var(--tile-violet-text); }
+.pgb .grid-stats > .stat:nth-child(4n),
+.pgb .stats-grid > .stat:nth-child(4n) { background: var(--tile-coral-bg); color: var(--tile-coral-text); }
+.pgb .stat-label {
+  color: inherit; font-size: 12px; font-weight: 750; letter-spacing: .05em;
+  display: flex; align-items: center; gap: 7px;
+}
+.pgb .stat-mark {
+  background: color-mix(in srgb, var(--surface) 55%, transparent);
+  color: inherit; border-radius: 8px;
+}
+.pgb .stat-value {
+  display: block; margin-top: 6px;
+  font-size: clamp(28px, 3vw, 38px); font-weight: 850;
+  letter-spacing: -.03em; line-height: 1.05; color: inherit;
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.pgb .stat-sub { color: inherit; font-size: 12px; font-weight: 600; }
+
+/* ---- 筛选栏 / 工具栏：暖底面板 + 胶囊控件 ---- */
+.pgb .toolbar, .pgb .pgb-filters {
+  background: var(--tile-warm);
+  border: 1px solid var(--tile-line);
+  border-radius: 22px;
+  padding: 12px 14px;
+  min-width: 0;
+}
+.pgb .rp-filter-band .toolbar {
+  background: transparent; border: 0; border-radius: 0; padding: 0;
+}
+.pgb .toolbar .input, .pgb .toolbar .select,
+.pgb .pgb-filters .input, .pgb .pgb-filters .select,
+.pgb .search-input .input, .pgb .card-head .select {
+  background: var(--surface); border: 1px solid var(--tile-line);
+  color: var(--text); border-radius: var(--radius-pill);
+  min-height: 40px; min-width: 0;
+}
+.pgb .search-input { min-width: 0; }
+.pgb .toolbar .btn, .pgb .card-head .btn, .pgb .dt-tool-btn {
+  border-radius: var(--radius-pill); min-height: 40px; font-weight: 700;
+}
+.pgb .toolbar .btn:not(.btn-primary):not(.btn-danger):not(.btn-text),
+.pgb .card-head .btn:not(.btn-primary):not(.btn-danger):not(.btn-text),
+.pgb .dt-tool-btn {
+  background: var(--surface); border: 1px solid var(--tile-line);
+  color: var(--text-2);
+}
+.pgb .toolbar .btn:not(.btn-primary):not(.btn-danger):not(.btn-text):hover:not(:disabled),
+.pgb .card-head .btn:not(.btn-primary):not(.btn-danger):not(.btn-text):hover:not(:disabled),
+.pgb .dt-tool-btn:hover {
+  background: var(--tile-yellow-bg); border-color: transparent;
+  color: var(--tile-yellow-text);
+}
+.pgb .btn-primary {
+  background: var(--tile-ink-bg); border-color: transparent;
+  color: var(--tile-ink-accent); border-radius: var(--radius-pill);
+  font-weight: 750; box-shadow: none;
+}
+.pgb .btn-primary:hover:not(:disabled) {
+  background: var(--tile-ink-bg); color: var(--tile-ink-accent);
+  filter: none; transform: translateY(-1px); box-shadow: var(--tile-shadow);
+}
+.pgb .btn-primary:active:not(:disabled) { filter: none; transform: none; }
+.pgb .btn-primary:disabled { box-shadow: none; filter: none; opacity: .5; }
+.pgb .btn-danger { border-radius: var(--radius-pill); font-weight: 750; }
+.pgb .btn-text { border-radius: var(--radius-pill); }
+
+/* ---- 表单：暖底大圆角 + 墨色焦点环 ---- */
+.pgb .input, .pgb .select, .pgb .textarea {
+  background: var(--tile-warm); border: 1px solid var(--tile-line);
+  color: var(--text); border-radius: 16px; min-width: 0;
+}
+.pgb .select { border-radius: var(--radius-pill); }
+.pgb .textarea { border-radius: 18px; }
+.pgb .input:focus, .pgb .select:focus, .pgb .textarea:focus,
+.pgb .toolbar .input:focus, .pgb .toolbar .select:focus,
+.pgb .pgb-filters .input:focus, .pgb .pgb-filters .select:focus,
+.pgb .search-input .input:focus, .pgb .card-head .select:focus {
+  background: var(--surface); border-color: var(--text);
+  box-shadow: 0 0 0 3px var(--tile-yellow-bg); outline: none;
+}
+.pgb .field-label { font-weight: 750; color: var(--text); }
+.pgb .field-hint, .pgb .muted, .pgb .meta { color: var(--text-2); }
+.pgb .check-row input[type='checkbox'],
+.pgb .check-row input[type='radio'] { accent-color: #1c1b17; }
+html[data-theme='dark'] .pgb .check-row input[type='checkbox'],
+html[data-theme='dark'] .pgb .check-row input[type='radio'] { accent-color: #ffd23f; }
+
+/* ---- 开关：墨轨黄钮 ---- */
+.pgb .switch {
+  width: 44px; height: 26px; border-radius: var(--radius-pill);
+  background: var(--surface-active);
+  border: 1px solid var(--tile-line);
+}
+.pgb .switch::after {
+  top: 2px; left: 3px; width: 20px; height: 20px;
+  background: var(--surface); box-shadow: var(--tile-shadow);
+}
+.pgb .switch.on { background: var(--tile-ink-bg); border-color: transparent; }
+.pgb .switch.on::after {
+  transform: translateX(17px); background: var(--tile-ink-accent);
+}
+.pgb .switch:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* ---- 分段控件（页签）：暖底胶囊槽 + 奶油选中 ---- */
+.pgb .tabs {
+  display: inline-flex; max-width: 100%; gap: 3px; padding: 4px;
+  border: 1px solid transparent; border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  overflow-x: auto; scrollbar-width: none;
+}
+.pgb .tabs::-webkit-scrollbar { display: none; }
+.pgb .tab {
+  min-height: 38px; padding: 7px 18px; border: 0;
+  border-radius: var(--radius-pill);
+  color: var(--text-2); font-weight: 650; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 7px;
+}
+.pgb .tab:hover { background: var(--surface); color: var(--text); }
+.pgb .tab.active {
+  background: var(--surface); color: var(--text); font-weight: 800;
+  box-shadow: 0 3px 10px rgba(60, 50, 20, .14);
+}
+html[data-theme='dark'] .pgb .tab.active { box-shadow: var(--shadow-sm); }
+.pgb .tab-count {
+  background: var(--tile-warm); color: var(--text-2);
+  border-radius: var(--radius-pill); font-weight: 750;
+}
+.pgb .tab.active .tab-count {
+  background: var(--tile-yellow-bg); color: var(--tile-yellow-text);
+}
+.pgb .ph3-view-tab { border-radius: var(--radius-pill); font-weight: 650; }
+.pgb .ph3-chip {
+  background: var(--tile-yellow-bg); color: var(--tile-yellow-text);
+  border: 1px solid transparent; border-radius: var(--radius-pill);
+  font-weight: 700;
+}
+
+/* ---- 标签：语义软底胶囊 ---- */
+.pgb .tag {
+  border: 1px solid transparent; border-radius: var(--radius-pill);
+  font-weight: 750; min-height: 24px; padding: 3px 11px;
+}
+.pgb .tag-brand, .pgb .tag-info {
+  background: var(--tile-violet-bg); color: var(--tile-violet-text);
+}
+.pgb .tag-success, .pgb .tag-sev-low {
+  background: var(--tile-mint-bg); color: var(--tile-mint-text);
+}
+.pgb .tag-warning, .pgb .tag-sev-high, .pgb .tag-sev-medium {
+  background: var(--tile-yellow-bg); color: var(--tile-yellow-text);
+}
+.pgb .tag-danger, .pgb .tag-sev-critical {
+  background: var(--tile-coral-bg); color: var(--tile-coral-text);
+}
+.pgb .tag-sev-info {
+  background: var(--tile-warm); color: var(--text-2);
+}
+.pgb .state-chip {
+  border: 1px solid var(--tile-line); background: var(--surface);
+  color: var(--text-2); border-radius: var(--radius-pill);
+  min-height: 36px; padding: 5px 14px; font-weight: 650;
+}
+.pgb .state-chip:hover {
+  background: var(--tile-yellow-bg); border-color: transparent;
+  color: var(--tile-yellow-text);
+}
+.pgb .state-chip.active, .pgb .state-chip[aria-pressed='true'] {
+  background: var(--tile-ink-bg); border-color: transparent;
+  color: var(--tile-ink-accent);
+}
+
+/* ---- 表格：暖表头 + 暖 hover ---- */
+.pgb .table-wrap { border-radius: 18px; overflow-x: auto; min-width: 0; }
+.pgb .table th {
+  background: var(--tile-warm); color: var(--text-2);
+  border-bottom: 1px solid var(--tile-line);
+  font-weight: 750; letter-spacing: .08em;
+}
+.pgb .table td { border-bottom-color: var(--tile-line); color: var(--text); }
+.pgb .table tbody tr:hover td { background: var(--tile-warm); }
+.pgb .table tbody tr.dt-selected td { background: var(--tile-yellow-bg); }
+.pgb .table .row-actions .btn-text { border-radius: var(--radius-pill); }
+.pgb .kv dt { color: var(--text-2); font-weight: 650; }
+.pgb .kv dt, .pgb .kv dd { border-bottom-color: var(--tile-line); }
+.pgb .pagination .btn, .pgb .pagination .select {
+  border-radius: var(--radius-pill); min-height: 38px;
+}
+.pgb .progress { border-radius: var(--radius-pill); overflow: hidden; background: var(--tile-warm); }
+.pgb .progress > div { background: var(--tile-ink-bg); border-radius: var(--radius-pill); }
+
+/* ---- 列表选中态：黄软底 + 墨指示条（webshell/c2/api-docs/skills） ---- */
+.pgb .ws3-conn-item, .pgb .c2s-item, .pgb-api-docs .ad3-op {
+  border-bottom-color: transparent; border-radius: 16px; min-height: 48px;
+}
+.pgb .ws3-conn-item:hover, .pgb .c2s-item:hover,
+.pgb-api-docs .ad3-op:hover, .pgb-api-docs .pgb-op-group:hover {
+  background: var(--tile-warm);
+}
+.pgb .ws3-conn-item.active, .pgb .c2s-item.active,
+.pgb-api-docs .ad3-op.active, .pgb-skills .pgb-file-active {
+  background: var(--tile-yellow-bg);
+  box-shadow: inset 4px 0 0 var(--tile-ink-bg);
+  color: var(--tile-yellow-text);
+  font-weight: 750;
+}
+.pgb-api-docs .pgb-op-group { border-radius: 14px; }
+.pgb .ws3-layout > .card:first-child,
+.pgb .c2s-layout > .card:first-child,
+.pgb-api-docs .ad3-layout > .card:first-child { border-right-color: var(--tile-line); }
+.pgb-plugin-hub .pgb-workspace-frame {
+  border: 1px solid var(--tile-line); border-radius: 22px;
+}
+
+/* ---- security：审批卡珊瑚软底 ---- */
+.pgb-security .hitl-card {
+  background: var(--tile-coral-bg);
+  border: 1px solid transparent;
+  border-left: 4px solid var(--tile-coral-accent);
+  border-radius: 22px; padding: 18px 20px;
+  color: var(--tile-coral-text);
+}
+.pgb-security .hitl-card .input,
+.pgb-security .hitl-card .textarea { background: var(--surface); }
+.pgb .hitl-actions .btn { min-height: 42px; border-radius: var(--radius-pill); }
+.pgb-security .grid > * + * { border-top-color: var(--tile-line); }
+
+/* ---- settings：奶油导航面板 + 墨色选中 ---- */
+.pgb-settings .settings-nav-card {
+  background: var(--surface);
+  border: 1px solid var(--tile-line);
+  border-radius: 26px; padding: 10px;
+  box-shadow: var(--tile-shadow);
+}
+.pgb-settings .settings-nav-item {
+  min-height: 48px; padding: 8px 14px;
+  border-radius: 16px; color: var(--text-2);
+}
+.pgb-settings .settings-nav-item:hover { background: var(--tile-warm); color: var(--text); }
+.pgb-settings .settings-nav-item.active {
+  background: var(--tile-ink-bg); box-shadow: none;
+}
+.pgb-settings .settings-nav-item .nav-label { font-weight: 650; }
+.pgb-settings .settings-nav-item.active .nav-label {
+  color: var(--tile-ink-text); font-weight: 800;
+}
+.pgb-settings .settings-nav-item .muted { color: var(--text-2); }
+.pgb-settings .settings-nav-item.active .muted { color: var(--tile-ink-sub); }
+.pgb-settings .settings-nav-item .nav-dot { color: var(--tile-yellow-accent); }
+.pgb-settings .settings-nav-item.active .nav-dot { color: var(--tile-ink-accent); }
+.pgb-settings .settings-layout > div .card:not(.stat):not(.pgb-result):not(.pgb-flex-card)
+  + .card:not(.stat):not(.pgb-result):not(.pgb-flex-card) {
+  border-top-color: var(--tile-line);
+}
+.pgb-settings .pgb-yaml {
+  background: var(--code-bg, #1c1b17); color: var(--code-text, #fffdf8);
+  border: 1px solid transparent; border-radius: 18px;
+}
+
+/* ---- mcp 趋势柱：墨柱（失败/拦截段由行内语义色叠加） ---- */
+.pgb-mcp .pgb-bar {
+  background: var(--tile-ink-bg);
+  border-radius: 8px 8px 3px 3px;
+}
+
+/* ---- 移动端：命中区与防溢出 ---- */
+@media (max-width: 860px) {
+  .pgb .card { border-radius: 22px; }
+  .pgb .toolbar, .pgb .pgb-filters { border-radius: 20px; padding: 10px; }
+  .pgb .toolbar .input, .pgb .toolbar .select,
+  .pgb .pgb-filters .input, .pgb .pgb-filters .select,
+  .pgb .search-input .input, .pgb .card-head .select,
+  .pgb .input, .pgb .select { min-height: 44px; }
+  .pgb .toolbar .btn, .pgb .card-head .btn, .pgb .dt-tool-btn,
+  .pgb .state-chip, .pgb .hitl-actions .btn, .pgb .tab { min-height: 44px; }
+  .pgb .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .pgb .grid-stats { gap: 10px; }
+  .pgb .stat { padding: 14px; border-radius: 20px; }
+  .pgb .stat-value { font-size: 28px; }
+  .pgb-settings .settings-nav-card { border-radius: 22px; }
+}
+@media (max-width: 640px) {
+  .pgb .form-grid { grid-template-columns: minmax(0, 1fr); }
+  .pgb .tabs { display: flex; width: 100%; }
+  .pgb .tab { flex: 1 0 auto; justify-content: center; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pgb .btn-primary { transition: none; }
+  .pgb .btn-primary:hover:not(:disabled) { transform: none; }
 }
