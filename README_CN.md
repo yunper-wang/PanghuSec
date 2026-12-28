@@ -141,10 +141,17 @@ npm run build
 ### Docker Compose
 
 ```bash
-cp .env.example .env
-docker compose up -d --build
-docker compose logs -f panghusec
+docker compose pull && docker compose up -d   # 拉已发布 slim 镜像，不本地构建
+docker compose logs panghusec | grep -A1 'Initial admin'
 ```
+
+然后打开 **https://127.0.0.1:8080/**，用日志里打印的初始密码以 `admin` 登录。
+默认是自签名证书，浏览器会先报隐私警告：点**高级 → 继续前往 127.0.0.1** 一次，
+否则登录请求会被证书拦截。若 `docker compose` 不识别（没装 Compose 插件，
+Colima 常见），装一下（macOS：`brew install docker-compose`）并用
+`docker-compose` 代替 `docker compose`。要在能力市场一键安装容器插件，
+还需给容器挂 Docker socket：在 `docker-compose.override.yml` 的
+`volumes:` 下加 `- /var/run/docker.sock:/var/run/docker.sock` 后重启。
 
 compose 默认使用已发布的 `slim` 镜像（`ghcr.io/yunper-wang/panghusec:slim`）；`docker compose up -d --build` 改为本地构建，`PANGHU_DOCKER_TARGET=kali` 选择全量工具本地构建（kali 预构建镜像尚未发布）。若使用其它预构建镜像，请在 `.env` 中设置 `PANGHU_IMAGE` 后执行 `docker compose pull && docker compose up -d`。默认数据持久化在 `./docker-data/`；由反向代理终止 TLS 时设置 `PANGHU_HTTP=true`。
 

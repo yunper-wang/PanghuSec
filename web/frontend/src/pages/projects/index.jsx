@@ -85,7 +85,7 @@ function ProjectForm({ project, onClose, onSaved }) {
           </Button>
         </>
       )}>
-      <p className="muted small" style={{ marginTop: 0 }}>
+      <p className="muted small" style={{ marginTop: 0, marginBottom: 16 }}>
         {editing ? '修改项目名称与描述' : '创建后可绑定对话，跨会话共享事实黑板'}
       </p>
       <Field label="项目名称" required error={nameError} htmlFor="project-name"

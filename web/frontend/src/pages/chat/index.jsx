@@ -997,7 +997,7 @@ export default function ChatPage() {
     }).filter(o => o.value)
   ];
   const channelOptions = [
-    { value: '', label: defaultChannel ? `通道：跟随默认（${defaultChannel}）` : '通道：跟随默认' },
+    { value: '', label: defaultChannel ? `通道：${defaultChannel}（默认）` : '通道：默认' },
     ...channels
   ];
 

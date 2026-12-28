@@ -1185,7 +1185,7 @@ button.row-line:hover { background: var(--surface-2); }
   .chat-page { height: auto; min-height: 0; }
   .chat-layout { grid-template-columns: minmax(0, 1fr); }
   .chat-sessions { border-right: 0; border-bottom: 1px solid var(--hairline-2); padding: 0 0 14px; margin-bottom: 14px; }
-  .chat-sess-list { max-height: 300px; flex: none; }
+  .chat-sess-list { max-height: 180px; flex: none; }
   .chat-thread { padding-left: 0; }
   .chat-scroll { max-height: 56dvh; }
   .msg-user-bubble { max-width: 92%; }
@@ -1604,4 +1604,80 @@ html[data-theme='dark'] .ph3-view-tab.active { background: var(--shield); }
   .ph3-chip { min-height: 36px; }
   .ph3-chip button { width: 32px; height: 32px; }
   .ph3-chip-clear { min-height: 40px; }
+}
+
+/* ============================================================
+   2026-12-28 全站布局审计修复：页头去重压缩、筛选带单行、
+   移动顶栏减负、表格滚动可感知。证据：21 页桌面/390 量测，
+   页头面板+顶栏面包屑+上下文面板三处重复标题占首屏，
+   资产页移动筛选堆 6 行把数据挤出首屏。
+   ============================================================ */
+.page-head.ph-head { margin-bottom: var(--sp-4); padding: 14px 18px 0 22px; }
+.ph-head-main { padding-bottom: 12px; }
+.page-head.ph-head h1 { font-size: 22px; }
+.page-head.ph-head .page-desc { margin-top: 4px; line-height: 1.5; }
+.ph-head-stat { padding: 8px 18px 9px 0; margin-right: 18px; }
+.table-wrap { scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+@media (max-width: 900px) {
+  /* 页头只留标题+动作：描述与眉题在移动端是纯占高 */
+  .page-head.ph-head .page-desc, .page-head.ph-head .ph-eyebrow { display: none; }
+  .page-head.ph-head { padding: 12px 14px 0 18px; margin-bottom: var(--sp-3); }
+  .page-head.ph-head h1 { font-size: 20px; }
+  /* 筛选/工具栏单行横滚，不再堆行挤掉数据 */
+  .toolbar { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+  .toolbar::-webkit-scrollbar { display: none; }
+  .toolbar > * { flex: none; }
+  .toolbar .search-input { flex: 1 0 190px; }
+  .toolbar .spacer { display: none; }
+  /* 顶栏减负：主题/分隔/用户名在移动端让位搜索与新建 */
+  .ph-topbar .topbar-divider, .ph-topbar .user-chip-name,
+  .ph-topbar .user-chip-caret { display: none; }
+  .empty.ph-empty { padding: 28px var(--sp-4) 32px; }
+  .empty-orbit { width: 64px; height: 64px; }
+  /* 设置分区导航横滚可感知 */
+  .settings-nav-card { overflow-x: auto; scrollbar-width: none; }
+  .settings-nav-card::-webkit-scrollbar { display: none; }
+}
+
+/* ============================================================
+   2026-12-28 长官排查报告补修（21 页 × 8 视口实测）
+   ============================================================ */
+/* 1.3 表格窄屏横滚而非压扁；标签不竖排 */
+.table-wrap > .table { min-width: 720px; }
+.table .tag { white-space: nowrap; }
+/* 3.2 橙字标签对比度：accent #c2410c on accent-soft #fdeeda = 4.54:1 AA */
+.tag-accent { color: var(--accent, #c2410c); }
+/* 2.3 行内删除降权重：平时弱化，悬停/聚焦才显危险色 */
+.table .row-actions .btn-text.danger { color: var(--text-3); }
+.table .row-actions .btn-text.danger:hover:not(:disabled),
+.table .row-actions .btn-text.danger:focus-visible { color: var(--danger); }
+/* 2.6 命令面板列表底部留白，不被 footer 遮 */
+.palette-list { padding-bottom: 20px; scroll-padding-bottom: 20px; }
+/* 1.10 复选框触控区 ≥28px（视觉框不变，命中区扩大） */
+.dt-check { width: 20px; height: 20px; }
+.table .check-col { width: 44px; }
+.table td.check-col, .table th.check-col { padding-inline: 10px; }
+@media (max-width: 900px) {
+  /* 1.2 卡片标题不被挤没：允许换行，标题保底宽 */
+  .card-head { flex-wrap: wrap; row-gap: 8px; }
+  .card-head h3 { flex: 1 1 140px; min-width: 120px; }
+  /* 1.6 KPI 移动两列紧凑，不再单列占满首屏 */
+  .grid-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--sp-4); }
+  .grid-stats .stat { padding-right: 0; }
+  /* 1.7 Toast 避开移动顶栏 */
+  .toast-stack { top: 72px; left: 16px; right: 16px; max-width: none; }
+  /* 1.4 设置分区导航横滚可感知：右侧渐隐 + 露出下一项 */
+  .settings-layout nav {
+    -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent);
+    mask-image: linear-gradient(90deg, #000 88%, transparent);
+  }
+  /* 2.4 资产等筛选区移动单行横滚已由 toolbar 承担；
+     第二行操作栏同样收紧，首屏留给列表 */
+  .toolbar { margin-bottom: var(--sp-2); }
+  /* 1.5 对话通道下拉移动不截断：允许占满一行 */
+  .chat-pills .pill-select, .chat-console-bar .pill-select { max-width: 100%; }
+}
+@media (max-width: 640px) {
+  .grid-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat-value { font-size: 22px; }
 }
