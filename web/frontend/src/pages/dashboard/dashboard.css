@@ -1,5 +1,8 @@
-/* PanghuSec 仪表盘 · 世界级改版（小样 dashboard-design-v26）
-   KPI 大数字+微图 → 待处置瓷砖 → 左 2/3 + 右 1/3 → 底行三卡。
+/* PanghuSec 仪表盘 · 世界级改版（小样 dashboard-design-v24）
+   页头（24px 标题+副标题，右分段控件位）→ KPI 4 列 → 主网格 2fr/1fr
+   两行（左热力/最近漏洞，右气泡/待处置队列）→ 底行三栏
+   1.1fr/1.35fr/.9fr（环排行/桑基/能力健康）→ 次级 2fr/1fr 网格。
+   卡片圆角 18、padding 14/20、网格 gap 16、分区距 12，一屏紧凑呼吸。
    图型只用环形/点阵/进度环/热力矩阵/气泡/桑基/评分环，无折线/柱状/条形。
    浅色系主色 #175cd3 / #0e9384；深色经 html[data-theme='dark'] 适配，
    表面/文字/发丝线取全局令牌，图表色在 index.jsx palette 同步切换。 */
@@ -16,11 +19,11 @@
   --ph-shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .04);
   --ph-shadow-hover: 0 1px 2px rgba(16, 24, 40, .05), 0 8px 24px -16px rgba(16, 24, 40, .18);
   width: 100%;
-  max-width: 1440px;
+  max-width: 1560px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
   color: var(--text, var(--ph-ink));
   font-variant-numeric: tabular-nums;
 }
@@ -39,9 +42,9 @@
 .ph-dash * { box-sizing: border-box; }
 
 /* ============ 页头 ============ */
-.ph-dash-head { padding: 4px 2px 0; }
+.ph-dash-head { padding: 2px 2px 0; }
 .ph-dash-title {
-  display: flex; align-items: baseline; gap: 8px 16px; flex-wrap: wrap;
+  display: flex; align-items: center; gap: 4px 16px; flex-wrap: wrap;
 }
 .ph-dash-title h1 {
   margin: 0; font-size: 24px; font-weight: 700;
@@ -62,20 +65,26 @@
 .ph-dash-actions {
   display: flex; gap: 10px; align-items: center;
   margin-left: auto; align-self: center; flex-wrap: wrap;
+  background: var(--surface-2, #f2f4f7);
+  border: 1px solid var(--ph-line); border-radius: 10px; padding: 3px 3px 3px 14px;
 }
-.ph-dash-actions .btn { min-height: 40px; border-radius: 10px; }
+.ph-dash-actions .btn {
+  min-height: 34px; border-radius: 7px;
+  background: var(--ph-card); color: var(--ph-ink);
+  box-shadow: 0 1px 3px rgba(16, 24, 40, .12);
+}
 
 /* ============ KPI 大数字 + 微图 ============ */
 .ph-kpis {
   display: grid; gap: 16px;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .ph-kpi {
   overflow: hidden; min-width: 0; cursor: pointer;
   background: var(--ph-card);
   border: 1px solid var(--ph-line);
   border-radius: 18px;
-  padding: 14px 18px 12px;
+  padding: 12px 20px 11px;
   box-shadow: var(--ph-shadow);
   transition: box-shadow .2s ease, transform .2s ease;
 }
@@ -94,7 +103,7 @@
 .ph-sev-chip:focus-visible,
 .ph-ring-name:focus-visible,
 .ph-sys-row:focus-visible,
-.ph-attn-tile:focus-visible,
+.ph-q:focus-visible,
 .ph-cap-grid .cap-row:focus-visible {
   outline: 2px solid var(--ph-blue); outline-offset: 2px;
 }
@@ -104,7 +113,7 @@
 }
 .ph-kpi-main { min-width: 0; flex: 1 1 auto; }
 .ph-kpi-num {
-  font-size: 32px; font-weight: 700; line-height: 1.05;
+  font-size: 30px; font-weight: 700; line-height: 1.05;
   letter-spacing: -.035em; color: var(--ph-ink);
   overflow-wrap: anywhere;
 }
@@ -147,54 +156,56 @@
   font-size: 11px; font-weight: 650; color: var(--ph-blue);
 }
 
-/* ============ 待你处置瓷砖 ============ */
-.ph-attn-head {
-  display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
-  margin: 2px 2px 12px;
+/* ============ 待你处置：右窄列优先处置队列（v24） ============ */
+.ph-queue-pill {
+  font-size: 11.5px; font-weight: 600; padding: 3px 10px;
+  border-radius: 999px; white-space: nowrap;
+  background: color-mix(in srgb, var(--danger, #d92d20) 10%, transparent);
+  color: var(--danger, #b42318);
 }
-.ph-attn-head h2 {
-  margin: 0; font-size: 15px; font-weight: 650;
-  letter-spacing: -.01em; color: var(--ph-ink);
+.ph-queue { display: flex; flex-direction: column; }
+.ph-q {
+  display: flex; gap: 12px; align-items: center; width: 100%;
+  padding: 7px 10px; margin: 0 -10px;
+  border: 0; border-radius: 12px; background: none;
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+  transition: background .15s ease;
 }
-.ph-attn-head .hint { font-size: 12px; color: var(--ph-faint); }
-.ph-attn-grid {
-  display: grid; gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 248px), 1fr));
+.ph-q + .ph-q { border-top: 1px solid var(--ph-line); border-radius: 0; }
+.ph-q:hover { background: var(--surface-2, #f9fafb); }
+.ph-q-sev {
+  width: 28px; height: 28px; border-radius: 9px; flex: none;
+  display: grid; place-items: center;
+  font-size: 12px; font-weight: 700;
 }
-.ph-attn-tile {
-  position: relative;
-  display: flex; align-items: center; gap: 12px;
-  min-height: 64px; padding: 14px 16px;
-  border: 1px solid var(--ph-line); border-radius: 16px;
-  background: var(--ph-card); color: inherit; font: inherit;
-  text-align: left; cursor: pointer; box-shadow: var(--ph-shadow);
-  transition: box-shadow .2s ease, transform .2s ease;
+.ph-q-sev.sev-r { background: #fef3f2; color: #b42318; }
+.ph-q-sev.sev-o { background: #fffaeb; color: #b54708; }
+.ph-q-sev.sev-y { background: #fefbe8; color: #a15c07; }
+.ph-q-sev.sev-b { background: #eff4ff; color: #175cd3; }
+:root[data-theme='dark'] .ph-q-sev.sev-r { background: rgba(217, 45, 32, .18); color: #f97066; }
+:root[data-theme='dark'] .ph-q-sev.sev-o { background: rgba(220, 104, 3, .18); color: #f79009; }
+:root[data-theme='dark'] .ph-q-sev.sev-y { background: rgba(234, 170, 8, .16); color: #fac515; }
+:root[data-theme='dark'] .ph-q-sev.sev-b { background: rgba(23, 92, 211, .22); color: #84b8f9; }
+.ph-q-body { flex: 1; min-width: 0; }
+.ph-q-body b {
+  display: block; font-size: 13px; font-weight: 600; line-height: 1.35;
+  letter-spacing: -.005em; color: var(--ph-ink);
 }
-.ph-attn-tile::before {
-  content: ''; position: absolute; inset: 14px auto 14px 0; width: 3px;
-  border-radius: 0 3px 3px 0; background: var(--ph-tile-dot, #f79009);
+.ph-q-body span {
+  display: block; font-size: 12px; line-height: 1.4; color: var(--ph-mut);
 }
-.ph-attn-tile:hover { box-shadow: var(--ph-shadow-hover); transform: translateY(-1px); }
-.ph-attn-num {
-  font-size: 28px; font-weight: 700; line-height: 1;
-  min-width: 38px; text-align: right; flex: none; letter-spacing: -.02em;
+.ph-q-side {
+  margin-left: auto; flex: none; padding-left: 10px; text-align: right;
 }
-.ph-attn-body { flex: 1; min-width: 0; }
-.ph-attn-body b {
-  display: block; font-size: 13.5px; font-weight: 650;
-  color: var(--ph-ink); word-break: keep-all;
-}
-.ph-attn-body span {
-  display: block; margin-top: 3px; font-size: 12px; color: var(--ph-mut);
-}
-.ph-attn-go {
-  flex: none; display: inline-flex; align-items: center; gap: 4px;
-  font-size: 12px; font-weight: 600; color: var(--ph-blue); white-space: nowrap;
+.ph-q-side > b { display: block; font-size: 16px; font-weight: 700; line-height: 1.2; }
+.ph-q-go {
+  display: inline-flex; align-items: center; gap: 3px;
+  font-size: 11.5px; font-weight: 600; color: var(--ph-blue); white-space: nowrap;
 }
 .ph-attn-calm {
   display: flex; align-items: center; gap: 12px; margin: 0;
   padding: 14px 16px;
-  border: 1px solid var(--ph-line); border-radius: 16px;
+  border: 1px solid var(--ph-line); border-radius: 14px;
   background: var(--ph-card); color: var(--ph-mut);
   font-size: 13px; box-shadow: var(--ph-shadow);
 }
@@ -205,13 +216,13 @@
   color: var(--ph-teal);
 }
 .ph-attn-loading {
-  padding: 16px; border: 1px solid var(--ph-line); border-radius: 16px;
+  padding: 12px; border: 1px solid var(--ph-line); border-radius: 14px;
   background: var(--ph-card); box-shadow: var(--ph-shadow);
 }
 .ph-onboard {
   background: var(--ph-card);
   border: 1px dashed var(--border-strong, #d0d5dd);
-  border-radius: 16px; padding: 16px 18px;
+  border-radius: 14px; padding: 14px 16px;
 }
 .ph-onboard p { margin: 0 0 10px; color: var(--ph-ink); }
 .ph-onboard ol { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
@@ -223,30 +234,31 @@
 .ph-onboard button:focus-visible { outline: 2px solid var(--ph-blue); }
 .ph-onboard span { color: var(--ph-mut); font-size: 13px; margin-left: 8px; }
 
-/* ============ 主网格：左 2/3 + 右 1/3，底行三卡 ============ */
+/* ============ 主网格 2fr/1fr 两行 + 底行三栏（v24） ============ */
 .ph-grid {
   display: grid; grid-template-columns: 2fr 1fr;
-  gap: 16px; align-items: start;
+  gap: 16px; align-items: stretch;
 }
 .ph-grid-bottom {
   display: grid; grid-template-columns: 1.1fr 1.35fr .9fr;
   gap: 16px; align-items: stretch;
 }
-.ph-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.ph-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; min-height: 0; }
+.ph-col > .ph-panel { flex: 1 1 auto; }
 
 .ph-panel {
   overflow: hidden; min-width: 0;
   background: var(--ph-card);
   border: 1px solid var(--ph-line);
   border-radius: 18px;
-  padding: 16px 20px 18px;
+  padding: 14px 20px;
   box-shadow: var(--ph-shadow);
   transition: box-shadow .2s ease;
   display: flex; flex-direction: column;
 }
 .ph-panel:hover { box-shadow: var(--ph-shadow-hover); }
 .ph-panel-head {
-  display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px;
+  display: flex; align-items: flex-start; gap: 10px; margin-bottom: 7px;
 }
 .ph-panel-icon {
   width: 32px; height: 32px; border-radius: 10px; flex: none;
@@ -269,9 +281,9 @@
 .ph-panel-body .empty { padding: 28px 16px; }
 
 /* 图表高度（容器宽度 100%，ResizeObserver 驱动 canvas resize） */
-.ph-chart-sankey { height: 292px; }
-.ph-chart-bubble { height: 252px; }
-.ph-chart-heat { height: 196px; }
+.ph-chart-sankey { height: 218px; }
+.ph-chart-bubble { height: 196px; }
+.ph-chart-heat { height: 188px; }
 .ph-chart-ring { width: 64px; height: 64px; margin: 0 auto; }
 
 /* 桑基下严重度图例行（可点直达待处理） */
@@ -301,14 +313,14 @@
   width: 2px; border-radius: 2px; background: var(--ph-line);
 }
 .ph-feed .row-line {
-  position: relative; min-height: 48px;
-  padding: 10px 6px 10px 26px; border-top: 0;
+  position: relative; min-height: 42px;
+  padding: 7px 6px 7px 26px; border-top: 0;
   border-bottom: 1px solid var(--ph-line);
   border-radius: 10px; width: 100%;
 }
 .ph-feed .row-line:last-child { border-bottom: 0; }
 .ph-feed .row-line::before {
-  content: ''; position: absolute; left: 0; top: 19px;
+  content: ''; position: absolute; left: 0; top: 16px;
   width: 12px; height: 12px; border-radius: 50%;
   background: var(--ph-card);
   border: 3px solid var(--ph-feed-dot, var(--ph-blue));
@@ -318,10 +330,13 @@
 .ph-panel .row-line .btn { min-height: 36px; }
 
 /* 工具气泡下排行（无条形，仅名次/名称/计数） */
-.ph-tool-list { margin-top: 8px; border-top: 1px solid var(--ph-line); }
+.ph-tool-list {
+  margin-top: 8px; border-top: 1px solid var(--ph-line);
+  display: grid; grid-template-columns: 1fr 1fr; column-gap: 18px;
+}
 .ph-panel .tool-top-row {
   display: flex; align-items: center; gap: 10px;
-  min-height: 40px; padding: 7px 6px;
+  min-height: 34px; padding: 5px 6px; min-width: 0;
   border-bottom: 1px solid var(--ph-line);
 }
 .ph-panel .tool-top-row:last-child { border-bottom: 0; }
@@ -455,21 +470,20 @@
 @media (max-width: 720px) {
   .dash.ph-dash { gap: 12px; }
   .ph-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .ph-kpi:last-child { grid-column: 1 / -1; }
   .ph-kpi-row { flex-wrap: wrap; }
   .ph-kpi-micro { margin-left: auto; }
   .ph-dash-title h1 { font-size: 21px; }
   .ph-dash-actions { margin-left: 0; }
   .ph-grid-bottom { grid-template-columns: 1fr; }
   .ph-grid-bottom > .ph-panel:last-child { grid-column: auto; }
-  .ph-panel { padding: 14px 16px 16px; border-radius: 16px; }
-  .ph-chart-sankey { height: 248px; }
-  .ph-chart-bubble { height: 228px; }
+  .ph-panel { padding: 14px 16px; border-radius: 16px; }
+  .ph-chart-sankey { height: 208px; }
+  .ph-chart-bubble { height: 188px; }
   .ph-chart-heat { height: 184px; }
   .ph-ring-rank { grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); }
   .ph-ring-item + .ph-ring-item::before { display: none; }
-  .ph-attn-go { display: none; }
-  .ph-attn-num { min-width: 34px; font-size: 25px; }
+  .ph-q-go { display: none; }
+  .ph-tool-list { grid-template-columns: 1fr; }
 }
 @media (max-width: 420px) {
   .ph-kpi { padding: 12px 14px 10px; }
@@ -483,6 +497,6 @@
   .ph-panel-extra .btn { padding-left: 6px; padding-right: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ph-kpi, .ph-attn-tile, .ph-panel, .ph-cap-grid .cap-row { transition: none; }
-  .ph-kpi:hover, .ph-attn-tile:hover, .ph-cap-grid .cap-row:hover { transform: none; }
+  .ph-kpi, .ph-q, .ph-panel, .ph-cap-grid .cap-row { transition: none; }
+  .ph-kpi:hover, .ph-cap-grid .cap-row:hover { transform: none; }
 }
