@@ -16,24 +16,25 @@ const IS_MAC = typeof navigator !== 'undefined'
 const PALETTE_KEY_LABEL = IS_MAC ? '⌘K' : 'Ctrl K';
 
 /**
- * 导航信息架构（v24 单轨）：80px 图标轨承载全部 21 个页面入口，
- * 按任务域分组、组间分隔线，图标 + 11px 短标签（short），全名走
- * router PAGES.label（title/aria/移动抽屉）。路径与权限守卫仍以
- * router 注册表为准；无二级上下文面板。
+ * 导航信息架构（v24 小样）：左侧轨只有 9 项主导航
+ * （总览/对话/测评/资产/漏洞/任务/工作流 + 分隔线 + 能力/设置），
+ * 其后 spacer 撑满；其余 14 页收纳进「能力 / 设置」二级飞出面板，
+ * 21 页入口一个不丢。NAV_IA 仍是全集单一数据源（命令面板与移动
+ * 抽屉列全部 21 页全名）；路径与权限守卫以 router 注册表为准。
  */
 const NAV_IA = [
   { id: 'watch', label: '态势', pages: [
-    { id: 'dashboard', icon: 'gauge', short: '仪表盘' },
+    { id: 'dashboard', icon: 'grid', short: '总览' },
     { id: 'security', icon: 'shield', short: '安全' } ] },
   { id: 'work', label: '作业', pages: [
     { id: 'chat', icon: 'chat', short: '对话' },
-    { id: 'deep-assessments', icon: 'radar', short: '测评' },
+    { id: 'deep-assessments', icon: 'target', short: '测评' },
     { id: 'projects', icon: 'briefcase', short: '项目' },
-    { id: 'tasks', icon: 'checklist', short: '任务' },
-    { id: 'workflows', icon: 'branch', short: '工作流' } ] },
+    { id: 'tasks', icon: 'list', short: '任务' },
+    { id: 'workflows', icon: 'flow', short: '工作流' } ] },
   { id: 'risk', label: '风险', pages: [
-    { id: 'vulnerabilities', icon: 'bug', short: '漏洞' },
-    { id: 'assets', icon: 'layers', short: '资产' },
+    { id: 'vulnerabilities', icon: 'alert', short: '漏洞' },
+    { id: 'assets', icon: 'box', short: '资产' },
     { id: 'webshell', icon: 'terminal', short: 'WebShell' },
     { id: 'c2', icon: 'network', short: 'C2' },
     { id: 'chat-files', icon: 'folder', short: '文件' } ] },
@@ -46,11 +47,37 @@ const NAV_IA = [
     { id: 'roles-management', icon: 'users', short: '角色' } ] },
   { id: 'platform', label: '平台', pages: [
     { id: 'platform-rbac', icon: 'lock', short: '权限' },
-    { id: 'settings', icon: 'sliders', short: '设置' },
+    { id: 'settings', icon: 'gear', short: '设置' },
     { id: 'api-docs', icon: 'doc', short: 'API' } ] }
 ];
 
 const IA_PAGE_MAP = new Map(NAV_IA.flatMap(g => g.pages.map(pg => [pg.id, { ...pg, groupId: g.id }])));
+
+/**
+ * v24 左侧轨 9 项（顺序/标签/图标逐项对小样）：
+ * 前 7 项直达页面；「能力 / 设置」为二级入口，展开飞出面板收纳
+ * 其余页面（sections 内为 page id，图标/全名取 NAV_IA + router）。
+ * 能力 = 能力平台 6 页 + 更多作业 4 页；设置 = 系统 3 页 + 安全防护。
+ * 7 + 10 + 4 = 21 页全覆盖。当前页在二级里时父项高亮。
+ */
+const RAIL_ITEMS = [
+  { id: 'dashboard', label: '总览', icon: 'grid', pageId: 'dashboard' },
+  { id: 'chat', label: '对话', icon: 'chat', pageId: 'chat' },
+  { id: 'deep-assessments', label: '测评', icon: 'target', pageId: 'deep-assessments' },
+  { id: 'assets', label: '资产', icon: 'box', pageId: 'assets' },
+  { id: 'vulnerabilities', label: '漏洞', icon: 'alert', pageId: 'vulnerabilities' },
+  { id: 'tasks', label: '任务', icon: 'list', pageId: 'tasks' },
+  { id: 'workflows', label: '工作流', icon: 'flow', pageId: 'workflows' },
+  { sep: true },
+  { id: 'capability', label: '能力', icon: 'star', sections: [
+    { label: '能力与工具', pages: ['plugin-hub', 'mcp', 'knowledge', 'skills', 'agents', 'roles-management'] },
+    { label: '更多作业', pages: ['projects', 'webshell', 'c2', 'chat-files'] } ] },
+  { id: 'settings-group', label: '设置', icon: 'gear', sections: [
+    { label: '系统', pages: ['settings', 'platform-rbac', 'api-docs'] },
+    { label: '防护', pages: ['security'] } ] }
+];
+const RAIL_PARENT = new Map(RAIL_ITEMS.flatMap(item => (item.sections || [])
+  .flatMap(sec => sec.pages.map(pid => [pid, item.id]))));
 
 function ChangePasswordModal({ open, onClose }) {
   const { changePassword } = useAuth();
@@ -457,14 +484,18 @@ function isTypingTarget(target) {
 /**
  * 应用外壳（v24 小样）：全宽顶栏 60px（左 DF-1 Logo + PanghuSec 字标、
  * 搜索胶囊居左 480px、右新建作业黑按钮 + 主题/通知/头像）横贯全屏；
- * 其下 shell flex：80px 单图标轨（全部 21 页入口、分组分隔线、
- * 纵向可滚动）+ 主内容（padding 12px 32px、max-width 1560 居中）。
- * 移动端图标轨变抽屉（全名横排）。页面标题由各页 PageHeader 承担。
+ * 其下 shell flex：80px 图标轨（v24 精确规格：9 项主导航 + 单条
+ * 分隔线 + spacer，其余 14 页在能力/设置二级飞出面板）+ 主内容
+ * （padding 12px 32px、max-width 1560 居中）。
+ * 移动端抽屉列全部 21 页全名。页面标题由各页 PageHeader 承担。
  */
 export default function AppLayout({ pageId, children }) {
   const { hasAnyPermission } = useAuth();
   const { setPreference } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [flyout, setFlyout] = useState(null); // 'capability' | 'settings-group' | null
+  const flyoutRef = useRef(null);
+  const flyoutBtnRefs = useRef({});
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const navRef = useRef(null);
@@ -475,19 +506,39 @@ export default function AppLayout({ pageId, children }) {
     ? pageLabel(IA_PAGE_MAP.get(pageId) || { id: pageId, label: page.label })
     : 'PanghuSec';
 
-  useEffect(() => { setMobileOpen(false); }, [pageId]);
+  useEffect(() => { setMobileOpen(false); setFlyout(null); }, [pageId]);
 
-  // 当前导航项滚入视野（修旧版平台管理组在折叠线以下、无高亮可见的缺陷）
+  // 二级飞出面板：点外关闭、Esc 关闭并把焦点还给轨按钮
   useEffect(() => {
-    // 仅当导航项真实可见时才滚入视野，避免对隐藏项 scrollIntoView 扰动主区。
-    const raf = requestAnimationFrame(() => {
-      const item = navRef.current?.querySelector('.rail-item.active');
-      if (item && item.offsetParent !== null) {
-        item.scrollIntoView({ block: 'center' });
+    if (!flyout) return undefined;
+    const onDoc = e => {
+      if (!flyoutRef.current?.contains(e.target)
+        && !flyoutBtnRefs.current[flyout]?.contains(e.target)) setFlyout(null);
+    };
+    const onKey = e => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setFlyout(null);
+        flyoutBtnRefs.current[flyout]?.focus();
       }
+    };
+    document.addEventListener('mousedown', onDoc);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [flyout]);
+
+  // 移动抽屉打开时当前项滚入视野（桌面轨 9 项恒可见，无需滚动）
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const raf = requestAnimationFrame(() => {
+      const item = navRef.current?.querySelector('.drawer-item.active');
+      if (item && item.offsetParent !== null) item.scrollIntoView({ block: 'center' });
     });
     return () => cancelAnimationFrame(raf);
-  }, [pageId]);
+  }, [mobileOpen, pageId]);
 
   // 最近访问（命令面板置顶）：只记合法页面
   useEffect(() => {
@@ -520,15 +571,27 @@ export default function AppLayout({ pageId, children }) {
       ...p, label: p.label, icon: entry.icon, group: g.label
     }))), [hasAnyPermission]);
 
-  // 图标轨分组（权限过滤后为空的组整组不渲染，分隔线只出现在组间）
+  const canSee = pg => Boolean(pg && (!pg.anyPermission || hasAnyPermission(pg.anyPermission)));
+
+  // 移动抽屉分组：全部 21 页（权限过滤后为空的组整组不渲染）
   const visibleGroups = useMemo(() => NAV_IA
     .map(domain => ({
       domain,
       pages: domain.pages
         .map(entry => ({ entry, page: findPage(entry.id) }))
-        .filter(({ page: pg }) => pg && (!pg.anyPermission || hasAnyPermission(pg.anyPermission)))
+        .filter(({ page: pg }) => canSee(pg))
     }))
-    .filter(({ pages }) => pages.length), [hasAnyPermission]);
+    .filter(({ pages }) => pages.length), [hasAnyPermission]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 桌面轨 9 项（权限过滤：直达项看页面权限，二级项看其收纳页有无可见）
+  const railItems = useMemo(() => RAIL_ITEMS.map(item => {
+    if (item.sep) return item;
+    if (item.pageId) return canSee(findPage(item.pageId)) ? item : null;
+    const sections = item.sections
+      .map(sec => ({ ...sec, pages: sec.pages.filter(pid => canSee(findPage(pid))) }))
+      .filter(sec => sec.pages.length);
+    return sections.length ? { ...item, sections } : null;
+  }).filter(Boolean), [hasAnyPermission]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const paletteActions = useMemo(() => [
     {
@@ -614,28 +677,86 @@ export default function AppLayout({ pageId, children }) {
       </header>
 
       <div className="shell-body">
-        {/* 80px 单图标轨：全部页面入口，分组分隔线，纵向可滚动；
-            移动端为抽屉（全名横排） */}
+        {/* 80px 图标轨（v24 小样）：9 项主导航 + 分隔线 + spacer；
+            能力/设置展开二级飞出收纳其余 14 页；移动端抽屉列全部 21 页 */}
         <aside id="app-sidebar" aria-label="主导航"
           className={`sidebar ph24-rail${mobileOpen ? ' open' : ''}`}>
           <div className="rail-head">
             <IconBtn icon="x" label="关闭导航" plain className="sidebar-close"
               onClick={() => setMobileOpen(false)} />
           </div>
-          <nav className="rail-nav" ref={navRef} aria-label="页面导航">
-            {visibleGroups.map(({ domain, pages }, groupIndex) => (
-              <div key={domain.id} className="rail-group" role="group"
-                aria-label={domain.label}>
-                {groupIndex > 0 ? <div className="rail-sep" aria-hidden="true" /> : null}
+          <nav className="rail-nav" aria-label="主导航">
+            {railItems.map((item, idx) => {
+              if (item.sep) {
+                // 分隔线只在前后都有可见项时出现（权限过滤后不留孤线）
+                return idx > 0 && idx < railItems.length - 1
+                  ? <div key="sep" className="rail-sep" aria-hidden="true" /> : null;
+              }
+              const active = item.pageId
+                ? item.pageId === pageId
+                : RAIL_PARENT.get(pageId) === item.id;
+              const button = (
+                <button key={item.id} type="button"
+                  ref={item.sections ? el => { flyoutBtnRefs.current[item.id] = el; } : undefined}
+                  title={item.pageId ? pageLabel({ id: item.pageId }) : `${item.label}（展开更多页面）`}
+                  aria-label={item.pageId ? pageLabel({ id: item.pageId }) : `${item.label}，展开更多页面`}
+                  aria-haspopup={item.sections ? 'menu' : undefined}
+                  aria-expanded={item.sections ? flyout === item.id : undefined}
+                  className={`rail-item nav-item${active ? ' active' : ''}`}
+                  aria-current={item.pageId && active ? 'page' : undefined}
+                  onClick={() => {
+                    if (item.pageId) navigate(item.pageId);
+                    else setFlyout(v => (v === item.id ? null : item.id));
+                  }}>
+                  <Icon name={item.icon} size={21} strokeWidth={1.7} />
+                  <span className="rail-label" aria-hidden="true">{item.label}</span>
+                </button>
+              );
+              if (!item.sections) return button;
+              return (
+                <div key={item.id} className="rail-flyout-wrap">
+                  {button}
+                  {flyout === item.id ? (
+                    <div className="rail-flyout" role="menu" ref={flyoutRef}
+                      aria-label={`${item.label}页面`}>
+                      {item.sections.map(sec => (
+                        <div key={sec.label} className="rail-flyout-group" role="group"
+                          aria-label={sec.label}>
+                          <div className="rail-flyout-label" aria-hidden="true">{sec.label}</div>
+                          {sec.pages.map(pid => {
+                            const entry = IA_PAGE_MAP.get(pid);
+                            return (
+                              <button key={pid} type="button" role="menuitem"
+                                className={`rail-flyout-item${pid === pageId ? ' active' : ''}`}
+                                aria-current={pid === pageId ? 'page' : undefined}
+                                onClick={() => { setFlyout(null); navigate(pid); }}>
+                                <Icon name={entry?.icon || 'grid'} size={18} strokeWidth={1.7} />
+                                <span>{pageLabel({ id: pid })}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+            <div className="rail-spacer" aria-hidden="true" />
+          </nav>
+          {/* 移动端抽屉：全部页面全名横排（桌面隐藏） */}
+          <nav className="drawer-nav" ref={navRef} aria-label="全部页面">
+            {visibleGroups.map(({ domain, pages }) => (
+              <div key={domain.id} className="rail-group" role="group" aria-label={domain.label}>
+                <div className="drawer-group-label" aria-hidden="true">{domain.label}</div>
                 {pages.map(({ entry }) => (
                   <button key={entry.id} type="button" title={pageLabel(entry)}
                     aria-label={pageLabel(entry)}
-                    className={`rail-item nav-item${entry.id === pageId ? ' active' : ''}`}
+                    className={`drawer-item${entry.id === pageId ? ' active' : ''}`}
                     aria-current={entry.id === pageId ? 'page' : undefined}
                     onClick={() => { setMobileOpen(false); navigate(entry.id); }}>
-                    <Icon name={entry.icon} size={20} />
-                    <span className="rail-label-short" aria-hidden="true">{entry.short}</span>
-                    <span className="rail-label-full" aria-hidden="true">{pageLabel(entry)}</span>
+                    <Icon name={entry.icon} size={19} strokeWidth={1.7} />
+                    <span aria-hidden="true">{pageLabel(entry)}</span>
                   </button>
                 ))}
               </div>
