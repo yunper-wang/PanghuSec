@@ -78,9 +78,9 @@ function SectionState({ section, emptyTitle, emptyDescription, onRetry, children
 }
 
 /** v3 状态带指标：一行小字，可点直达；无巨型数字、无内部口径文案。 */
-function BannerStat({ label, value, sub, icon, tone, onClick, loading, error }) {
+function BannerStat({ label, value, sub, icon, tone, tile, onClick, loading, error }) {
   return (
-    <button type="button" className="ph3-stat" onClick={onClick}
+    <button type="button" className={`ph3-stat${tile ? ` tile-${tile}` : ''}`} onClick={onClick}
       aria-label={`${label} ${loading ? '加载中' : error ? '暂不可用' : value}，点击查看`}>
       {icon ? <Icon name={icon} size={15} /> : null}
       <span className="ph3-stat-label">{label}</span>
@@ -302,27 +302,27 @@ export default function DashboardPage() {
           </div>
         </div>
         <div className="ph3-status-strip" role="group" aria-label="关键态势数字">
-          <BannerStat label="漏洞总数" icon="shield" loading={isLoading('vulnStats')} error={isError('vulnStats')}
+          <BannerStat tile="coral" label="漏洞总数" icon="shield" loading={isLoading('vulnStats')} error={isError('vulnStats')}
             value={showCount(vulnStats?.total)} tone={critical > 0 ? 'danger' : undefined}
             sub={pendingVerification === null
               ? `待处理高危 ${showCount(pendingHigh)} 个`
               : `待验证 ${showCount(pendingVerification)} 个 · 待处理高危 ${showCount(pendingHigh)} 个`}
             onClick={() => navigate('vulnerabilities',
               pendingVerification > 0 ? { verification_status: 'pending' } : undefined)} />
-          <BannerStat label="运行中任务" icon="checklist" loading={isLoading('agentTasks')} error={isError('agentTasks')}
+          <BannerStat tile="violet" label="运行中任务" icon="checklist" loading={isLoading('agentTasks')} error={isError('agentTasks')}
             value={showCount(countOf(data('agentTasks'), 'tasks'))}
             sub={`批量队列运行中 ${showCount(data('batchQueues')?.total)} 个`}
             onClick={() => navigate('tasks')} />
-          <BannerStat label="工具调用" icon="terminal" loading={isLoading('monitorStats')} error={isError('monitorStats')}
+          <BannerStat tile="ink" label="工具调用" icon="terminal" loading={isLoading('monitorStats')} error={isError('monitorStats')}
             value={showCount(monitorSummary.totalCalls)}
             sub={`涉及 ${showCount(monitorSummary.toolCount)} 个工具`}
             onClick={() => navigate('mcp', { tab: 'monitor' })} />
-          <BannerStat label="执行成功率" icon="check" loading={isLoading('monitorStats')} error={isError('monitorStats')}
+          <BannerStat tile="mint" label="执行成功率" icon="check" loading={isLoading('monitorStats')} error={isError('monitorStats')}
             value={successRate === null ? '—' : formatPercent(successRate, { ratio: true })}
             tone={successRate !== null && successRate < 0.8 ? 'warning' : undefined}
             sub={effectiveCalls === null ? '暂无调用结果数据' : effectiveCalls === 0 ? '暂无工具调用' : `失败 ${showCount(failedCalls)} 次`}
             onClick={() => navigate('mcp', { tab: 'monitor' })} />
-          <BannerStat label="Token 用量（7 天）" icon="bolt" loading={isLoading('tokenUsage')} error={isError('tokenUsage')}
+          <BannerStat tile="yellow" label="Token 用量（7 天）" icon="bolt" loading={isLoading('tokenUsage')} error={isError('tokenUsage')}
             value={showCount(data('tokenUsage')?.summary?.totalTokens)}
             sub={`模型调用 ${showCount(data('tokenUsage')?.summary?.modelCalls ?? data('tokenUsage')?.summary?.calls)} 次`}
             onClick={() => navigate('settings', { section: 'token-usage' })} />
