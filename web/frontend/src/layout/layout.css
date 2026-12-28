@@ -912,14 +912,14 @@ html[data-theme='dark'] .brand-mark-svg .bm-mouth { stroke: #fff; }
 .domain-rail .brand-mark-svg .bm-mouth { stroke: #fff; }
 
 .app-shell .ph3-shell {
-  width: 284px; flex-direction: row; padding: 0;
+  width: 248px; flex-direction: row; padding: 0;
   background: var(--surface); color: var(--text);
   border-right: 1px solid var(--hairline); box-shadow: none;
 }
-.app-shell .ph3-shell.collapsed { width: 76px; }
+.app-shell .ph3-shell.collapsed { width: 68px; }
 .ph3-shell.collapsed .context-panel { display: none; }
 .domain-rail {
-  width: 76px; flex: none; display: flex; flex-direction: column; align-items: center;
+  width: 68px; flex: none; display: flex; flex-direction: column; align-items: center;
   padding: 14px 8px; gap: 6px; background: var(--navy); color: #c7d3e8;
 }
 .rail-brand { background: none; border: 0; cursor: pointer; padding: 4px; border-radius: 12px; min-height: 44px; }
@@ -1013,8 +1013,8 @@ html[data-theme='dark'] .brand-mark-svg .bm-mouth { stroke: #fff; }
 /* v3 联调修复（子任务 #9）：1024–1100 旧「图标列」媒体查询会隐藏 v3
    上下文面板标签、顶栏搜索与新建作业重叠。 */
 @media (max-width: 1100px) and (min-width: 1024px) {
-  .app-shell .ph3-shell { width: 284px; }
-  .app-shell .ph3-shell.collapsed { width: 76px; }
+  .app-shell .ph3-shell { width: 248px; }
+  .app-shell .ph3-shell.collapsed { width: 68px; }
   .ph3-shell .nav-item { justify-content: flex-start; padding: 9px 10px; }
   .ph3-shell .nav-label { display: inline; }
   .ph-topbar .topbar-search { min-width: 0; flex: 1 1 auto; }

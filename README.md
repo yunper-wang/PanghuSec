@@ -142,10 +142,20 @@ The build writes static assets to `web/static/app`, which `panghusec-server` ser
 ### Docker Compose
 
 ```bash
-cp .env.example .env
-docker compose up -d --build
-docker compose logs -f panghusec
+docker compose pull && docker compose up -d   # published slim image, no local build
+docker compose logs panghusec | grep -A1 'Initial admin'
 ```
+
+Then open **https://127.0.0.1:8080/** and log in as `admin` with the initial
+password printed in the logs above. The default certificate is self-signed, so
+the browser shows a privacy warning first: choose **Advanced → Proceed to
+127.0.0.1** once, otherwise the login request is blocked by the certificate.
+If `docker compose` is not recognised (no Compose plugin, common with Colima),
+install it (`brew install docker-compose` on macOS) and use `docker-compose`
+in place of `docker compose`. To install container plugins from the capability
+market, the container also needs the Docker socket: add
+`- /var/run/docker.sock:/var/run/docker.sock` under `volumes:` in a
+`docker-compose.override.yml` and restart.
 
 The compose file defaults to the published `slim` image (`ghcr.io/yunper-wang/panghusec:slim`); `docker compose up -d --build` builds locally instead, and `PANGHU_DOCKER_TARGET=kali` selects the full-tooling local build (no prebuilt kali image is published yet). To use a different prebuilt image, set `PANGHU_IMAGE` in `.env` and run `docker compose pull && docker compose up -d`. Persistent data is stored under `./docker-data/` by default. Set `PANGHU_HTTP=true` when TLS is terminated by a reverse proxy.
 

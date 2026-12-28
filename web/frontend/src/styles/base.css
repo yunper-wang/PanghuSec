@@ -1185,7 +1185,7 @@ button.row-line:hover { background: var(--surface-2); }
   .chat-page { height: auto; min-height: 0; }
   .chat-layout { grid-template-columns: minmax(0, 1fr); }
   .chat-sessions { border-right: 0; border-bottom: 1px solid var(--hairline-2); padding: 0 0 14px; margin-bottom: 14px; }
-  .chat-sess-list { max-height: 300px; flex: none; }
+  .chat-sess-list { max-height: 180px; flex: none; }
   .chat-thread { padding-left: 0; }
   .chat-scroll { max-height: 56dvh; }
   .msg-user-bubble { max-width: 92%; }
@@ -1604,4 +1604,37 @@ html[data-theme='dark'] .ph3-view-tab.active { background: var(--shield); }
   .ph3-chip { min-height: 36px; }
   .ph3-chip button { width: 32px; height: 32px; }
   .ph3-chip-clear { min-height: 40px; }
+}
+
+/* ============================================================
+   2026-12-28 全站布局审计修复：页头去重压缩、筛选带单行、
+   移动顶栏减负、表格滚动可感知。证据：21 页桌面/390 量测，
+   页头面板+顶栏面包屑+上下文面板三处重复标题占首屏，
+   资产页移动筛选堆 6 行把数据挤出首屏。
+   ============================================================ */
+.page-head.ph-head { margin-bottom: var(--sp-4); padding: 14px 18px 0 22px; }
+.ph-head-main { padding-bottom: 12px; }
+.page-head.ph-head h1 { font-size: 22px; }
+.page-head.ph-head .page-desc { margin-top: 4px; line-height: 1.5; }
+.ph-head-stat { padding: 8px 18px 9px 0; margin-right: 18px; }
+.table-wrap { scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+@media (max-width: 900px) {
+  /* 页头只留标题+动作：描述与眉题在移动端是纯占高 */
+  .page-head.ph-head .page-desc, .page-head.ph-head .ph-eyebrow { display: none; }
+  .page-head.ph-head { padding: 12px 14px 0 18px; margin-bottom: var(--sp-3); }
+  .page-head.ph-head h1 { font-size: 20px; }
+  /* 筛选/工具栏单行横滚，不再堆行挤掉数据 */
+  .toolbar { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; scrollbar-width: none; }
+  .toolbar::-webkit-scrollbar { display: none; }
+  .toolbar > * { flex: none; }
+  .toolbar .search-input { flex: 1 0 190px; }
+  .toolbar .spacer { display: none; }
+  /* 顶栏减负：主题/分隔/用户名在移动端让位搜索与新建 */
+  .ph-topbar .topbar-divider, .ph-topbar .user-chip-name,
+  .ph-topbar .user-chip-caret { display: none; }
+  .empty.ph-empty { padding: 28px var(--sp-4) 32px; }
+  .empty-orbit { width: 64px; height: 64px; }
+  /* 设置分区导航横滚可感知 */
+  .settings-nav-card { overflow-x: auto; scrollbar-width: none; }
+  .settings-nav-card::-webkit-scrollbar { display: none; }
 }
