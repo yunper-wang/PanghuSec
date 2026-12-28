@@ -203,7 +203,7 @@
 /* ================= 顶栏三区 ================= */
 .app-shell .ph-topbar {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
   align-items: center; gap: 14px;
   height: 64px; padding-inline: 22px;
   background: color-mix(in srgb, var(--surface, #fff) 84%, transparent);
@@ -221,7 +221,7 @@
 }
 .ph-topbar .breadcrumb .crumb-group {
   font-size: 10.5px; font-weight: 700; letter-spacing: .18em;
-  color: var(--panghusec-orange); text-transform: uppercase; line-height: 1.2;
+  color: var(--accent, #c2410c); text-transform: uppercase; line-height: 1.2;
 }
 html[data-theme='dark'] .ph-topbar .breadcrumb .crumb-group { color: var(--panghusec-amber); }
 .ph-topbar .breadcrumb .crumb-sep { display: none; }
@@ -234,7 +234,7 @@ html[data-theme='dark'] .ph-topbar .breadcrumb .crumb-group { color: var(--pangh
 /* 中区：搜索胶囊居中 */
 .ph-topbar .topbar-search {
   justify-self: center;
-  width: min(440px, 36vw); height: 44px; border-radius: 999px;
+  width: clamp(180px, 30vw, 440px); height: 44px; border-radius: 999px;
   padding-inline: 16px 9px;
   background: var(--surface-2, #eef2f8); color: var(--text-2, #475569);
   border: 1px solid var(--hairline, #e5e9f2);
@@ -351,7 +351,7 @@ html[data-theme='dark'] .ph-topbar .notification-mark-all { color: var(--panghus
   display: flex; align-items: center; gap: 8px;
   padding: 14px 18px 0;
   font-size: 11px; font-weight: 700; letter-spacing: .16em;
-  color: var(--panghusec-orange);
+  color: var(--accent, #c2410c);
 }
 html[data-theme='dark'] .ph-palette-overlay .palette-eyebrow { color: var(--panghusec-amber); }
 .ph-palette-overlay .palette-eyebrow-dot {
@@ -400,7 +400,7 @@ html[data-theme='dark'] .ph-palette-overlay .palette-icon { color: var(--panghus
 }
 .ph-shortcuts .shortcuts-title { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
 .ph-shortcuts .shortcuts-sub {
-  font-size: 10.5px; font-weight: 700; letter-spacing: .16em; color: var(--panghusec-orange);
+  font-size: 10.5px; font-weight: 700; letter-spacing: .16em; color: var(--accent, #c2410c);
 }
 html[data-theme='dark'] .ph-shortcuts .shortcuts-sub { color: var(--panghusec-amber); }
 .ph-shortcuts .shortcut-row { min-height: 48px; padding-block: 8px; }
@@ -1032,4 +1032,26 @@ html[data-theme='dark'] .brand-mark-svg .bm-mouth { stroke: #fff; }
     position: fixed; left: 0; right: 0; bottom: 0; top: auto;
     transform: none; width: 100%;
   }
+}
+
+/* 2026-12-28 长官排查报告补修：顶栏 1024–1366 用户区溢出裁剪。
+   右列 minmax(max-content,1fr) 已防溢出；中宽再收搜索/间距腾挪。 */
+@media (max-width: 1400px) {
+  .app-shell .ph-topbar { padding-inline: 16px; gap: 10px; }
+  .ph-topbar .topbar-divider { display: none; }
+  .ph-topbar .topbar-search { width: clamp(160px, 26vw, 360px); }
+}
+@media (max-width: 1150px) {
+  .ph-topbar .topbar-search { width: clamp(120px, 20vw, 260px); }
+  .ph-topbar .topbar-new-job { padding-inline: 10px; }
+}
+/* 768 搜索胶囊只剩图标+⌘K（报告 1.11）：保留占位文字 */
+@media (min-width: 641px) and (max-width: 1023px) {
+  .ph-topbar .topbar-search { min-width: 190px; }
+  .ph-topbar .topbar-search .topbar-search-label { display: inline; }
+}
+/* 移动新建作业只留图标（报告 2.5，旧隐藏规则未命中） */
+@media (max-width: 640px) {
+  .ph-topbar .topbar-new-job { font-size: 0; padding-inline: 11px; gap: 0; }
+  .ph-topbar .topbar-new-job svg { width: 18px; height: 18px; }
 }

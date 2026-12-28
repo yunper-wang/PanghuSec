@@ -1638,3 +1638,46 @@ html[data-theme='dark'] .ph3-view-tab.active { background: var(--shield); }
   .settings-nav-card { overflow-x: auto; scrollbar-width: none; }
   .settings-nav-card::-webkit-scrollbar { display: none; }
 }
+
+/* ============================================================
+   2026-12-28 长官排查报告补修（21 页 × 8 视口实测）
+   ============================================================ */
+/* 1.3 表格窄屏横滚而非压扁；标签不竖排 */
+.table-wrap > .table { min-width: 720px; }
+.table .tag { white-space: nowrap; }
+/* 3.2 橙字标签对比度：accent #c2410c on accent-soft #fdeeda = 4.54:1 AA */
+.tag-accent { color: var(--accent, #c2410c); }
+/* 2.3 行内删除降权重：平时弱化，悬停/聚焦才显危险色 */
+.table .row-actions .btn-text.danger { color: var(--text-3); }
+.table .row-actions .btn-text.danger:hover:not(:disabled),
+.table .row-actions .btn-text.danger:focus-visible { color: var(--danger); }
+/* 2.6 命令面板列表底部留白，不被 footer 遮 */
+.palette-list { padding-bottom: 20px; scroll-padding-bottom: 20px; }
+/* 1.10 复选框触控区 ≥28px（视觉框不变，命中区扩大） */
+.dt-check { width: 20px; height: 20px; }
+.table .check-col { width: 44px; }
+.table td.check-col, .table th.check-col { padding-inline: 10px; }
+@media (max-width: 900px) {
+  /* 1.2 卡片标题不被挤没：允许换行，标题保底宽 */
+  .card-head { flex-wrap: wrap; row-gap: 8px; }
+  .card-head h3 { flex: 1 1 140px; min-width: 120px; }
+  /* 1.6 KPI 移动两列紧凑，不再单列占满首屏 */
+  .grid-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--sp-4); }
+  .grid-stats .stat { padding-right: 0; }
+  /* 1.7 Toast 避开移动顶栏 */
+  .toast-stack { top: 72px; left: 16px; right: 16px; max-width: none; }
+  /* 1.4 设置分区导航横滚可感知：右侧渐隐 + 露出下一项 */
+  .settings-layout nav {
+    -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent);
+    mask-image: linear-gradient(90deg, #000 88%, transparent);
+  }
+  /* 2.4 资产等筛选区移动单行横滚已由 toolbar 承担；
+     第二行操作栏同样收紧，首屏留给列表 */
+  .toolbar { margin-bottom: var(--sp-2); }
+  /* 1.5 对话通道下拉移动不截断：允许占满一行 */
+  .chat-pills .pill-select, .chat-console-bar .pill-select { max-width: 100%; }
+}
+@media (max-width: 640px) {
+  .grid-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat-value { font-size: 22px; }
+}

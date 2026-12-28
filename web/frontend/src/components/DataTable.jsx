@@ -217,6 +217,7 @@ export function Pagination({
   }, [pages, current]);
 
   const go = p => onPage?.(Math.min(pages, Math.max(1, p)));
+  if (!total && !(pageCount > 0)) return null; // 空表不显示分页（报告 2.1）
   return (
     <nav className="dt-pagination" aria-label="分页">
       <span className="dt-page-total">{totalKnown
