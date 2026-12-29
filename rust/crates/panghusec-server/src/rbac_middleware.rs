@@ -287,14 +287,13 @@ pub async fn enforce(
             .and_then(|value| value.strip_prefix("Bearer "))
             .map(str::trim)
             .filter(|token| !token.is_empty());
-        if let Some(token) = bearer {
-            if let Some(session) = state.auth.validate(token).await {
-                if session.must_change_password {
-                    return Err(ApiError::Forbidden(
-                        "must_change_password: 首次登录请先修改初始密码".into(),
-                    ));
-                }
-            }
+        if let Some(token) = bearer
+            && let Some(session) = state.auth.validate(token).await
+            && session.must_change_password
+        {
+            return Err(ApiError::Forbidden(
+                "must_change_password: 首次登录请先修改初始密码".into(),
+            ));
         }
     }
     if is_public_or_external(matched_path) {
