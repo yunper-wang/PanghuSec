@@ -143,11 +143,13 @@ The build writes static assets to `web/static/app`, which `panghusec-server` ser
 
 ```bash
 docker compose pull && docker compose up -d   # published slim image, no local build
-docker compose logs panghusec | grep -A1 'Initial admin'
 ```
 
 Then open **https://127.0.0.1:8080/** and log in as `admin` with the initial
-password printed in the logs above. The default certificate is self-signed, so
+password `Admin@123`. The first login forces a password change before the
+platform can be used (unless `PANGHU_ADMIN_PASSWORD` was set for the initial
+account). `--reset-admin-password` also resets to `Admin@123` with the same
+forced change. The default certificate is self-signed, so
 the browser shows a privacy warning first: choose **Advanced → Proceed to
 127.0.0.1** once, otherwise the login request is blocked by the certificate.
 If `docker compose` is not recognised (no Compose plugin, common with Colima),

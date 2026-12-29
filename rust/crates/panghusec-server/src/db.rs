@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS rbac_users (
     password_hash TEXT NOT NULL,
     enabled INTEGER NOT NULL DEFAULT 1,
     is_builtin INTEGER NOT NULL DEFAULT 0,
+    must_change_password INTEGER NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL,
     updated_at DATETIME NOT NULL
 );
@@ -302,6 +303,7 @@ pub struct UserAuthRow {
     pub display_name: String,
     pub password_hash: String,
     pub enabled: bool,
+    pub must_change_password: bool,
     pub roles: Vec<String>,
     pub permissions: Vec<String>,
     pub scope: String,
@@ -367,6 +369,7 @@ impl Database {
                 self.ensure_pentest_ops_tables().await?;
                 self.ensure_plugin_embed_state().await?;
                 self.ensure_login_failure_ip_key().await?;
+                self.ensure_must_change_password_column().await?;
                 self.migrate_legacy_pi_identifiers().await?;
                 Ok::<(), DatabaseError>(())
             }
@@ -932,6 +935,25 @@ impl Database {
         )
         .execute(&self.pool)
         .await?;
+        Ok(())
+    }
+
+    /// 存量库 rbac_users 补 must_change_password 列（初始密码强制改密标记，
+    /// 默认 0，存量账号不受影响）。
+    async fn ensure_must_change_password_column(&self) -> Result<(), DatabaseError> {
+        let columns = sqlx::query("PRAGMA table_info(rbac_users)")
+            .fetch_all(&self.pool)
+            .await?;
+        if !columns
+            .iter()
+            .any(|column| column.get::<String, _>("name") == "must_change_password")
+        {
+            sqlx::query(
+                "ALTER TABLE rbac_users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0",
+            )
+            .execute(&self.pool)
+            .await?;
+        }
         Ok(())
     }
 
@@ -2498,7 +2520,7 @@ impl Database {
     ) -> Result<Option<UserAuthRow>, DatabaseError> {
         let row = sqlx::query(
             r#"
-            SELECT id, username, display_name, password_hash, enabled
+            SELECT id, username, display_name, password_hash, enabled, must_change_password
             FROM rbac_users WHERE username = ?
             "#,
         )
@@ -2515,6 +2537,7 @@ impl Database {
                 row.get("display_name"),
                 row.get("password_hash"),
                 row.get::<i64, _>("enabled") != 0,
+                row.get::<i64, _>("must_change_password") != 0,
             )
             .await?,
         ))
@@ -2526,7 +2549,7 @@ impl Database {
     ) -> Result<Option<UserAuthRow>, DatabaseError> {
         let row = sqlx::query(
             r#"
-            SELECT id, username, display_name, password_hash, enabled
+            SELECT id, username, display_name, password_hash, enabled, must_change_password
             FROM rbac_users WHERE id = ?
             "#,
         )
@@ -2543,6 +2566,7 @@ impl Database {
                 row.get("display_name"),
                 row.get("password_hash"),
                 row.get::<i64, _>("enabled") != 0,
+                row.get::<i64, _>("must_change_password") != 0,
             )
             .await?,
         ))
@@ -2574,6 +2598,7 @@ impl Database {
         display_name: String,
         password_hash: String,
         enabled: bool,
+        must_change_password: bool,
     ) -> Result<UserAuthRow, DatabaseError> {
         let role_rows = sqlx::query(
             r#"
@@ -2638,6 +2663,7 @@ impl Database {
             display_name,
             password_hash,
             enabled,
+            must_change_password,
             roles,
             permissions,
             scope: scope.into(),
@@ -2718,6 +2744,7 @@ impl Database {
         username: &str,
         password_hash: &str,
         permissions: &[&str],
+        must_change_password: bool,
     ) -> Result<bool, DatabaseError> {
         let mut transaction = self.pool.begin().await?;
         let users: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM rbac_users")
@@ -2745,14 +2772,15 @@ impl Database {
         sqlx::query(
             r#"
             INSERT INTO rbac_users
-                (id, username, display_name, password_hash, enabled, is_builtin, created_at, updated_at)
-            VALUES (?, ?, ?, ?, 1, 1, ?, ?)
+                (id, username, display_name, password_hash, enabled, is_builtin, must_change_password, created_at, updated_at)
+            VALUES (?, ?, ?, ?, 1, 1, ?, ?, ?)
             "#,
         )
         .bind(&user_id)
         .bind(username)
         .bind(username)
         .bind(password_hash)
+        .bind(i64::from(must_change_password))
         .bind(&now)
         .bind(&now)
         .execute(&mut *transaction)
@@ -2798,18 +2826,38 @@ impl Database {
         Ok(())
     }
 
+    /// 改密成功：更新哈希并清除强制改密标记（同一条 UPDATE，避免标记残留）。
+    pub async fn update_password_hash_and_clear_must_change(
+        &self,
+        user_id: &str,
+        password_hash: &str,
+    ) -> Result<(), DatabaseError> {
+        sqlx::query(
+            "UPDATE rbac_users SET password_hash = ?, must_change_password = 0, \
+             updated_at = ? WHERE id = ?",
+        )
+        .bind(password_hash)
+        .bind(sqlite_time_now())
+        .bind(user_id)
+        .execute(&self.pool)
+        .await?;
+        Ok(())
+    }
+
     pub async fn update_builtin_admin_password_hash(
         &self,
         password_hash: &str,
+        must_change_password: bool,
     ) -> Result<bool, DatabaseError> {
         // 不限 is_builtin（admin 可能被重建为普通用户，旧口径更新不到却报
         // 成功）；重置同时重新启用并恢复内置标记，避免禁用态下新密码仍被拒
         // （Disabled 与密码错误同为 401，用户无从区分）。
         let result = sqlx::query(
             "UPDATE rbac_users SET password_hash = ?, enabled = 1, is_builtin = 1, \
-             updated_at = ? WHERE username = 'admin'",
+             must_change_password = ?, updated_at = ? WHERE username = 'admin'",
         )
         .bind(password_hash)
+        .bind(i64::from(must_change_password))
         .bind(sqlite_time_now())
         .execute(&self.pool)
         .await?;
@@ -2983,13 +3031,9 @@ mod tests {
         .await
         .expect("conversation");
         for index in 0..50 {
-            db.add_message(
-                "c1",
-                "user",
-                &format!("m{index}-{}", "x".repeat(1000)),
-            )
-            .await
-            .expect("message");
+            db.add_message("c1", "user", &format!("m{index}-{}", "x".repeat(1000)))
+                .await
+                .expect("message");
         }
         let window = db
             .get_recent_messages("c1", 10, 1024 * 1024)

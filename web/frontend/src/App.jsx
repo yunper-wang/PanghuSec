@@ -2,7 +2,7 @@ import { Component, lazy, Suspense, useEffect } from 'react';
 import { AuthProvider, useAuth } from './lib/auth.jsx';
 import { findPage, navigate, useRoute } from './lib/router.js';
 import AppLayout from './layout/AppLayout.jsx';
-import LoginPage from './layout/LoginPage.jsx';
+import LoginPage, { ForceChangePasswordPage } from './layout/LoginPage.jsx';
 import { Button, SkeletonRows, ToastProvider } from './components/ui.jsx';
 import { Icon } from './components/icons.jsx';
 
@@ -67,7 +67,7 @@ function StatePage({ code, title, description }) {
 }
 
 function Shell() {
-  const { authenticated, checking, hasAnyPermission } = useAuth();
+  const { authenticated, checking, hasAnyPermission, mustChangePassword } = useAuth();
   const { pageId, raw } = useRoute();
 
   // 浏览器标题与面包屑/页面标题同源（router 注册表 label）
@@ -85,6 +85,8 @@ function Shell() {
     );
   }
   if (!authenticated) return <LoginPage />;
+  // 初始/重置密码未改：强制改密页，不进主界面（后端同步拦截接口）。
+  if (mustChangePassword) return <ForceChangePasswordPage />;
 
   const page = findPage(pageId);
   const PageComponent = PAGE_COMPONENTS[pageId];

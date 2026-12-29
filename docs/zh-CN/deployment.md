@@ -91,6 +91,9 @@ NPM_REGISTRY=https://registry.npmmirror.com
   docker compose exec -it panghusec panghusec-server --reset-admin-password
   ```
 
+  初始/重置密码固定为 `Admin@123`（账号 `admin`），首次登录强制改密，
+  改密前不能使用平台其他功能；设置 `PANGHU_ADMIN_PASSWORD` 时以该值为准。
+
 - 升级镜像：
 
   ```bash

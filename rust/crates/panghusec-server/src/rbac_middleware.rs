@@ -123,9 +123,7 @@ pub(crate) fn permission_for_request(method: &Method, matched_path: &str) -> Opt
         }
         "/robot/wechat/status" | "/robot/wechat/qrcode/status" => "robot:read",
         _ if path.starts_with("/robot") => "robot:write",
-        _ if path.starts_with("/auth/change-")
-            || path.starts_with("/auth/robot-binding") =>
-        {
+        _ if path.starts_with("/auth/change-") || path.starts_with("/auth/robot-binding") => {
             "auth:self"
         }
         _ if path == "/agent"
@@ -268,6 +266,37 @@ pub async fn enforce(
     if !matched_path.starts_with("/api/") || matched_path == "/api/{*path}" {
         return Ok(next.run(request).await);
     }
+    // 初始/重置密码强制改密：未改密会话除改密/校验/登出/身份查询外一律
+    // 403（含 plugins 等 public_or_external 路径，防止绕过前端门禁）。
+    // 无 bearer 或非用户会话 token（插件/implant 自有令牌）不在此拦截，
+    // 交由各 handler 自行鉴权。
+    const MUST_CHANGE_ALLOWLIST: &[&str] = &[
+        "/api/auth/login",
+        "/api/auth/logout",
+        "/api/auth/validate",
+        "/api/auth/change-password",
+        "/api/auth/me",
+        "/api/auth/me/",
+        "/api/rbac/me",
+    ];
+    if !MUST_CHANGE_ALLOWLIST.contains(&matched_path) {
+        let bearer = request
+            .headers()
+            .get(axum::http::header::AUTHORIZATION)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.strip_prefix("Bearer "))
+            .map(str::trim)
+            .filter(|token| !token.is_empty());
+        if let Some(token) = bearer {
+            if let Some(session) = state.auth.validate(token).await {
+                if session.must_change_password {
+                    return Err(ApiError::Forbidden(
+                        "must_change_password: 首次登录请先修改初始密码".into(),
+                    ));
+                }
+            }
+        }
+    }
     if is_public_or_external(matched_path) {
         return Ok(next.run(request).await);
     }
@@ -295,9 +324,7 @@ pub async fn enforce(
             "missing permission: {permission}"
         )));
     }
-    Ok(next
-        .run(Request::from_parts(parts, body))
-        .await)
+    Ok(next.run(Request::from_parts(parts, body)).await)
 }
 
 #[cfg(test)]

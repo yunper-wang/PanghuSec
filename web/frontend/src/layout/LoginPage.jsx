@@ -66,6 +66,13 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [notice] = useState(() => {
+    try {
+      const value = sessionStorage.getItem('panghusec-login-notice') || '';
+      sessionStorage.removeItem('panghusec-login-notice');
+      return value;
+    } catch { return ''; }
+  });
   const [errorField, setErrorField] = useState(null); // 'username' | 'password' | 'both'
   const [loading, setLoading] = useState(false);
   const submittingRef = useRef(false); // BUG-17 回车重复提交守卫
@@ -140,6 +147,7 @@ export default function LoginPage() {
           </div>
           <h2 id="login-title">登录 PanghuSec</h2>
           <p className="login-sub">使用平台账号继续，作业全程留痕。</p>
+          {notice && !error ? <Alert tone="success">{notice}</Alert> : null}
           {error ? (
             <div id="login-error"><Alert tone="error">{error}</Alert></div>
           ) : null}
@@ -181,6 +189,84 @@ export default function LoginPage() {
             {loading ? '登录中…' : '登录'}
           </Button>
           <p className="login-footnote">仅限授权安全作业 · 操作全程留痕</p>
+        </form>
+      </main>
+    </div>
+  );
+}
+
+/**
+ * 首次登录强制改密：初始/重置密码（Admin@123）登录后必须改密，
+ * 改密前后端拦截其余接口、前端不进主界面（无关闭/跳过入口）。
+ * 改密成功后会话被撤销，回登录页用新密码重新登录。
+ */
+export function ForceChangePasswordPage() {
+  const { changePassword, logout, user } = useAuth();
+  const [oldPassword, setOldPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  const submit = async e => {
+    e.preventDefault();
+    if (saving) return;
+    if (!oldPassword) { setError('请输入初始密码'); return; }
+    if (newPassword.length < 8) { setError('新密码至少 8 位'); return; }
+    if (newPassword === 'Admin@123') { setError('新密码不能与初始密码相同'); return; }
+    if (newPassword !== confirm) { setError('两次输入的新密码不一致'); return; }
+    setSaving(true);
+    setError('');
+    try {
+      await changePassword(oldPassword, newPassword);
+      // changePassword 成功后清会话，Shell 自动回登录页并显示提示。
+    } catch (err) {
+      setError(errorMessage(err, '修改密码失败，请重试'));
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="login-page ph3-login">
+      <main className="login-single">
+        <form className="login-card" autoComplete="off"
+          onSubmit={submit} aria-labelledby="force-change-title">
+          <div className="login-card-brand" aria-hidden="true">
+            <BrandMark size={56} />
+            <span className="login-brand-name">PanghuSec <span>胖虎安全</span></span>
+          </div>
+          <h2 id="force-change-title">首次登录请修改初始密码</h2>
+          <p className="login-sub">
+            账号 {user?.username || 'admin'} 正在使用初始密码，修改后才能进入平台。
+          </p>
+          {error ? (
+            <div id="force-change-error"><Alert tone="error">{error}</Alert></div>
+          ) : null}
+          <Field label="初始密码" required inputId="force-old-password">
+            <Input id="force-old-password" name="oldPassword" type="password"
+              value={oldPassword} autoFocus autoComplete="current-password"
+              placeholder="请输入初始密码"
+              onChange={e => setOldPassword(e.target.value)} />
+          </Field>
+          <Field label="新密码" required inputId="force-new-password">
+            <Input id="force-new-password" name="newPassword" type="password"
+              value={newPassword} autoComplete="new-password"
+              placeholder="至少 8 位，不能与初始密码相同"
+              onChange={e => setNewPassword(e.target.value)} />
+          </Field>
+          <Field label="确认新密码" required inputId="force-confirm-password">
+            <Input id="force-confirm-password" name="confirmPassword" type="password"
+              value={confirm} autoComplete="new-password"
+              placeholder="再次输入新密码"
+              onChange={e => setConfirm(e.target.value)} />
+          </Field>
+          <Button variant="primary" type="submit" loading={saving} disabled={saving}>
+            {saving ? '修改中…' : '修改密码'}
+          </Button>
+          <Button variant="text" type="button" disabled={saving}
+            onClick={() => logout()}>
+            退出登录
+          </Button>
         </form>
       </main>
     </div>

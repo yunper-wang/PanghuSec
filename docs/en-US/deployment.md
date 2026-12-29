@@ -91,6 +91,10 @@ NPM_REGISTRY=https://registry.npmmirror.com
   docker compose exec -it panghusec panghusec-server --reset-admin-password
   ```
 
+  The initial/reset password is `Admin@123` (account `admin`); the first
+  login forces a password change before anything else can be used. Setting
+  `PANGHU_ADMIN_PASSWORD` overrides the initial password.
+
 - Upgrade:
 
   ```bash
