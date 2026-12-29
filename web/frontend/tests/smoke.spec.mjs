@@ -45,7 +45,7 @@ async function measure(page) {
           : null
       };
     });
-    const activeNav = document.querySelector('.nav-item.active');
+    const activeNav = document.querySelector('.rail-item.active');
     const navRect = activeNav?.getBoundingClientRect();
     return {
       docOverflowPx: docOverflow,
@@ -66,9 +66,10 @@ async function measure(page) {
 
 async function gotoPage(page, pageId) {
   await page.goto(`./#/${pageId}`);
-  // v3: 桌面看上下文面板高亮项，窄屏看底部域栏高亮域
-  await expect(page.locator('.nav-item.active:visible, .rail-domain.active:visible').first())
-    .toBeVisible();
+  // v24: 单图标轨高亮项；窄屏轨收进抽屉，只验页面标题
+  if (page.viewportSize()?.width > 900) {
+    await expect(page.locator('.rail-item.active:visible').first()).toBeVisible();
+  }
   await expect(page.locator('.page-head h1, .chat-sess-head h1, .ph3-dash-title h1')).toBeVisible();
   // 等骨架屏消失（数据已落地），再给图表/布局一帧稳定时间
   await expect(page.locator('.skeleton-rows')).toHaveCount(0, { timeout: 15000 });
@@ -109,7 +110,7 @@ for (const pageId of PAGE_IDS) {
     await gotoPage(page, pageId);
     metrics[pageId] = await measure(page);
     expect(metrics[pageId].docOverflowPx, `${pageId} 文档级横向溢出`).toBe(0);
-    expect(metrics[pageId].activeNavVisible, `${pageId} 侧栏高亮项应在视野内`).toBe(true);
+    expect(metrics[pageId].activeNavVisible, `${pageId} 图标轨高亮项应在视野内`).toBe(true);
     for (const col of metrics[pageId].actionColumns) {
       expect(col.visible, `${pageId} 操作列首屏可见`).toBe(true);
     }

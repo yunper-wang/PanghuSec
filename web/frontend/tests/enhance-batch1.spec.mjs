@@ -122,7 +122,8 @@ test('仪表盘：待验证计数与直达筛选', async ({ page }) => {
   await installAllMocks(page);
   await goto(page, 'dashboard');
   await expect(page.getByText('待验证漏洞', { exact: true })).toBeVisible();
-  await expect(page.getByText(/待验证 1 个 · 待处理高危/)).toBeVisible();
+  // v24 KPI 卡副文案：待验证计数 + 漏洞总数
+  await expect(page.getByText(/待验证 1 个 · 总数 1/)).toBeVisible();
   await page.screenshot({ path: join(DIR, 'dashboard-pending-verification-light-1440.png') });
   await page.getByRole('button', { name: /待验证漏洞 1 个，去处理/ }).click();
   await expect(page).toHaveURL(/vulnerabilities\?verification_status=pending/);

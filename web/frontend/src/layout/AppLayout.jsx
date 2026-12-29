@@ -1,6 +1,4 @@
-import {
-  useCallback, useEffect, useMemo, useRef, useState
-} from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../lib/auth.jsx';
 import { api, errorMessage } from '../lib/http.js';
 import { formatRelative } from '../lib/format.js';
@@ -13,39 +11,73 @@ import CommandPalette, { recordRecentPage } from './CommandPalette.jsx';
 import ShortcutsHelp from './ShortcutsHelp.jsx';
 import './layout.css';
 
-const COLLAPSED_KEY = 'panghusec-nav-collapsed';
-const DOMAIN_LAST_KEY = 'panghusec-domain-last';
 const IS_MAC = typeof navigator !== 'undefined'
   && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
 const PALETTE_KEY_LABEL = IS_MAC ? '⌘K' : 'Ctrl K';
 
 /**
- * 导航信息架构 v3「守望台」：64px 盾轨只放 5 个任务域，选中域展开
- * 上下文面板列该域页面。21 个路由入口全集保留、路径与权限守卫仍以
- * router 注册表为准；页面名单一数据源 = router PAGES.label（中文），
- * 不再中英混排。域按钮点击直达该域上次页面（记忆），避免两级菜单多一次点击。
+ * 导航信息架构（v24 小样）：左侧轨只有 9 项主导航
+ * （总览/对话/测评/资产/漏洞/任务/工作流 + 分隔线 + 能力/设置），
+ * 其后 spacer 撑满；其余 14 页收纳进「能力 / 设置」二级飞出面板，
+ * 21 页入口一个不丢。NAV_IA 仍是全集单一数据源（命令面板与移动
+ * 抽屉列全部 21 页全名）；路径与权限守卫以 router 注册表为准。
  */
 const NAV_IA = [
-  { id: 'watch', label: '态势', icon: 'gauge', pages: [
-    { id: 'dashboard', icon: 'gauge' }, { id: 'security', icon: 'shield' } ] },
-  { id: 'work', label: '作业', icon: 'chat', pages: [
-    { id: 'chat', icon: 'chat' }, { id: 'deep-assessments', icon: 'radar' },
-    { id: 'projects', icon: 'briefcase' }, { id: 'tasks', icon: 'checklist' },
-    { id: 'workflows', icon: 'branch' } ] },
-  { id: 'risk', label: '风险', icon: 'bug', pages: [
-    { id: 'vulnerabilities', icon: 'bug' }, { id: 'assets', icon: 'layers' },
-    { id: 'webshell', icon: 'terminal' }, { id: 'c2', icon: 'network' },
-    { id: 'chat-files', icon: 'folder' } ] },
-  { id: 'capability', label: '能力', icon: 'grid', pages: [
-    { id: 'plugin-hub', icon: 'grid' }, { id: 'mcp', icon: 'server' },
-    { id: 'knowledge', icon: 'book' }, { id: 'skills', icon: 'puzzle' },
-    { id: 'agents', icon: 'bot' }, { id: 'roles-management', icon: 'users' } ] },
-  { id: 'platform', label: '平台', icon: 'sliders', pages: [
-    { id: 'platform-rbac', icon: 'lock' }, { id: 'settings', icon: 'sliders' },
-    { id: 'api-docs', icon: 'doc' } ] }
+  { id: 'watch', label: '态势', pages: [
+    { id: 'dashboard', icon: 'grid', short: '总览' },
+    { id: 'security', icon: 'shield', short: '安全' } ] },
+  { id: 'work', label: '作业', pages: [
+    { id: 'chat', icon: 'chat', short: '对话' },
+    { id: 'deep-assessments', icon: 'target', short: '测评' },
+    { id: 'projects', icon: 'briefcase', short: '项目' },
+    { id: 'tasks', icon: 'list', short: '任务' },
+    { id: 'workflows', icon: 'flow', short: '工作流' } ] },
+  { id: 'risk', label: '风险', pages: [
+    { id: 'vulnerabilities', icon: 'alert', short: '漏洞' },
+    { id: 'assets', icon: 'box', short: '资产' },
+    { id: 'webshell', icon: 'terminal', short: 'WebShell' },
+    { id: 'c2', icon: 'network', short: 'C2' },
+    { id: 'chat-files', icon: 'folder', short: '文件' } ] },
+  { id: 'capability', label: '能力', pages: [
+    { id: 'plugin-hub', icon: 'grid', short: '能力' },
+    { id: 'mcp', icon: 'server', short: 'MCP' },
+    { id: 'knowledge', icon: 'book', short: '知识' },
+    { id: 'skills', icon: 'puzzle', short: '技能' },
+    { id: 'agents', icon: 'bot', short: '智能体' },
+    { id: 'roles-management', icon: 'users', short: '角色' } ] },
+  { id: 'platform', label: '平台', pages: [
+    { id: 'platform-rbac', icon: 'lock', short: '权限' },
+    { id: 'settings', icon: 'gear', short: '设置' },
+    { id: 'api-docs', icon: 'doc', short: 'API' } ] }
 ];
 
 const IA_PAGE_MAP = new Map(NAV_IA.flatMap(g => g.pages.map(pg => [pg.id, { ...pg, groupId: g.id }])));
+
+/**
+ * v24 左侧轨 9 项（顺序/标签/图标逐项对小样）：
+ * 前 7 项直达页面；「能力 / 设置」为二级入口，展开飞出面板收纳
+ * 其余页面（sections 内为 page id，图标/全名取 NAV_IA + router）。
+ * 能力 = 能力平台 6 页 + 更多作业 4 页；设置 = 系统 3 页 + 安全防护。
+ * 7 + 10 + 4 = 21 页全覆盖。当前页在二级里时父项高亮。
+ */
+const RAIL_ITEMS = [
+  { id: 'dashboard', label: '总览', icon: 'grid', pageId: 'dashboard' },
+  { id: 'chat', label: '对话', icon: 'chat', pageId: 'chat' },
+  { id: 'deep-assessments', label: '测评', icon: 'target', pageId: 'deep-assessments' },
+  { id: 'assets', label: '资产', icon: 'box', pageId: 'assets' },
+  { id: 'vulnerabilities', label: '漏洞', icon: 'alert', pageId: 'vulnerabilities' },
+  { id: 'tasks', label: '任务', icon: 'list', pageId: 'tasks' },
+  { id: 'workflows', label: '工作流', icon: 'flow', pageId: 'workflows' },
+  { sep: true },
+  { id: 'capability', label: '能力', icon: 'star', sections: [
+    { label: '能力与工具', pages: ['plugin-hub', 'mcp', 'knowledge', 'skills', 'agents', 'roles-management'] },
+    { label: '更多作业', pages: ['projects', 'webshell', 'c2', 'chat-files'] } ] },
+  { id: 'settings-group', label: '设置', icon: 'gear', sections: [
+    { label: '系统', pages: ['settings', 'platform-rbac', 'api-docs'] },
+    { label: '防护', pages: ['security'] } ] }
+];
+const RAIL_PARENT = new Map(RAIL_ITEMS.flatMap(item => (item.sections || [])
+  .flatMap(sec => sec.pages.map(pid => [pid, item.id]))));
 
 function ChangePasswordModal({ open, onClose }) {
   const { changePassword } = useAuth();
@@ -450,60 +482,68 @@ function isTypingTarget(target) {
 }
 
 /**
- * 应用外壳 v3「守望台」：盾轨（5 任务域）+ 上下文面板（当前域页面）、
- * 顶栏唯一主行动「新建作业」+ 命令面板入口、移动端底部域栏 + 抽屉。
- * 无编号/计数/内部状态黑话；页面标题由各页 PageHeader 承担。
+ * 应用外壳（v24 小样）：全宽顶栏 60px（左 DF-1 Logo + PanghuSec 字标、
+ * 搜索胶囊居左 480px、右新建作业黑按钮 + 主题/通知/头像）横贯全屏；
+ * 其下 shell flex：80px 图标轨（v24 精确规格：9 项主导航 + 单条
+ * 分隔线 + spacer，其余 14 页在能力/设置二级飞出面板）+ 主内容
+ * （padding 12px 32px、max-width 1560 居中）。
+ * 移动端抽屉列全部 21 页全名。页面标题由各页 PageHeader 承担。
  */
 export default function AppLayout({ pageId, children }) {
   const { hasAnyPermission } = useAuth();
   const { setPreference } = useTheme();
-  const [collapsed, setCollapsed] = useState(() => {
-    try { return localStorage.getItem(COLLAPSED_KEY) === '1'; } catch { return false; }
-  });
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [flyout, setFlyout] = useState(null); // 'capability' | 'settings-group' | null
+  const flyoutRef = useRef(null);
+  const flyoutBtnRefs = useRef({});
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const navRef = useRef(null);
   const mainRef = useRef(null);
   const page = findPage(pageId);
-  const group = NAV_IA.find(g => g.pages.some(p => p.id === pageId));
-  // IA 标签解析：中文用 v2 新标签；其它语言页面名走既有语言包、分组名走四语对照
-  const groupLabel = g => (g ? g.label : '');
   const pageLabel = entry => findPage(entry.id)?.label || entry.id;
   const currentLabel = page
     ? pageLabel(IA_PAGE_MAP.get(pageId) || { id: pageId, label: page.label })
     : 'PanghuSec';
 
-  useEffect(() => { setMobileOpen(false); }, [pageId]);
+  useEffect(() => { setMobileOpen(false); setFlyout(null); }, [pageId]);
 
-  // 当前导航项滚入视野（修旧版平台管理组在折叠线以下、无高亮可见的缺陷）
+  // 二级飞出面板：点外关闭、Esc 关闭并把焦点还给轨按钮
   useEffect(() => {
-    // v3 联调修复：窄屏上下文面板隐藏时对隐藏项 scrollIntoView 会把主区
-    // 滚到底部；仅当导航项真实可见时才滚入视野。
-    const item = navRef.current?.querySelector('.nav-item.active');
-    if (item && item.offsetParent !== null) {
-      item.scrollIntoView({ block: 'nearest' });
-    }
-  }, [pageId]);
+    if (!flyout) return undefined;
+    const onDoc = e => {
+      if (!flyoutRef.current?.contains(e.target)
+        && !flyoutBtnRefs.current[flyout]?.contains(e.target)) setFlyout(null);
+    };
+    const onKey = e => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setFlyout(null);
+        flyoutBtnRefs.current[flyout]?.focus();
+      }
+    };
+    document.addEventListener('mousedown', onDoc);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [flyout]);
+
+  // 移动抽屉打开时当前项滚入视野（桌面轨 9 项恒可见，无需滚动）
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const raf = requestAnimationFrame(() => {
+      const item = navRef.current?.querySelector('.drawer-item.active');
+      if (item && item.offsetParent !== null) item.scrollIntoView({ block: 'center' });
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [mobileOpen, pageId]);
 
   // 最近访问（命令面板置顶）：只记合法页面
   useEffect(() => {
     if (page) recordRecentPage(pageId);
-    if (group) {
-      try {
-        const last = JSON.parse(localStorage.getItem(DOMAIN_LAST_KEY) || '{}');
-        last[group.id] = pageId;
-        localStorage.setItem(DOMAIN_LAST_KEY, JSON.stringify(last));
-      } catch { /* 忽略 */ }
-    }
-  }, [pageId, page, group]);
-
-  const toggleCollapsed = useCallback(() => {
-    setCollapsed(v => {
-      try { localStorage.setItem(COLLAPSED_KEY, v ? '0' : '1'); } catch { /* 忽略 */ }
-      return !v;
-    });
-  }, []);
+  }, [pageId, page]);
 
   // 全局快捷键：⌘K/Ctrl+K 命令面板；? 快捷键帮助（输入框内不触发）；Esc 关移动端导航
   useEffect(() => {
@@ -531,6 +571,28 @@ export default function AppLayout({ pageId, children }) {
       ...p, label: p.label, icon: entry.icon, group: g.label
     }))), [hasAnyPermission]);
 
+  const canSee = pg => Boolean(pg && (!pg.anyPermission || hasAnyPermission(pg.anyPermission)));
+
+  // 移动抽屉分组：全部 21 页（权限过滤后为空的组整组不渲染）
+  const visibleGroups = useMemo(() => NAV_IA
+    .map(domain => ({
+      domain,
+      pages: domain.pages
+        .map(entry => ({ entry, page: findPage(entry.id) }))
+        .filter(({ page: pg }) => canSee(pg))
+    }))
+    .filter(({ pages }) => pages.length), [hasAnyPermission]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 桌面轨 9 项（权限过滤：直达项看页面权限，二级项看其收纳页有无可见）
+  const railItems = useMemo(() => RAIL_ITEMS.map(item => {
+    if (item.sep) return item;
+    if (item.pageId) return canSee(findPage(item.pageId)) ? item : null;
+    const sections = item.sections
+      .map(sec => ({ ...sec, pages: sec.pages.filter(pid => canSee(findPage(pid))) }))
+      .filter(sec => sec.pages.length);
+    return sections.length ? { ...item, sections } : null;
+  }).filter(Boolean), [hasAnyPermission]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const paletteActions = useMemo(() => [
     {
       id: 'new-chat', label: '新建作业', icon: 'chat', hint: '作业',
@@ -556,19 +618,14 @@ export default function AppLayout({ pageId, children }) {
       run: () => navigate('settings')
     },
     {
-      id: 'toggle-sidebar', label: collapsed ? '展开上下文面板' : '收起上下文面板', icon: 'panelLeft',
-      hint: '动作', keywords: '面板 折叠 展开 sidebar',
-      run: toggleCollapsed
-    },
-    {
       id: 'shortcuts', label: '键盘快捷键', icon: 'keyboard', hint: '?',
       keywords: '快捷键 帮助 shortcut help',
       run: () => setShortcutsOpen(true)
     }
-  ], [collapsed, setPreference, toggleCollapsed]);
+  ], [setPreference]);
 
   return (
-    <div className="app-shell">
+    <div className="app-shell ph24-shell">
       {/* hash 路由下不能用 href="#main-content"（会被解析成页面），JS 落焦到 main */}
       <a className="skip-link" href="#main-content"
         onClick={e => {
@@ -582,127 +639,131 @@ export default function AppLayout({ pageId, children }) {
         <button type="button" className="nav-scrim" aria-label="关闭导航"
           onClick={() => setMobileOpen(false)} />
       ) : null}
-      <aside id="app-sidebar" aria-label="主导航"
-        className={`sidebar ph3-shell${collapsed ? ' collapsed' : ''}${mobileOpen ? ' open' : ''}`}>
-        {/* 盾轨：品牌标记 + 5 个任务域；点击直达该域上次页面 */}
-        <div className="domain-rail">
-          <button type="button" className="rail-brand" aria-label="PanghuSec 胖虎安全，回到仪表盘"
-            title="PanghuSec 胖虎安全" onClick={() => navigate('dashboard')}>
-            <BrandMark size={34} />
-          </button>
-          <nav className="rail-domains" aria-label="任务域">
-            {NAV_IA.map(domain => {
-              const visible = domain.pages
-                .map(entry => ({ entry, page: findPage(entry.id) }))
-                .filter(({ page: pg }) => pg && (!pg.anyPermission || hasAnyPermission(pg.anyPermission)));
-              if (!visible.length) return null;
-              const active = group?.id === domain.id;
-              return (
-                <button key={domain.id} type="button"
-                  className={`rail-domain${active ? ' active' : ''}`}
-                  aria-current={active ? 'true' : undefined}
-                  aria-label={`${domain.label}域`}
-                  onClick={() => {
-                    let target = visible[0].entry.id;
-                    try {
-                      const last = JSON.parse(localStorage.getItem(DOMAIN_LAST_KEY) || '{}')[domain.id];
-                      if (visible.some(v => v.entry.id === last)) target = last;
-                    } catch { /* 忽略 */ }
-                    setMobileOpen(false);
-                    if (target !== pageId) navigate(target);
-                    else setMobileOpen(true);
-                  }}>
-                  <Icon name={domain.icon} size={20} />
-                  <span>{domain.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-          <button type="button" className="rail-collapse" onClick={toggleCollapsed}
-            aria-expanded={!collapsed}
-            aria-label={collapsed ? '展开上下文面板' : '收起上下文面板'}
-            title={collapsed ? '展开上下文面板' : '收起上下文面板'}>
-            <Icon name={collapsed ? 'expand' : 'collapse'} size={16} />
+
+      {/* 全宽顶栏：左 Logo + 搜索胶囊居左，右新建作业 + 主题/通知/用户 */}
+      <header className="topbar ph-topbar">
+        <div className="topbar-brand-wrap">
+          <IconBtn icon="menu" label="打开导航" className="menu-btn"
+            aria-expanded={mobileOpen} aria-controls="app-sidebar"
+            onClick={() => setMobileOpen(true)} />
+          <button type="button" className="topbar-brand"
+            aria-label="PanghuSec 胖虎安全，回到仪表盘" title="PanghuSec 胖虎安全"
+            onClick={() => navigate('dashboard')}>
+            <BrandMark size={32} />
+            <span className="topbar-wordmark"><b>Panghu</b><span className="brand-sec">Sec</span></span>
           </button>
         </div>
-        {/* 上下文面板：当前域页面（移动端为抽屉，列全部域） */}
-        <div className="context-panel">
-          <div className="context-brand">
-            <span className="context-brand-name">PanghuSec <span>胖虎安全</span></span>
+        <button type="button" className="topbar-search"
+          aria-label={`打开命令面板（快捷键 ${PALETTE_KEY_LABEL}）`}
+          aria-keyshortcuts={IS_MAC ? 'Meta+K' : 'Control+K'}
+          onClick={() => setPaletteOpen(true)}>
+          <Icon name="search" size={16} />
+          <span className="topbar-search-label">搜索页面与动作</span>
+          <span className="kbd" aria-hidden="true">{PALETTE_KEY_LABEL}</span>
+        </button>
+        <div className="topbar-status">
+          <Button variant="primary" size="sm" icon="plus" className="topbar-new-job"
+            onClick={() => navigate('chat', { new: String(Date.now()) })}>
+            新建作业
+          </Button>
+          <ThemeMenu />
+          <NotificationBell />
+          <span className="topbar-divider" aria-hidden="true" />
+          <UserMenu
+            onOpenPalette={() => setPaletteOpen(true)}
+            onOpenShortcuts={() => setShortcutsOpen(true)}
+          />
+        </div>
+      </header>
+
+      <div className="shell-body">
+        {/* 80px 图标轨（v24 小样）：9 项主导航 + 分隔线 + spacer；
+            能力/设置展开二级飞出收纳其余 14 页；移动端抽屉列全部 21 页 */}
+        <aside id="app-sidebar" aria-label="主导航"
+          className={`sidebar ph24-rail${mobileOpen ? ' open' : ''}`}>
+          <div className="rail-head">
             <IconBtn icon="x" label="关闭导航" plain className="sidebar-close"
               onClick={() => setMobileOpen(false)} />
           </div>
-          <nav className="sidebar-nav" ref={navRef} aria-label="当前域页面">
-            {(mobileOpen ? NAV_IA : NAV_IA.filter(d => d.id === group?.id)).map(domain => {
-              const pages = domain.pages
-                .map(entry => ({ entry, page: findPage(entry.id) }))
-                .filter(({ page: pg }) => pg && (!pg.anyPermission || hasAnyPermission(pg.anyPermission)));
-              if (!pages.length) return null;
+          <nav className="rail-nav" aria-label="主导航">
+            {railItems.map((item, idx) => {
+              if (item.sep) {
+                // 分隔线只在前后都有可见项时出现（权限过滤后不留孤线）
+                return idx > 0 && idx < railItems.length - 1
+                  ? <div key="sep" className="rail-sep" aria-hidden="true" /> : null;
+              }
+              const active = item.pageId
+                ? item.pageId === pageId
+                : RAIL_PARENT.get(pageId) === item.id;
+              const button = (
+                <button key={item.id} type="button"
+                  ref={item.sections ? el => { flyoutBtnRefs.current[item.id] = el; } : undefined}
+                  title={item.pageId ? pageLabel({ id: item.pageId }) : `${item.label}（展开更多页面）`}
+                  aria-label={item.pageId ? pageLabel({ id: item.pageId }) : `${item.label}，展开更多页面`}
+                  aria-haspopup={item.sections ? 'menu' : undefined}
+                  aria-expanded={item.sections ? flyout === item.id : undefined}
+                  className={`rail-item nav-item${active ? ' active' : ''}`}
+                  aria-current={item.pageId && active ? 'page' : undefined}
+                  onClick={() => {
+                    if (item.pageId) navigate(item.pageId);
+                    else setFlyout(v => (v === item.id ? null : item.id));
+                  }}>
+                  <Icon name={item.icon} size={21} strokeWidth={1.7} />
+                  <span className="rail-label" aria-hidden="true">{item.label}</span>
+                </button>
+              );
+              if (!item.sections) return button;
               return (
-                <div key={domain.id} className="nav-group">
-                  <div className="nav-group-label"><span>{domain.label}</span></div>
-                  {pages.map(({ entry }) => (
-                    <button key={entry.id} type="button" title={pageLabel(entry)}
-                      className={`nav-item${entry.id === pageId ? ' active' : ''}`}
-                      aria-current={entry.id === pageId ? 'page' : undefined}
-                      onClick={() => { setMobileOpen(false); navigate(entry.id); }}>
-                      <span className="nav-icon" aria-hidden="true">
-                        <Icon name={entry.icon} size={17} />
-                      </span>
-                      <span className="nav-label">{pageLabel(entry)}</span>
-                    </button>
-                  ))}
+                <div key={item.id} className="rail-flyout-wrap">
+                  {button}
+                  {flyout === item.id ? (
+                    <div className="rail-flyout" role="menu" ref={flyoutRef}
+                      aria-label={`${item.label}页面`}>
+                      {item.sections.map(sec => (
+                        <div key={sec.label} className="rail-flyout-group" role="group"
+                          aria-label={sec.label}>
+                          <div className="rail-flyout-label" aria-hidden="true">{sec.label}</div>
+                          {sec.pages.map(pid => {
+                            const entry = IA_PAGE_MAP.get(pid);
+                            return (
+                              <button key={pid} type="button" role="menuitem"
+                                className={`rail-flyout-item${pid === pageId ? ' active' : ''}`}
+                                aria-current={pid === pageId ? 'page' : undefined}
+                                onClick={() => { setFlyout(null); navigate(pid); }}>
+                                <Icon name={entry?.icon || 'grid'} size={18} strokeWidth={1.7} />
+                                <span>{pageLabel({ id: pid })}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
               );
             })}
+            <div className="rail-spacer" aria-hidden="true" />
           </nav>
-        </div>
-      </aside>
+          {/* 移动端抽屉：全部页面全名横排（桌面隐藏） */}
+          <nav className="drawer-nav" ref={navRef} aria-label="全部页面">
+            {visibleGroups.map(({ domain, pages }) => (
+              <div key={domain.id} className="rail-group" role="group" aria-label={domain.label}>
+                <div className="drawer-group-label" aria-hidden="true">{domain.label}</div>
+                {pages.map(({ entry }) => (
+                  <button key={entry.id} type="button" title={pageLabel(entry)}
+                    aria-label={pageLabel(entry)}
+                    className={`drawer-item${entry.id === pageId ? ' active' : ''}`}
+                    aria-current={entry.id === pageId ? 'page' : undefined}
+                    onClick={() => { setMobileOpen(false); navigate(entry.id); }}>
+                    <Icon name={entry.icon} size={19} strokeWidth={1.7} />
+                    <span aria-hidden="true">{pageLabel(entry)}</span>
+                  </button>
+                ))}
+              </div>
+            ))}
+          </nav>
+        </aside>
 
-      <div className="app-main">
-        {/* 顶栏 v2 三区：左=当前作业上下文（分组眉题+页名），中=搜索胶囊，
-            右=状态灯组（版本/主题/通知）+ 用户 */}
-        <header className="topbar ph-topbar">
-          <div className="topbar-context">
-            <IconBtn icon="menu" label="打开导航" className="menu-btn"
-              aria-expanded={mobileOpen} aria-controls="app-sidebar"
-              onClick={() => setMobileOpen(true)} />
-            <nav className="breadcrumb" aria-label="面包屑">
-              <ol>
-                {group ? (
-                  <>
-                    <li className="crumb-group">{groupLabel(group)}</li>
-                    <li className="crumb-sep" aria-hidden="true">
-                      <Icon name="chevronRight" size={13} />
-                    </li>
-                  </>
-                ) : null}
-                <li className="crumb-page" aria-current="page">{currentLabel}</li>
-              </ol>
-            </nav>
-          </div>
-          <button type="button" className="topbar-search"
-            aria-label={`打开命令面板（快捷键 ${PALETTE_KEY_LABEL}）`}
-            aria-keyshortcuts={IS_MAC ? 'Meta+K' : 'Control+K'}
-            onClick={() => setPaletteOpen(true)}>
-            <Icon name="search" size={16} />
-            <span className="topbar-search-label">搜索页面与动作</span>
-            <span className="kbd" aria-hidden="true">{PALETTE_KEY_LABEL}</span>
-          </button>
-          <div className="topbar-status">
-            <Button variant="primary" size="sm" icon="plus" className="topbar-new-job"
-              onClick={() => navigate('chat', { new: String(Date.now()) })}>
-              新建作业
-            </Button>
-            <ThemeMenu />
-            <NotificationBell />
-            <span className="topbar-divider" aria-hidden="true" />
-            <UserMenu
-              onOpenPalette={() => setPaletteOpen(true)}
-              onOpenShortcuts={() => setShortcutsOpen(true)}
-            />
-          </div>
-        </header>
         <main className="app-content" id="main-content" ref={mainRef} tabIndex={-1}
           aria-label={page ? `${currentLabel}页面内容` : '页面内容'}>
           <div className="app-content-inner">{children}</div>

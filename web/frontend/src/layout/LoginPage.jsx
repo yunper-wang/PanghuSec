@@ -5,22 +5,46 @@ import { Icon } from '../components/icons.jsx';
 import { Alert, Button, Field, Input } from '../components/ui.jsx';
 import './layout.css';
 
-/** 品牌标记（v3）：手写内联 SVG 盾牌胖虎——盾牌轮廓 + 圆耳 + 虎纹 + 眼带，
- *  不再加载 logo.png（清晰度与 LCP）；favicon/登录/盾轨共用同一路径数据。
- *  深底（.on-dark 或盾轨内）用白+橙黄，浅底用海军蓝+橙黄，由 CSS 变量驱动。 */
+/** 品牌标记 DF-1「光圈守望」：外环 + 六叶片光圈 + 青绿核心，内联 SVG
+ *  不加载 logo.png（清晰度与 LCP）；登录/盾轨/chat 共用同一组件，
+ *  favicon 为 DF-5 粗线版（index.html 内联 data URI）。
+ *  浅色：外环墨蓝 #0b2a4a、叶片品牌蓝 #175cd3、核心 #0e9384（presentation 属性兜底）；
+ *  深色主题与盾轨（恒深蓝底）：外环白、叶片 #7db8f0、核心 #2dd4bf。
+ *  主题切换靠内嵌 <style> 类选择器，不依赖 layout.css 的旧 bm-* 规则。 */
+const BRAND_MARK_CSS = `
+.brand-mark-svg .pl-ring { stroke: #0b2a4a; }
+.brand-mark-svg .pl-blade { stroke: #175cd3; }
+.brand-mark-svg .pl-core { fill: #0e9384; }
+html[data-theme='dark'] .brand-mark-svg .pl-ring,
+.domain-rail .brand-mark-svg .pl-ring { stroke: #fff; }
+html[data-theme='dark'] .brand-mark-svg .pl-blade,
+.domain-rail .brand-mark-svg .pl-blade { stroke: #7db8f0; }
+html[data-theme='dark'] .brand-mark-svg .pl-core,
+.domain-rail .brand-mark-svg .pl-core { fill: #2dd4bf; }
+`;
+
+const APERTURE_BLADES = [
+  [32, 6, 42.5, 28.6],
+  [54.5, 19, 40.2, 39.4],
+  [54.5, 45, 29.7, 42.8],
+  [32, 58, 21.5, 35.4],
+  [9.5, 45, 23.8, 24.6],
+  [9.5, 19, 34.3, 21.2],
+];
+
 export function BrandMark({ size = 20 }) {
   return (
-    <svg className="brand-mark-svg" width={size} height={size} viewBox="0 0 48 48"
+    <svg className="brand-mark-svg" width={size} height={size} viewBox="0 0 64 64"
       aria-hidden="true" focusable="false">
-      <path className="bm-shield" d="M24 3.5 40 9v13c0 10.2-6.8 18.4-16 22.5C14.8 40.4 8 32.2 8 22V9L24 3.5z"
-        fill="none" strokeWidth="2.6" strokeLinejoin="round" />
-      <circle className="bm-ear" cx="15.5" cy="14" r="3.8" />
-      <circle className="bm-ear" cx="32.5" cy="14" r="3.8" />
-      <path className="bm-stripe" d="M20.5 12.5v4M24 11.8v4.4M27.5 12.5v4"
-        fill="none" strokeWidth="2.2" strokeLinecap="round" />
-      <rect className="bm-band" x="13.5" y="21" width="21" height="5.6" rx="2.8" />
-      <path className="bm-mouth" d="M20 33.5c1.2 1.1 2.6 1.6 4 1.6s2.8-.5 4-1.6"
-        fill="none" strokeWidth="2.2" strokeLinecap="round" />
+      <style>{BRAND_MARK_CSS}</style>
+      <circle className="pl-ring" cx="32" cy="32" r="26" fill="none"
+        stroke="#0b2a4a" strokeWidth="4.2" />
+      <g fill="none" stroke="#175cd3" strokeWidth="4.2" strokeLinecap="round">
+        {APERTURE_BLADES.map(([x1, y1, x2, y2]) => (
+          <line key={`${x1}-${y1}`} className="pl-blade" x1={x1} y1={y1} x2={x2} y2={y2} />
+        ))}
+      </g>
+      <circle className="pl-core" cx="32" cy="32" r="5" fill="#0e9384" />
     </svg>
   );
 }
