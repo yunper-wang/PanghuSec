@@ -159,7 +159,7 @@ market, the container also needs the Docker socket: add
 `- /var/run/docker.sock:/var/run/docker.sock` under `volumes:` in a
 `docker-compose.override.yml` and restart.
 
-The compose file defaults to the published `slim` image (`ghcr.io/yunper-wang/panghusec:slim`); `docker compose up -d --build` builds locally instead, and `PANGHU_DOCKER_TARGET=kali` selects the full-tooling local build (no prebuilt kali image is published yet). To use a different prebuilt image, set `PANGHU_IMAGE` in `.env` and run `docker compose pull && docker compose up -d`. Persistent data is stored under `./docker-data/` by default. Set `PANGHU_HTTP=true` when TLS is terminated by a reverse proxy.
+The compose file defaults to the published `slim` image (`ghcr.io/yunper-wang/panghusec:slim`); `docker compose up -d --build` builds locally instead, and `PANGHU_DOCKER_TARGET=kali` selects the full-tooling local build (no prebuilt kali image is published yet). To use a different prebuilt image, set `PANGHU_IMAGE` in `.env` and run `docker compose pull && docker compose up -d`. Storage is bound automatically via Docker named volumes (no manual setup), with a 10GB soft quota configurable via `PANGHU_STORAGE_QUOTA_GB` (`0` = unlimited). Set `PANGHU_HTTP=true` when TLS is terminated by a reverse proxy.
 
 ## Configuration
 

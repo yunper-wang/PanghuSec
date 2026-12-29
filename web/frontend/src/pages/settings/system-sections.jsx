@@ -232,6 +232,7 @@ export function StorageSection() {
   });
   const totals = status.data?.totals || {};
   const fs = status.data?.filesystem || {};
+  const quota = status.data?.quota || {};
   const statusCategories = Array.isArray(status.data?.categories) ? status.data.categories : [];
 
   const refresh = async () => {
@@ -301,7 +302,14 @@ export function StorageSection() {
               重新扫描
             </Button>
           )}>
+          {quota.over_quota || quota.near_quota ? (
+            <Alert tone={quota.over_quota ? 'error' : 'warning'}>{quota.message}</Alert>
+          ) : null}
           <div className="stats-grid">
+            <Stat label="存储配额" value={quota.quota_bytes ? formatBytes(quota.quota_bytes) : '不限'} />
+            <Stat label="配额已用" value={quota.quota_bytes
+              ? `${formatBytes(quota.used_bytes)}（${quota.percent ?? 0}%）`
+              : formatBytes(quota.used_bytes)} />
             <Stat label="总占用" value={formatBytes(totals.bytes)} />
             <Stat label="文件/对象数" value={formatNumber(totals.units)} />
             <Stat label="可回收" value={formatBytes(totals.reclaimable_bytes)} />

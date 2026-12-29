@@ -129,6 +129,59 @@ pub(super) fn storage_root(state: &AppState, category: &str) -> PathBuf {
     }
 }
 
+
+/// 存储软配额（GB）：`PANGHU_STORAGE_QUOTA_GB`，默认 10，0 = 不限，
+/// 非法值回落默认。Docker 命名卷没有跨平台的硬容量上限，所以配额是
+/// 护栏提示（状态接口 + 设置页 + 容器启动日志），不拦截启动、不删数据。
+pub(super) fn storage_quota_bytes_from(raw: Option<&str>) -> u64 {
+    const DEFAULT_GB: f64 = 10.0;
+    let gb = raw
+        .and_then(|value| value.trim().parse::<f64>().ok())
+        .filter(|value| value.is_finite() && *value >= 0.0)
+        .unwrap_or(DEFAULT_GB);
+    (gb * 1024.0 * 1024.0 * 1024.0) as u64
+}
+
+pub(super) fn storage_quota_bytes() -> u64 {
+    storage_quota_bytes_from(std::env::var("PANGHU_STORAGE_QUOTA_GB").ok().as_deref())
+}
+
+/// 配额计量范围：compose 自动绑定的六个持久化目录。
+pub(super) fn quota_used_bytes(state: &AppState) -> u64 {
+    let base = config_base(state);
+    ["config", "data", "chat_uploads", "log", "tmp", "knowledge_base"]
+        .iter()
+        .map(|dir| directory_stats(&base.join(dir)).1)
+        .sum()
+}
+
+pub(super) fn quota_payload(used_bytes: u64, quota_bytes: u64) -> Value {
+    let percent = if quota_bytes == 0 {
+        0.0
+    } else {
+        used_bytes as f64 * 100.0 / quota_bytes as f64
+    };
+    let over_quota = quota_bytes > 0 && used_bytes >= quota_bytes;
+    let near_quota = quota_bytes > 0 && !over_quota && percent >= 90.0;
+    let message = if quota_bytes == 0 {
+        "存储配额未启用（不限大小）。".to_string()
+    } else if over_quota {
+        "存储已超过配额，服务照常运行、不会自动删数据。请在下方清理，或把环境变量 PANGHU_STORAGE_QUOTA_GB 调大后重启。".to_string()
+    } else if near_quota {
+        "存储快满了（已用超过配额的 90%）。建议清理，或把环境变量 PANGHU_STORAGE_QUOTA_GB 调大。".to_string()
+    } else {
+        "存储空间充足。".to_string()
+    };
+    json!({
+        "quota_bytes": quota_bytes,
+        "used_bytes": used_bytes,
+        "percent": (percent * 10.0).round() / 10.0,
+        "over_quota": over_quota,
+        "near_quota": near_quota,
+        "message": message,
+    })
+}
+
 pub(super) async fn storage_meta(
     State(_state): State<AppState>,
     authenticated: Authenticated,
@@ -180,7 +233,9 @@ pub(super) async fn storage_status(
             "removable_bytes": bytes,
         }));
     }
+    let quota = quota_payload(quota_used_bytes(&state), storage_quota_bytes());
     Ok(Json(json!({
+        "quota": quota,
         "filesystem": {
             "path": state.config_path.as_deref().and_then(FsPath::parent).unwrap_or_else(|| FsPath::new(".")),
         },
@@ -550,3 +605,33 @@ pub(super) async fn handle_terminal_websocket(socket: axum::extract::ws::WebSock
     let _ = child.kill().await;
 }
 
+#[cfg(test)]
+mod quota_tests {
+    use super::*;
+
+    #[test]
+    fn quota_defaults_to_10gb() {
+        assert_eq!(storage_quota_bytes_from(None), 10 * 1024 * 1024 * 1024);
+        assert_eq!(storage_quota_bytes_from(Some("abc")), 10 * 1024 * 1024 * 1024);
+        assert_eq!(storage_quota_bytes_from(Some("-5")), 10 * 1024 * 1024 * 1024);
+    }
+
+    #[test]
+    fn quota_is_configurable_and_zero_means_unlimited() {
+        assert_eq!(storage_quota_bytes_from(Some("50")), 50 * 1024 * 1024 * 1024);
+        assert_eq!(storage_quota_bytes_from(Some("0")), 0);
+        assert_eq!(storage_quota_bytes_from(Some(" 2.5 ")), 2_684_354_560);
+    }
+
+    #[test]
+    fn quota_payload_warns_in_plain_language() {
+        let over = quota_payload(11, 10);
+        assert_eq!(over["over_quota"], true);
+        assert!(over["message"].as_str().unwrap().contains("超过配额"));
+        let near = quota_payload(9, 10);
+        assert_eq!(near["near_quota"], true);
+        assert!(near["message"].as_str().unwrap().contains("快满了"));
+        let unlimited = quota_payload(u64::MAX / 2, 0);
+        assert_eq!(unlimited["over_quota"], false);
+    }
+}
