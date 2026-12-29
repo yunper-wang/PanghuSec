@@ -279,7 +279,7 @@ cargo test -p panghusec-server --test server_api native_rust_beacon_runs_real_en
 
 ## Recent Changes
 
-- **2026-12-29 · Layout refactor v2 (breathing room) + misalignment sweep**: all 21 pages moved to the unified layout tokens above; the chat page dropped its nested cards (active tasks merged into the title pill, frameless message canvas, 1000px message/composer column, 272px collapsible session rail); a full overlap/clipping audit across 21 pages × 3 viewports fixed tab/result-count squeezing (e.g. Security “Pending · 0 items”), long-filename truncation, mobile chat stacking, and toolbar cut-off. Function, APIs, and routes are unchanged.
+- **2026-12-29 · Layout refactor v2 (breathing room) + misalignment sweep**: all 21 pages moved to the unified layout tokens above; the chat page dropped its nested cards (active tasks merged into the title pill, frameless message canvas, 1000px message/composer column, 272px collapsible session rail); a full overlap/clipping audit across 21 pages × 3 viewports fixed tab/result-count squeezing (e.g. Security “Pending · 0 items”), long-filename truncation, mobile chat stacking, toolbar cut-off, and row menus being covered by the next row’s sticky action cell. Function, APIs, and routes are unchanged.
 
 ## License
 

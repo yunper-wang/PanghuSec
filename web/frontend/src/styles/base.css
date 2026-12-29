@@ -1742,6 +1742,9 @@ button.row-line:active, .chat-sess:active, .tab:active,
 }
 .table th.col-actions { background: var(--dt-sticky-bg, var(--table-head-bg)); z-index: 6; }
 .table td.col-actions { z-index: 2; }
+/* 菜单打开时抬升本行操作列：fixed 菜单困在 sticky 单元格的层叠上下文内，
+   不抬升会被下一行操作列盖住拦截点击（final-recheck 删除文件夹超时） */
+.table td.col-actions:has(.ui-menu, .dt-menu) { z-index: 70; }
 .table tbody tr:hover td.col-actions { background: var(--row-hover); }
 .table tbody tr.dt-selected td.col-actions { background: var(--row-selected-bg, var(--brand-soft)); }
 

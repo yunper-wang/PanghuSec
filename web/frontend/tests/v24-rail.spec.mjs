@@ -53,16 +53,16 @@ test('v24 轨：9 项、几何对小样、无溢出，二级栏收纳其余页',
   expect(m.labels).toEqual(RAIL_LABELS);
   expect(m.rail.w).toBe(80);
   expect(m.railPadding).toBe('18px 10px');
-  expect(m.itemPadding).toBe('10px 0px 8px');
-  expect(m.itemGap).toBe('5px');
+  expect(m.itemPadding).toBe('12px 0px 10px'); // 布局重构 v2 呼吸感左轨项距
+  expect(m.itemGap).toBe('6px');
   expect(m.itemRadius).toBe('12px');
-  expect(m.itemFont).toBe('11px/600'); // 首项为选中态
+  expect(m.itemFont).toBe('11.5px/600'); // 首项为选中态
   expect(m.svg).toEqual({ w: '21', h: '21', sw: '1.7' });
   expect(m.activeBg).toBe('rgb(239, 244, 255)'); // #eff4ff
   expect(m.activeColor).toBe('rgb(23, 92, 211)'); // #175cd3
   expect(m.sepCount).toBe(1);
   expect(m.sep.h).toBe(1);
-  expect(m.sep.margin).toBe('10px 14px');
+  expect(m.sep.margin).toBe('12px 14px'); // v2 呼吸感
   expect(m.sepIndex).toBe(7); // 7 项之后
   expect(m.spacerH).toBeGreaterThan(0);
   expect(m.docOverflow).toBe(0);
