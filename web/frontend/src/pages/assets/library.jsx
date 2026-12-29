@@ -462,7 +462,7 @@ export default function AssetLibrary({ query, patch }) {
               {
                 key: 'risk_level', label: '风险等级', width: 120,
                 render: r => (
-                  <span>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, whiteSpace: 'nowrap' }}>
                     <RiskTag level={r.risk_level} />
                     {Number(r.vulnerability_count || 0) > 0
                       ? <span className="muted small"> {formatNumber(r.vulnerability_count)} 漏洞</span> : null}

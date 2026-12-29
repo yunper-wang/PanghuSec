@@ -1825,3 +1825,49 @@ button.row-line:active, .chat-sess:active, .tab:active,
   .stat { padding: 18px; }
   .stat-value { font-size: 28px; }
 }
+
+/* 2026-12-29 错位排查修复：结果计数不得挤进分段页签容器
+   （安全防护「待审批 共0条」重叠）；页签行=分段组 + 右侧计数。 */
+.ph3-view-tabs {
+  display: flex; align-items: center; gap: 16px; width: 100%;
+  background: transparent; border: 0; padding: 0; overflow: visible;
+}
+.ph3-tablist {
+  display: inline-flex; gap: 2px; padding: 4px; max-width: 100%;
+  border: 1px solid var(--hairline); border-radius: 14px;
+  background: var(--surface-2); overflow-x: auto; scrollbar-width: none;
+}
+.ph3-tablist::-webkit-scrollbar { display: none; }
+.ph3-result-count { margin-left: auto; white-space: nowrap; flex: none; }
+@media (max-width: 640px) {
+  .ph3-view-tabs { flex-wrap: wrap; gap: 10px; }
+  .ph3-result-count { margin-left: 0; }
+}
+
+/* 2026-12-29 错位排查修复包（21 页 × 1440/1024/390 自动排查） */
+.ellipsis { display: block; max-width: 100%; min-width: 0; }
+.table td.cell-ellipsis { max-width: 260px; }
+.table td.cell-ellipsis .ellipsis { max-width: 100%; }
+.ph3-tablist { min-width: 0; flex: 0 1 auto; }
+.ph3-view-tab { flex: none; white-space: nowrap; }
+.chat-page { height: calc(100dvh - var(--topbar-h) - 96px); min-height: 480px; }
+@media (max-width: 900px) {
+  /* 工具栏换行不裁切（原单行横滚会把右侧动作切出视口） */
+  .toolbar { flex-wrap: wrap; overflow-x: visible; }
+  .toolbar > * { flex: 0 1 auto; }
+  .toolbar .search-input { flex: 1 1 190px; }
+  .chat-page { height: auto; min-height: 0; }
+  .chat-page .chat-layout { grid-template-rows: auto auto; }
+  .chat-page .chat-sessions { max-height: 340px; }
+  .chat-page .chat-thread { min-height: 520px; }
+}
+.table td.cell-ellipsis { max-width: 0; }
+.table td .btn { max-width: 100%; }
+.table td .btn > span { min-width: 0; overflow: hidden; }
+.table .dt-sort-btn { max-width: 100%; overflow: hidden; white-space: nowrap; }
+.card > .ph3-view-tabs { padding: 20px 24px 4px; }
+@media (max-width: 900px) {
+  .chat-page .chat-scroll { max-height: none; min-height: 300px; }
+  .chat-page .chat-thread { min-height: 0; }
+  .card > .ph3-view-tabs { padding: 16px 16px 4px; }
+}

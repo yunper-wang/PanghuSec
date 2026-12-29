@@ -212,6 +212,10 @@ npm run test:ui
 
 `npm run audit:api` treats the Rust `Router::route` as the source of truth and checks frontend API calls against the backend contract.
 
+The frontend uses one unified layout system across all 21 pages: 44px content padding, 24/16px spacing tiers, 18px-radius cards with 28px padding, 64px list rows, 42px controls, a single-layer page header (no stacked cards), and a frameless chat canvas whose message column and composer share a 1000px width. Misalignment/overlap is regression-tested by `tests/overlap-audit.spec.mjs` (21 pages × 1440/1024/390).
+
+> **Change rule**: every change to this repository must update the README (both `README.md` and `README_CN.md`) in the same PR.
+
 ## Documentation
 
 | Topic | Link |
@@ -272,6 +276,10 @@ cargo test -p panghusec-server --test server_api native_rust_beacon_runs_real_en
 
 - Burp Suite extension: [`plugins/burp-suite/panghusec-burp-extension`](plugins/burp-suite/panghusec-burp-extension)
 - Chrome / Edge extension: [`plugins/browser-extension/panghusec-browser-extension`](plugins/browser-extension/panghusec-browser-extension)
+
+## Recent Changes
+
+- **2026-12-29 · Layout refactor v2 (breathing room) + misalignment sweep**: all 21 pages moved to the unified layout tokens above; the chat page dropped its nested cards (active tasks merged into the title pill, frameless message canvas, 1000px message/composer column, 272px collapsible session rail); a full overlap/clipping audit across 21 pages × 3 viewports fixed tab/result-count squeezing (e.g. Security “Pending · 0 items”), long-filename truncation, mobile chat stacking, and toolbar cut-off. Function, APIs, and routes are unchanged.
 
 ## License
 
