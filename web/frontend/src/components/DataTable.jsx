@@ -585,7 +585,7 @@ export function DataTable({
           {toolbarExtra}
           <span className="spacer" />
           <span className="dt-tools-cluster">
-          <ToolMenu label={`列 · ${visibleColumns.length}/${columns.length}`} icon="grid" menuLabel={`列显隐，已显示 ${visibleColumns.length} 列，共 ${columns.length} 列`}>
+          <ToolMenu label={`列设置 · ${visibleColumns.length}/${columns.length}`} icon="grid" menuLabel={`列显隐，已显示 ${visibleColumns.length} 列，共 ${columns.length} 列`}>
             {close => (
               <>
                 <div className="dt-menu-title">显示列 · {visibleColumns.length}/{columns.length}</div>

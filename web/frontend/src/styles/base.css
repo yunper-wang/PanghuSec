@@ -1707,9 +1707,9 @@ button.row-line:active, .chat-sess:active, .tab:active,
   }
   .notification-menu { left: 12px; width: auto; }
 }
-/* #5 Toast：桌面右下（避顶栏用户区），移动顶部安全区下 */
+/* #5 Toast：桌面左下避左轨（右下会盖抽屉底部主按钮），移动顶部安全区下 */
 .toast-stack {
-  top: auto; right: calc(16px + env(safe-area-inset-right, 0px));
+  top: auto; right: auto; left: calc(96px + env(safe-area-inset-left, 0px));
   bottom: calc(16px + env(safe-area-inset-bottom, 0px));
 }
 @media (max-width: 900px) {

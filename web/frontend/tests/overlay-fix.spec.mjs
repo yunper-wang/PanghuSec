@@ -105,11 +105,11 @@ test('#1 <1100px 二级栏覆盖式 + scrim + 关闭钮', async ({ page }) => {
   await expect(page.locator('.secondary-scrim')).toHaveCount(0);
 });
 
-test('#2/#3/#4/#5 菜单钳制、列计数、批量条内嵌、Toast 右下', async ({ page }) => {
+test('#2/#3/#4/#5 菜单钳制、列计数、批量条内嵌、Toast 左下避抽屉按钮', async ({ page }) => {
   await installAllMocks(page);
   await gotoReady(page, 'vulnerabilities');
   // 列按钮显示已选数，菜单在视口内
-  const colBtn = page.getByRole('button', { name: /^列 · \d+\/\d+$/ }).first();
+  const colBtn = page.getByRole('button', { name: /^列设置 · \d+\/\d+$/ }).first();
   await expect(colBtn).toBeVisible();
   await colBtn.click();
   const dtMenu = page.locator('.dt-menu');
@@ -138,13 +138,13 @@ test('#2/#3/#4/#5 菜单钳制、列计数、批量条内嵌、Toast 右下', as
     expect(bulkBox.y + bulkBox.height).toBeLessThanOrEqual(pagerBox.y + 1);
   }
   await page.screenshot({ path: `${SHOT}/desktop-bulk-inline.png` });
-  // Toast 桌面右下
+  // Toast 桌面左下（不盖右下抽屉主按钮）
   const toastPos = await page.locator('.toast-stack').evaluate(el => {
     const cs = getComputedStyle(el);
-    return { bottom: cs.bottom, right: cs.right, top: cs.top };
+    return { bottom: cs.bottom, left: cs.left, top: cs.top };
   });
   expect(toastPos.bottom).toBe('16px');
-  expect(toastPos.right).toBe('16px');
+  expect(toastPos.left).toBe('96px');
   // 顶栏用户菜单钳制在视口内
   await page.getByRole('button', { name: /用户菜单/ }).click();
   const userMenu = page.locator('.user-menu');
