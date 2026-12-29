@@ -4,13 +4,13 @@ import { installAllMocks } from './mock-all.mjs';
 /**
  * v24 左侧轨回归：桌面轨只有 9 项（总览/对话/测评/资产/漏洞/任务/
  * 工作流 + 分隔线 + 能力/设置）+ spacer，几何逐项对小样 .rail 规格；
- * 其余 14 页在能力/设置二级飞出面板；移动抽屉列全部 21 页。
+ * 其余 14 页在能力/设置在流二级栏（236px 挤开主内容）；移动抽屉列全部 21 页。
  * 截图路径可由 V24FIX_SHOT 指定（默认 test-results/）。
  */
 const SHOT = process.env.V24FIX_SHOT || 'test-results/v24fix-dashboard.png';
 const RAIL_LABELS = ['总览', '对话', '测评', '资产', '漏洞', '任务', '工作流', '能力', '设置'];
 
-test('v24 轨：9 项、几何对小样、无溢出，飞出收纳其余页', async ({ page }) => {
+test('v24 轨：9 项、几何对小样、无溢出，二级栏收纳其余页', async ({ page }) => {
   const errors = [];
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', e => errors.push(e.message));
@@ -68,19 +68,19 @@ test('v24 轨：9 项、几何对小样、无溢出，飞出收纳其余页', as
   expect(m.docOverflow).toBe(0);
   await page.screenshot({ path: SHOT });
 
-  // 能力飞出：10 页；设置飞出：4 页；合计 7 直达 + 14 = 21
-  await page.getByRole('button', { name: '能力，展开更多页面' }).click();
-  const flyout = page.locator('.rail-flyout');
+  // 能力二级栏：10 页；设置二级栏：4 页；合计 7 直达 + 14 = 21
+  await page.getByRole('button', { name: /能力，共 10 页/ }).click();
+  const flyout = page.locator('.rail-secondary');
   await expect(flyout).toBeVisible();
-  await expect(flyout.locator('.rail-flyout-item')).toHaveCount(10);
-  await page.screenshot({ path: SHOT.replace(/dashboard\.png$/, 'dashboard-capability-flyout.png') });
-  await flyout.getByRole('menuitem', { name: 'WebShell 管理' }).click();
+  await expect(flyout.locator('.rail-secondary-item')).toHaveCount(10);
+  await page.screenshot({ path: SHOT.replace(/dashboard\.png$/, 'dashboard-capability-secondary.png') });
+  await flyout.getByRole('button', { name: 'WebShell 管理' }).click();
   await expect(page).toHaveURL(/#\/webshell/);
   await expect(page.locator('.rail-item.active .rail-label')).toHaveText('能力');
 
-  await page.getByRole('button', { name: '设置，展开更多页面' }).click();
-  await expect(page.locator('.rail-flyout .rail-flyout-item')).toHaveCount(4);
-  await page.locator('.rail-flyout').getByRole('menuitem', { name: '系统设置' }).click();
+  await page.getByRole('button', { name: /设置，共 4 页/ }).click();
+  await expect(page.locator('.rail-secondary .rail-secondary-item')).toHaveCount(4);
+  await page.locator('.rail-secondary').getByRole('button', { name: '系统设置' }).click();
   await expect(page).toHaveURL(/#\/settings/);
   await expect(page.locator('.rail-item.active .rail-label')).toHaveText('设置');
   expect(errors).toEqual([]);

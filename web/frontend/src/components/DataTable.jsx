@@ -55,7 +55,7 @@ function writeStore(key, value) {
 /* 内嵌样式（PanghuSec v4）：只用令牌变量，深色随令牌切换自动适配。
    类名全部 dt- 前缀，与 base.css 现有 .table 等并存。 */
 const DT_CSS = `
-/* v2 指挥台：工具条成带、批量条悬浮胶囊、行选中橙指示、分页成簇 */
+/* v2 指挥台：工具条成带、批量条内嵌（不浮盖分页/末行）、行选中橙指示、分页成簇 */
 .dt-shell{position:relative}
 .dt-tools{display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap;
   padding:10px var(--sp-5);border-bottom:1px solid var(--hairline-2)}
@@ -72,9 +72,13 @@ const DT_CSS = `
 .dt-tool-btn:focus-visible,.dt-sort-btn:focus-visible,.dt-page-btn:focus-visible,
 .dt-bulk button:focus-visible,.dt-menu-item:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .dt-menu-wrap{position:relative}
-.dt-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:40;min-width:196px;max-height:320px;overflow:auto;
+.dt-menu{position:fixed;z-index:60;min-width:208px;max-width:min(300px,calc(100vw - 24px));
+  max-height:min(320px,calc(100dvh - 24px));overflow:auto;overscroll-behavior:contain;
   background:var(--surface);border:1px solid var(--deck-line);border-radius:var(--radius-xl);
-  box-shadow:var(--shadow);padding:6px;animation:pop-in .15s ease}
+  box-shadow:var(--shadow);padding:6px 6px 14px;animation:pop-in .15s ease;
+  -webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 18px),transparent);
+  mask-image:linear-gradient(180deg,#000 calc(100% - 18px),transparent)}
+.dt-menu[data-pos=false]{opacity:0;pointer-events:none}
 .dt-menu-title{font-size:var(--fs-xs);font-weight:650;color:var(--text-3);padding:6px 8px 4px}
 .dt-menu-item{display:flex;align-items:center;gap:9px;width:100%;min-height:36px;padding:7px 10px;border:0;border-radius:var(--radius-sm);
   background:none;color:var(--text);font-size:var(--fs-sm);line-height:1.35;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
@@ -84,7 +88,7 @@ const DT_CSS = `
 .dt-menu-item:disabled{opacity:.45;cursor:not-allowed}
 .dt-menu-item input[type=checkbox]{width:15px;height:15px;accent-color:var(--orange);margin:0;flex:none}
 .dt-menu-foot{display:flex;gap:6px;border-top:1px solid var(--hairline-2);margin-top:6px;padding:8px 8px 2px}
-.dt-bulk{display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap;margin:10px var(--sp-5);
+.dt-bulk{position:static;display:flex;align-items:center;gap:var(--sp-2);flex-wrap:wrap;margin:10px var(--sp-5);
   padding:8px 8px 8px 16px;border:1px solid var(--deck-line);
   border-radius:var(--radius-pill);box-shadow:var(--shadow-sm);
   background:var(--row-selected-bg);color:var(--text);font-size:var(--fs-sm)}
@@ -311,8 +315,40 @@ export function sortRows(rows, col, dir) {
 /* ================= 小型下拉菜单（列设置/密度共用） ================= */
 function ToolMenu({ label, icon, children, menuLabel }) {
   const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState(null);
   const wrapRef = useRef(null);
   const btnRef = useRef(null);
+  const menuRef = useRef(null);
+  // 单层原则：命令面板打开前广播关菜单
+  useEffect(() => {
+    const onCloseAll = () => setOpen(false);
+    window.addEventListener('panghu:close-menus', onCloseAll);
+    return () => window.removeEventListener('panghu:close-menus', onCloseAll);
+  }, []);
+  // 固定定位 + 视口翻转/钳制：右缘左开、底缘上开，绝不出屏盖分页
+  useEffect(() => {
+    if (!open) { setPos(null); return undefined; }
+    const place = () => {
+      const btn = btnRef.current; const menu = menuRef.current;
+      if (!btn || !menu) return;
+      const rect = btn.getBoundingClientRect();
+      const menuW = menu.offsetWidth;
+      const menuH = Math.min(menu.scrollHeight, window.innerHeight - 24, 320);
+      let left = rect.right - menuW;
+      left = Math.max(12, Math.min(left, window.innerWidth - menuW - 12));
+      const flipY = window.innerHeight - rect.bottom < menuH + 12 && rect.top > menuH + 12;
+      const top = flipY ? rect.top - menuH - 6 : rect.bottom + 6;
+      setPos({ left, top: Math.max(12, Math.min(top, window.innerHeight - menuH - 12)), flipY });
+    };
+    const raf = requestAnimationFrame(place);
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', place, true);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', place, true);
+    };
+  }, [open]);
   const pendingFocus = useRef(false);
   const focusables = () => [...(wrapRef.current?.querySelectorAll(
     '.dt-menu input:not(:disabled), .dt-menu button:not(:disabled)') || [])];
@@ -359,7 +395,10 @@ function ToolMenu({ label, icon, children, menuLabel }) {
         <Icon name="chevronDown" size={13} />
       </button>
       {open ? (
-        <div className="dt-menu" role="menu" aria-label={menuLabel || label}>
+        <div className="dt-menu" role="menu" ref={menuRef}
+          data-pos={pos ? 'true' : 'false'} data-flip={pos?.flipY ? 'up' : 'down'}
+          style={pos ? { left: pos.left, top: pos.top } : undefined}
+          aria-label={menuLabel || label}>
           {children(() => setOpen(false))}
         </div>
       ) : null}
@@ -546,10 +585,10 @@ export function DataTable({
           {toolbarExtra}
           <span className="spacer" />
           <span className="dt-tools-cluster">
-          <ToolMenu label="列设置" icon="grid" menuLabel="列显隐">
+          <ToolMenu label={`列设置 · ${visibleColumns.length}/${columns.length}`} icon="grid" menuLabel={`列显隐，已显示 ${visibleColumns.length} 列，共 ${columns.length} 列`}>
             {close => (
               <>
-                <div className="dt-menu-title">显示列</div>
+                <div className="dt-menu-title">显示列 · {visibleColumns.length}/{columns.length}</div>
                 {columns.map(col => {
                   const shown = col.hideable === false || !hiddenKeys.has(col.key);
                   const isLast = shown && visibleColumns.length <= 1;
@@ -571,7 +610,7 @@ export function DataTable({
               </>
             )}
           </ToolMenu>
-          <ToolMenu label="密度" icon="menu" menuLabel="表格密度">
+          <ToolMenu label={`密度 · ${density === 'compact' ? '紧凑' : '舒适'}`} icon="menu" menuLabel="表格密度">
             {close => (
               <>
                 <div className="dt-menu-title">行密度</div>
@@ -593,7 +632,7 @@ export function DataTable({
       ) : null}
 
       {showBulkBar ? (
-        <div className="dt-bulk" role="region" aria-label="批量操作">
+        <div className="dt-bulk dt-bulk-inline" role="region" aria-label="批量操作">
           <span className="dt-bulk-count">已选 {selectedCount} 项</span>
           {(bulkActions || []).map(action => (
             <button key={action.label} type="button" className="dt-tool-btn"

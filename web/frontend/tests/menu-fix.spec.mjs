@@ -80,7 +80,7 @@ test('主要菜单逐个打开截图', async ({ page }) => {
     await page.keyboard.press('Escape');
   }
   // 列设置菜单
-  const colBtn = page.getByRole('button', { name: /列设置/ }).first();
+  const colBtn = page.getByRole('button', { name: /^列 ·/ }).first();
   if (await colBtn.count()) {
     await colBtn.click();
     await expect(page.locator('.dt-menu')).toBeVisible();

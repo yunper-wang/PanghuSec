@@ -42,9 +42,11 @@ const UI_CSS = `
 .toast-action:hover{text-decoration:underline}
 .ui-menu-wrap{position:relative;display:inline-block}
 .ui-menu{position:fixed;z-index:200;min-width:208px;max-width:min(300px,calc(100vw - 24px));
-  max-height:340px;overflow:auto;
+  max-height:min(340px,calc(100dvh - 24px));overflow:auto;overscroll-behavior:contain;
   background:var(--surface);border:1px solid var(--deck-line);border-radius:var(--radius-xl);
-  box-shadow:var(--shadow);padding:6px;animation:pop-in .15s ease}
+  box-shadow:var(--shadow);padding:6px 6px 14px;animation:pop-in .15s ease;
+  -webkit-mask-image:linear-gradient(180deg,#000 calc(100% - 18px),transparent);
+  mask-image:linear-gradient(180deg,#000 calc(100% - 18px),transparent)}
 .ui-menu[data-pos=false]{opacity:0;pointer-events:none}
 .ui-menu-item{display:flex;align-items:center;gap:9px;width:100%;min-height:38px;padding:7px 10px;border:0;
   border-radius:var(--radius);background:none;color:var(--text);font-size:var(--fs-sm);line-height:1.35;
@@ -66,8 +68,8 @@ const UI_CSS = `
 .ui-menu-item.danger{color:var(--danger)}
 .ui-menu-sep{height:1px;background:var(--hairline-2);margin:5px 8px}
 .ui-tooltip-wrap{position:relative;display:inline-flex}
-.ui-tooltip{position:absolute;bottom:calc(100% + 7px);left:50%;transform:translateX(-50%);
-  z-index:60;max-width:280px;padding:6px 10px;border-radius:var(--radius);
+.ui-tooltip{position:absolute;bottom:calc(100% + 7px);left:50%;
+  z-index:30;max-width:min(280px,calc(100vw - 24px));padding:6px 10px;border-radius:var(--radius);
   background:var(--navy);color:#fff;font-size:var(--fs-xs);line-height:1.45;
   white-space:normal;width:max-content;box-shadow:var(--shadow);pointer-events:none}
 .markdown pre.md-has-copy{position:relative;padding-right:64px}
@@ -200,6 +202,11 @@ export function Menu({ label, icon, items = [], align = 'right', trigger, size, 
     });
   }, [items]);
 
+  useEffect(() => {
+    const onCloseAll = () => { setOpen(false); setActive(-1); };
+    window.addEventListener('panghu:close-menus', onCloseAll);
+    return () => window.removeEventListener('panghu:close-menus', onCloseAll);
+  }, []);
   const close = useCallback((refocus = true) => {
     setOpen(false);
     setActive(-1);
@@ -214,13 +221,13 @@ export function Menu({ label, icon, items = [], align = 'right', trigger, size, 
       if (!btn || !menu) return;
       const rect = btn.getBoundingClientRect();
       const menuW = menu.offsetWidth;
-      const menuH = Math.min(menu.scrollHeight, 340);
+      const menuH = Math.min(menu.scrollHeight, 340, window.innerHeight - 24);
       let left = align === 'right' ? rect.right - menuW : rect.left;
       left = Math.max(12, Math.min(left, window.innerWidth - menuW - 12));
       const flipY = window.innerHeight - rect.bottom < menuH + 12
         && rect.top > menuH + 12;
       const top = flipY ? rect.top - menuH - 6 : rect.bottom + 6;
-      setPos({ left, top: Math.max(12, top) });
+      setPos({ left, top: Math.max(12, Math.min(top, window.innerHeight - menuH - 12)), flipY });
     };
     const raf = requestAnimationFrame(place);
     window.addEventListener('resize', place);
@@ -289,6 +296,7 @@ export function Menu({ label, icon, items = [], align = 'right', trigger, size, 
         )}
       {open ? (
         <div className="ui-menu" role="menu" ref={menuRef} data-align={align}
+          data-flip={pos?.flipY ? 'up' : 'down'}
           data-pos={pos ? 'true' : 'false'}
           style={pos ? { left: pos.left, top: pos.top } : undefined}
           aria-label={label || '菜单'}>
@@ -321,7 +329,18 @@ export function Menu({ label, icon, items = [], align = 'right', trigger, size, 
 export function Tooltip({ label, children }) {
   ensureUiStyle();
   const [visible, setVisible] = useState(false);
+  const [shift, setShift] = useState(0);
+  const tipRef = useRef(null);
   const tipId = useId();
+  // 卡内/视口钳制：靠边时横向平移回屏内（#12）
+  useLayoutEffect(() => {
+    if (!visible || !tipRef.current) { setShift(0); return; }
+    const rect = tipRef.current.getBoundingClientRect();
+    let next = 0;
+    if (rect.left < 12) next = 12 - rect.left;
+    else if (rect.right > window.innerWidth - 12) next = window.innerWidth - 12 - rect.right;
+    if (next) setShift(next);
+  }, [visible]);
   if (!label) return children;
   const child = isValidElement(children)
     ? cloneElement(children, { 'aria-describedby': visible ? tipId : undefined })
@@ -334,7 +353,10 @@ export function Tooltip({ label, children }) {
       onBlur={() => setVisible(false)}
       onKeyDown={e => { if (e.key === 'Escape') setVisible(false); }}>
       {child}
-      {visible ? <span className="ui-tooltip" role="tooltip" id={tipId}>{label}</span> : null}
+      {visible ? (
+        <span className="ui-tooltip" role="tooltip" id={tipId} ref={tipRef}
+          style={{ transform: `translateX(calc(-50% + ${shift}px))` }}>{label}</span>
+      ) : null}
     </span>
   );
 }
@@ -783,12 +805,24 @@ function useFocusTrap(open, containerRef, onClose, initialFocus) {
   }, [open, containerRef, trapId]);
 }
 
-export function Drawer({ open, title, subtitle, eyebrow, onClose, footer, wide, initialFocus, dirty, children }) {
+let drawerDepthCounter = 0;
+export function Drawer({
+  open, title, subtitle, eyebrow, breadcrumb, onClose, footer, wide, initialFocus, dirty, children
+}) {
   ensureUiStyle();
   const ref = useRef(null);
   const titleId = useId();
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [depth, setDepth] = useState(0);
   useEffect(() => { if (!open) setConfirmDiscard(false); }, [open ]);
+  // 嵌套层级：后开抽屉 z 递增、前层降亮（base.css :has）；Esc 只关最上层由 trapStack 保证
+  useEffect(() => {
+    if (!open) return undefined;
+    const d = drawerDepthCounter;
+    drawerDepthCounter += 1;
+    setDepth(d);
+    return () => { drawerDepthCounter = Math.max(0, drawerDepthCounter - 1); };
+  }, [open]);
   // BUG-27 脏表单关闭需确认（遮罩/Esc/× 同口径）；用站内弹窗，不用原生 confirm。
   const guardedClose = () => {
     if (dirty) { setConfirmDiscard(true); return; }
@@ -797,12 +831,15 @@ export function Drawer({ open, title, subtitle, eyebrow, onClose, footer, wide, 
   useFocusTrap(open, ref, guardedClose, initialFocus);
   if (!open) return null;
   return (
-    <div className="overlay" onMouseDown={e => { if (e.target === e.currentTarget) guardedClose(); }}>
-      <aside ref={ref} className={`drawer ph-drawer${wide ? ' wide' : ''}`}
+    <div className="overlay" data-depth={depth}
+      style={depth ? { zIndex: `calc(var(--z-drawer) + ${depth})` } : undefined}
+      onMouseDown={e => { if (e.target === e.currentTarget) guardedClose(); }}>
+      <aside ref={ref} className={`drawer ph-drawer${wide ? ' wide' : ''}${depth ? ' nested' : ''}`}
         role="dialog" aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <header className="sheet-head">
           <span className="sheet-head-rail" aria-hidden="true" />
           <span className="sheet-head-text">
+            {breadcrumb ? <span className="sheet-breadcrumb">{breadcrumb}</span> : null}
             {eyebrow ? <span className="ph-eyebrow">{eyebrow}</span> : null}
             <h3 className="ellipsis" id={titleId} title={typeof title === 'string' ? title : undefined}>{title}</h3>
             {subtitle ? <span className="sheet-subtitle">{subtitle}</span> : null}
@@ -853,7 +890,7 @@ export function Modal({ open, title, subtitle, eyebrow, onClose, footer, wide, i
 /** 危险操作确认：requireText 需二次输入；默认聚焦「取消」防误触。 */
 export function Confirm({
   open, title = '确认操作', message, confirmLabel = '确认', danger,
-  loading, requireText, onConfirm, onCancel
+  loading, requireText, objectName, onConfirm, onCancel
 }) {
   const [typed, setTyped] = useState('');
   useEffect(() => { if (open) setTyped(''); }, [open ]);
@@ -864,10 +901,14 @@ export function Confirm({
           <Button onClick={onCancel} disabled={loading}
             {...(requireText ? {} : { 'data-autofocus': true })}>取消</Button>
           <Button variant={danger ? 'danger' : 'primary'} loading={loading}
+            className={danger ? 'confirm-danger-btn' : undefined}
             disabled={requireText ? typed !== requireText : false}
             onClick={onConfirm}>{confirmLabel}</Button>
         </>
       )}>
+      {danger && objectName ? (
+        <p className="confirm-object"><Icon name="alert" size={16} />{objectName}</p>
+      ) : null}
       <p>{message}</p>
       {requireText ? (
         <div style={{ marginTop: 16 }}>

@@ -570,9 +570,12 @@ export default function ResourcePage({
   }, [confirmState, load, toast]);
 
   const askDelete = useCallback(row => {
+    const objectName = row?.name || row?.title || row?.label || row?.username
+      || (row?.id !== undefined ? `ID ${row.id}` : undefined);
     setConfirmState({
       title: '删除确认',
       message: '确定删除该条记录吗？此操作不可恢复。',
+      objectName,
       danger: true, confirmLabel: '删除',
       run: async () => {
         await api.del(fillPath(deleteEndpoint, row));
@@ -595,6 +598,7 @@ export default function ResourcePage({
         onClick: ids => setConfirmState({
           title: '批量删除确认',
           message: `确定删除选中的 ${ids.length} 条记录吗？此操作不可恢复。`,
+          objectName: `选中的 ${ids.length} 条记录`,
           danger: true, confirmLabel: '批量删除',
           run: async () => {
             const method = (batchDelete.method || 'POST').toLowerCase();
@@ -949,6 +953,7 @@ export default function ResourcePage({
 
       <Confirm open={Boolean(confirmState)} title={confirmState?.title}
         message={confirmState?.message} danger={confirmState?.danger}
+        objectName={confirmState?.objectName}
         confirmLabel={confirmState?.confirmLabel} loading={confirmLoading}
         onConfirm={runConfirm} onCancel={() => setConfirmState(null)} />
     </div>

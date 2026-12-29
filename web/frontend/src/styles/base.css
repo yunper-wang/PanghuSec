@@ -1673,3 +1673,74 @@ button.row-line:active, .chat-sess:active, .tab:active,
   :root { --content-pad: 16px; }
   .topbar { padding-inline: 16px; }
 }
+
+/* ============================================================
+   2026-12-29 交互遮挡修复（OVERLAY-AUDIT 12 项）
+   层级纪律：sticky 20 < 菜单/抽屉 60 < modal 80 < palette 90 < toast 100；
+   导航类永不浮盖（二级栏在流），临时菜单必须钳制视口。
+   ============================================================ */
+/* #2 顶栏菜单视口钳制：宽/高都不出屏，内部滚动 + 底部渐隐 */
+.user-menu {
+  width: min(360px, calc(100vw - 24px));
+  max-height: calc(100dvh - var(--topbar-h, 60px) - 16px);
+  overflow-y: auto; overscroll-behavior: contain;
+}
+.notification-menu {
+  width: min(360px, calc(100vw - 24px)); min-width: 0;
+  max-height: calc(100dvh - var(--topbar-h, 60px) - 16px);
+  display: flex; flex-direction: column; overflow: hidden;
+}
+.notification-menu .notification-head { flex: none; }
+.notification-list {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding-bottom: 16px; scrollbar-width: thin;
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 24px), transparent);
+  mask-image: linear-gradient(180deg, #000 calc(100% - 24px), transparent);
+}
+.notification-more { flex: none; padding: 6px 12px 2px; text-align: center; }
+@media (max-width: 640px) {
+  /* 窄屏菜单改 fixed 贴视口右缘，绝不溢出左/右缘（#2/#11） */
+  .user-menu, .notification-menu {
+    position: fixed; right: 12px; left: auto;
+    top: calc(var(--topbar-h, 60px) + 8px);
+    width: min(360px, calc(100vw - 24px));
+  }
+  .notification-menu { left: 12px; width: auto; }
+}
+/* #5 Toast：桌面左下避左轨（右下会盖抽屉底部主按钮），移动顶部安全区下 */
+.toast-stack {
+  top: auto; right: auto; left: calc(96px + env(safe-area-inset-left, 0px));
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+}
+@media (max-width: 900px) {
+  .toast-stack {
+    top: calc(72px + env(safe-area-inset-top, 0px)); bottom: auto;
+    left: 16px; right: 16px; max-width: none;
+  }
+}
+/* #6 Drawer/Modal sticky 头尾恒可见；嵌套前层降亮 */
+.drawer .sheet-head, .modal .sheet-head {
+  position: sticky; top: 0; z-index: 2; background: var(--surface);
+}
+.drawer .sheet-foot, .modal .sheet-foot {
+  position: sticky; bottom: 0; z-index: 2;
+}
+.overlay:has(~ .overlay) .drawer,
+.overlay:has(~ .overlay) .modal { filter: brightness(.94); }
+.sheet-breadcrumb { font-size: var(--fs-meta); color: var(--text-3); }
+/* #7 危险确认：对象名醒目行 */
+.confirm-object {
+  display: flex; align-items: center; gap: 8px;
+  margin: 0 0 10px; padding: 10px 12px; border-radius: var(--radius);
+  background: var(--danger-soft); color: var(--danger);
+  font-weight: 650; overflow-wrap: anywhere;
+}
+/* #9 表格 sticky 操作列：不透明底 + 左阴影分隔，z 在表头之上、菜单之下 */
+.table .col-actions, .table th.col-actions {
+  background: var(--surface);
+  box-shadow: -12px 0 14px -10px rgba(16, 24, 40, .28);
+}
+.table th.col-actions { background: var(--dt-sticky-bg, var(--table-head-bg)); z-index: 6; }
+.table td.col-actions { z-index: 2; }
+.table tbody tr:hover td.col-actions { background: var(--row-hover); }
+.table tbody tr.dt-selected td.col-actions { background: var(--row-selected-bg, var(--brand-soft)); }

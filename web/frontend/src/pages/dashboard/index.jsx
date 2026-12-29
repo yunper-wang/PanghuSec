@@ -146,12 +146,13 @@ function chartBase(palette) {
     textStyle: { color: palette.mut, fontFamily: 'inherit' },
     tooltip: {
       trigger: 'item',
-      confine: true,
+      confine: true, // 卡内钳制翻转，不被卡片边缘裁剪（#12）
+      appendToBody: false,
       backgroundColor: 'rgba(16,24,40,.94)',
       borderWidth: 0,
       padding: [9, 13],
       textStyle: { color: '#fff', fontSize: 12 },
-      extraCssText: 'border-radius:10px;box-shadow:0 12px 32px -12px rgba(16,24,40,.45);max-width:82vw;white-space:normal'
+      extraCssText: 'border-radius:10px;box-shadow:0 12px 32px -12px rgba(16,24,40,.45);max-width:min(320px,calc(100vw - 32px));white-space:normal;word-break:break-word;z-index:30'
     }
   };
 }
