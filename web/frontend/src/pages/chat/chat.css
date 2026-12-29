@@ -766,3 +766,65 @@
   .chat-page .chat-examples { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .chat-page .chat-examples .btn { white-space: normal; text-align: left; }
 }
+
+/* ============================================================
+   2026-12-29 布局重构 v2（长官红框截图 + 小样 v2）：
+   去三层套娃——标题行一层（活跃任务并入 pill）、无活跃任务
+   整行横幅、无消息卡；消息直接铺在无框画布，用户气泡右
+   对齐感保留节点轴，智能体纯文本；消息列与输入框同宽
+   1000px 同左缘；会话栏 272 可折叠；控制条一行 chip；
+   消息间距 44、正文行高 1.95、代码块内边距 22。
+   ============================================================ */
+.chat-page .chat-context-bar {
+  border: 0; box-shadow: none; background: transparent;
+  padding: 4px 2px 18px; margin-bottom: 0;
+}
+.chat-page .chat-active-pill {
+  display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  min-height: 30px; padding: 3px 6px 3px 12px; border-radius: 999px;
+  background: var(--info-soft, #eff4ff); color: var(--info, #175cd3);
+  font-size: 12px; font-weight: 600;
+}
+.chat-page .chat-active-pill .btn-text {
+  min-height: 26px; padding: 2px 8px; border-radius: 999px;
+  color: inherit; font-size: 12px; font-weight: 600;
+  background: var(--surface, #fff);
+}
+.chat-page .chat-layout { grid-template-columns: 272px minmax(0, 1fr); gap: 24px; }
+.chat-page .chat-sessions { padding: 24px 16px 14px; border-radius: 18px; }
+.chat-page .chat-sess { min-height: 52px; padding: 12px 14px; border-radius: 12px; }
+.chat-page .chat-thread {
+  border: 0; box-shadow: none; background: transparent; padding: 0;
+}
+.chat-page .chat-column { width: min(var(--read-w, 1000px), 100%); padding: 28px 8px 20px; }
+.chat-page .chat-column.has-timeline::before { top: 34px; bottom: 30px; }
+.chat-page .msg { gap: 18px; margin-bottom: 44px; }
+.chat-page .msg-agent .msg-body {
+  background: transparent; border: 0; box-shadow: none;
+  border-radius: 0; padding: 2px 0 0;
+}
+.chat-page .msg-live .msg-body { border: 0; overflow: visible; }
+.chat-page .msg-live .msg-body::before { content: none; }
+.chat-page .msg-prose { line-height: 1.95; }
+.chat-page .msg-user-bubble { padding: 16px 20px; line-height: 1.75; border-radius: 20px 20px 8px 20px; }
+.chat-page .markdown pre, .chat-page pre { padding: 22px 24px; border-radius: 16px; line-height: 1.9; }
+.chat-page .chat-empty-hero { border: 0; box-shadow: none; background: transparent; padding: 48px 28px 32px; }
+.chat-page .chat-dock-wrap { padding: 16px 0 4px; }
+.chat-page .chat-dock-col { width: min(var(--read-w, 1000px), 100%); }
+.chat-page .chat-console { border-radius: 22px; }
+.chat-page .chat-console-bar { gap: 8px; padding: 12px 16px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.chat-page .chat-console-bar::-webkit-scrollbar { display: none; }
+.chat-page .chat-console .chat-dock { padding: 18px 20px 12px; }
+.chat-page .chat-console .chat-dock textarea { min-height: 58px; line-height: 1.75; }
+@media (max-width: 1024px) {
+  .chat-page .chat-layout { grid-template-columns: 248px minmax(0, 1fr); gap: 16px; }
+}
+@media (max-width: 860px) {
+  .chat-page .chat-layout { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .chat-page .chat-context-bar { padding: 2px 0 14px; }
+  .chat-page .chat-column { padding: 20px 2px 16px; }
+  .chat-page .msg { gap: 12px; margin-bottom: 30px; }
+  .chat-page .chat-console-bar { flex-wrap: wrap; overflow-x: visible; }
+}
+.chat-page .chat-empty-hero .empty,
+.chat-page .chat-column > .empty { border: 0; background: transparent; box-shadow: none; }

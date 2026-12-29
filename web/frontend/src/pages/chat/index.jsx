@@ -1061,6 +1061,21 @@ export default function ChatPage() {
               生成中
             </span>
           ) : null}
+          {activeTasks.length > 0 ? (
+            <span className="chat-active-pill" role="status">
+              <span className="run-dot" aria-hidden="true" />
+              活跃任务 {activeTasks.length} 个
+              {activeTasks.slice(0, 5).map((task, i) => {
+                const cid = task.conversationId || task.conversation_id;
+                return (
+                  <Button key={task.id || i} variant="text" size="sm" disabled={!cid}
+                    onClick={() => cid && selectConversation(String(cid))}>
+                    {task.title || task.name || (cid ? `会话 ${String(cid).slice(0, 8)}` : '运行中任务')}
+                  </Button>
+                );
+              })}
+            </span>
+          ) : null}
         </div>
         {conversationId ? (
           <span className="chat-thread-actions">
@@ -1069,22 +1084,6 @@ export default function ChatPage() {
           </span>
         ) : null}
       </div>
-
-      {activeTasks.length > 0 ? (
-        <div className="chat-active-strip" role="status">
-          <span className="run-dot" aria-hidden="true" />
-          <strong>活跃任务 {activeTasks.length} 个</strong>
-          {activeTasks.slice(0, 5).map((task, i) => {
-            const cid = task.conversationId || task.conversation_id;
-            return (
-              <Button key={task.id || i} variant="text" size="sm" disabled={!cid}
-                onClick={() => cid && selectConversation(String(cid))}>
-                {task.title || task.name || (cid ? `会话 ${String(cid).slice(0, 8)}` : '运行中任务')}
-              </Button>
-            );
-          })}
-        </div>
-      ) : null}
 
       <div className="chat-layout">
         {/* 会话列表：极简行 + 时间分组 */}
