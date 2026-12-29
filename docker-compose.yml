@@ -28,6 +28,10 @@ services:
       # a bare binary without that config defaults to plain HTTP (see README).
       PANGHU_HTTP: ${PANGHU_HTTP:-}
       PANGHU_HTTPS: ${PANGHU_HTTPS:-}
+      # Storage soft quota in GB (default 10). Set e.g. 50 for 50GB, or 0 for
+      # unlimited. Over-quota only warns (startup log + Settings > Storage);
+      # it never blocks startup or deletes data. See deployment docs.
+      PANGHU_STORAGE_QUOTA_GB: ${PANGHU_STORAGE_QUOTA_GB:-10}
       # Fail-closed legacy guard (#659, ledger disposition exempt-guard): pre-rename
       # variable names below are passed through ONLY so the entrypoint/server
       # guard can refuse to start when a legacy .env still sets them, instead
@@ -59,21 +63,38 @@ services:
       ZOOMEYE_API_KEY: ${ZOOMEYE_API_KEY:-}
       QUAKE_API_KEY: ${QUAKE_API_KEY:-}
       SHODAN_API_KEY: ${SHODAN_API_KEY:-}
+    # Storage is bound automatically: Docker creates these named volumes on
+    # first `docker compose up` -- no manual directory or bind mount needed,
+    # and data survives container/image upgrades. To keep data in a host
+    # directory instead, add a docker-compose.override.yml remapping these
+    # mounts (see deployment docs, incl. migrating an old ./docker-data).
     volumes:
-      - ${PANGHU_DATA_DIR:-./docker-data}/config:/app/config
-      - ${PANGHU_DATA_DIR:-./docker-data}/data:/app/data
-      - ${PANGHU_DATA_DIR:-./docker-data}/chat_uploads:/app/chat_uploads
-      - ${PANGHU_DATA_DIR:-./docker-data}/log:/app/log
-      - ${PANGHU_DATA_DIR:-./docker-data}/tmp:/app/tmp
-      - ${PANGHU_DATA_DIR:-./docker-data}/knowledge_base:/app/knowledge_base
+      - panghusec-config:/app/config
+      - panghusec-data:/app/data
+      - panghusec-uploads:/app/chat_uploads
+      - panghusec-log:/app/log
+      - panghusec-tmp:/app/tmp
+      - panghusec-knowledge:/app/knowledge_base
       # Uncomment below if you customize roles, skills, tool recipes, or sub-agents via Web UI
       # and want those edits persisted across image upgrades (seeded automatically on first start):
-      # - ${PANGHU_DATA_DIR:-./docker-data}/roles:/app/roles
-      # - ${PANGHU_DATA_DIR:-./docker-data}/skills:/app/skills
-      # - ${PANGHU_DATA_DIR:-./docker-data}/tools:/app/tools
-      # - ${PANGHU_DATA_DIR:-./docker-data}/agents:/app/agents
+      # - panghusec-roles:/app/roles
+      # - panghusec-skills:/app/skills
+      # - panghusec-tools:/app/tools
+      # - panghusec-agents:/app/agents
     extra_hosts:
       - "host.docker.internal:host-gateway"
     cap_add:
       - NET_RAW
     shm_size: "256m"
+
+volumes:
+  panghusec-config:
+  panghusec-data:
+  panghusec-uploads:
+  panghusec-log:
+  panghusec-tmp:
+  panghusec-knowledge:
+  # panghusec-roles:
+  # panghusec-skills:
+  # panghusec-tools:
+  # panghusec-agents:

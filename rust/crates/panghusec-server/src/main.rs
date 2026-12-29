@@ -137,6 +137,7 @@ async fn run() -> Result<(), String> {
             );
         } else {
             println!("New admin password: {generated}");
+            println!("First login must change this password.");
         }
         return Ok(());
     }
@@ -153,7 +154,7 @@ async fn run() -> Result<(), String> {
         if requested_password.is_none() {
             eprintln!("Initial admin account: admin");
             eprintln!("Initial admin password: {password}");
-            eprintln!("Change this password after the first login.");
+            eprintln!("First login must change this password.");
         } else {
             eprintln!("Initial admin account created from PANGHU_ADMIN_PASSWORD.");
         }

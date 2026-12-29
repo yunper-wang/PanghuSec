@@ -65,6 +65,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PANGHU_CONTAINER=docker \
     PANGHU_BUILD_REVISION=${VCS_REF} \
     PANGHU_ROOT=/app \
+    PANGHU_STORAGE_QUOTA_GB=10 \
     VIRTUAL_ENV=/opt/panghu/venv \
     PATH="/opt/panghu/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
@@ -123,7 +124,7 @@ RUN chmod +x /usr/local/bin/panghusec-server /usr/local/bin/docker-entrypoint.sh
     cp -a /opt/panghu/seed/. /app/
 
 EXPOSE 8080 8081
-VOLUME ["/app/config", "/app/data", "/app/chat_uploads", "/app/log", "/app/tmp"]
+VOLUME ["/app/config", "/app/data", "/app/chat_uploads", "/app/log", "/app/tmp", "/app/knowledge_base"]
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
     CMD ["/usr/local/bin/docker-healthcheck.sh"]
@@ -144,6 +145,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PANGHU_CONTAINER=docker \
     PANGHU_BUILD_REVISION=${VCS_REF} \
     PANGHU_ROOT=/app \
+    PANGHU_STORAGE_QUOTA_GB=10 \
     VIRTUAL_ENV=/opt/panghu/venv \
     PATH="/opt/panghu/venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
@@ -241,7 +243,7 @@ RUN chmod +x /usr/local/bin/panghusec-server /usr/local/bin/docker-entrypoint.sh
     cp -a /opt/panghu/seed/. /app/
 
 EXPOSE 8080 8081
-VOLUME ["/app/config", "/app/data", "/app/chat_uploads", "/app/log", "/app/tmp"]
+VOLUME ["/app/config", "/app/data", "/app/chat_uploads", "/app/log", "/app/tmp", "/app/knowledge_base"]
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
     CMD ["/usr/local/bin/docker-healthcheck.sh"]

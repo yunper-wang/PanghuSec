@@ -2,7 +2,7 @@ import { Component, lazy, Suspense, useEffect } from 'react';
 import { AuthProvider, useAuth } from './lib/auth.jsx';
 import { findPage, navigate, useRoute } from './lib/router.js';
 import AppLayout from './layout/AppLayout.jsx';
-import LoginPage from './layout/LoginPage.jsx';
+import LoginPage, { ForceChangePasswordPage } from './layout/LoginPage.jsx';
 import { Button, SkeletonRows, ToastProvider } from './components/ui.jsx';
 import { Icon } from './components/icons.jsx';
 
@@ -47,9 +47,17 @@ class ErrorBoundary extends Component {
     return (
       <div className="state-page">
         <span style={{ color: 'var(--danger)' }}><Icon name="alert" size={44} strokeWidth={1.4} /></span>
-        <h2>页面出现异常</h2>
-        <p className="mono">{String(this.state.error?.message || this.state.error)}</p>
-        <Button icon="refresh" onClick={() => this.setState({ error: null })}>重新加载本页</Button>
+        <h2>这个页面出了点问题</h2>
+        <p>别担心，已保存的数据不受影响。先重新加载本页试试，还不行就回总览或刷新浏览器。</p>
+        <details>
+          <summary>查看技术细节（反馈问题时附上）</summary>
+          <p className="mono">{String(this.state.error?.message || this.state.error)}</p>
+        </details>
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+          <Button variant="primary" icon="refresh"
+            onClick={() => this.setState({ error: null })}>重新加载本页</Button>
+          <Button icon="home" onClick={() => navigate('dashboard')}>回到总览</Button>
+        </div>
       </div>
     );
   }
@@ -67,7 +75,7 @@ function StatePage({ code, title, description }) {
 }
 
 function Shell() {
-  const { authenticated, checking, hasAnyPermission } = useAuth();
+  const { authenticated, checking, hasAnyPermission, mustChangePassword } = useAuth();
   const { pageId, raw } = useRoute();
 
   // 浏览器标题与面包屑/页面标题同源（router 注册表 label）
@@ -85,6 +93,8 @@ function Shell() {
     );
   }
   if (!authenticated) return <LoginPage />;
+  // 初始/重置密码未改：强制改密页，不进主界面（后端同步拦截接口）。
+  if (mustChangePassword) return <ForceChangePasswordPage />;
 
   const page = findPage(pageId);
   const PageComponent = PAGE_COMPONENTS[pageId];

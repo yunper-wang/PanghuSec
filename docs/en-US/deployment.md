@@ -72,14 +72,31 @@ NPM_REGISTRY=https://registry.npmmirror.com
 
 ### Persistent volumes
 
-`docker-compose.yml` stores state under `./docker-data/` by default; override with `PANGHU_DATA_DIR`:
+Storage is bound automatically -- no manual directory or bind mount. On the
+first `docker compose up -d`, Docker creates named volumes; data survives
+image upgrades and container recreation:
 
-- `config/ -> /app/config`: `config.yaml`
-- `data/ -> /app/data`: SQLite, Rust sessions, self-signed certificate
-- `chat_uploads/`: uploaded attachments
-- `knowledge_base/`: knowledge files
-- `log/`, `tmp/`: logs and task workspace
+- `panghusec-config -> /app/config`: `config.yaml`
+- `panghusec-data -> /app/data`: SQLite, Rust sessions, self-signed certificate
+- `panghusec-uploads -> /app/chat_uploads`: uploaded attachments
+- `panghusec-knowledge -> /app/knowledge_base`: knowledge files
+- `panghusec-log`, `panghusec-tmp`: logs and task workspace
 - Uncomment the `roles/skills/tools/agents` mounts to persist custom resources
+
+The storage quota defaults to 10GB and is configurable (`0` = unlimited):
+
+```bash
+PANGHU_STORAGE_QUOTA_GB=50 docker compose up -d   # raise to 50GB
+```
+
+The quota is a soft guardrail: past 90% or over quota, the container startup
+log and Settings > Storage warn in plain language to clean up or raise the
+quota. It never blocks startup or deletes data (Docker named volumes have no
+portable hard size cap).
+
+To keep data in a host directory instead (or migrate an old `./docker-data/`),
+add a `docker-compose.override.yml` remapping the mounts back to bind mounts
+(`./docker-data/config:/app/config`, etc.) and copy the old data in.
 
 ### Operations
 
@@ -90,6 +107,10 @@ NPM_REGISTRY=https://registry.npmmirror.com
   ```bash
   docker compose exec -it panghusec panghusec-server --reset-admin-password
   ```
+
+  The initial/reset password is `Admin@123` (account `admin`); the first
+  login forces a password change before anything else can be used. Setting
+  `PANGHU_ADMIN_PASSWORD` overrides the initial password.
 
 - Upgrade:
 

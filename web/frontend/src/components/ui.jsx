@@ -787,9 +787,11 @@ export function Drawer({ open, title, subtitle, eyebrow, onClose, footer, wide, 
   ensureUiStyle();
   const ref = useRef(null);
   const titleId = useId();
-  // BUG-27 脏表单关闭需确认（遮罩/Esc/× 同口径）
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  useEffect(() => { if (!open) setConfirmDiscard(false); }, [open ]);
+  // BUG-27 脏表单关闭需确认（遮罩/Esc/× 同口径）；用站内弹窗，不用原生 confirm。
   const guardedClose = () => {
-    if (dirty && !window.confirm('有未保存的修改，确定关闭并放弃吗？')) return;
+    if (dirty) { setConfirmDiscard(true); return; }
     onClose?.();
   };
   useFocusTrap(open, ref, guardedClose, initialFocus);
@@ -810,6 +812,11 @@ export function Drawer({ open, title, subtitle, eyebrow, onClose, footer, wide, 
         <div className="sheet-body">{children}</div>
         {footer ? <footer className="sheet-foot">{footer}</footer> : null}
       </aside>
+      <Confirm open={confirmDiscard} danger title="放弃未保存的修改？"
+        message="有未保存的修改，关闭后这些修改会丢失。确定关闭吗？"
+        confirmLabel="放弃修改并关闭"
+        onCancel={() => setConfirmDiscard(false)}
+        onConfirm={() => { setConfirmDiscard(false); onClose?.(); }} />
     </div>
   );
 }
@@ -907,6 +914,10 @@ export function ToastProvider({ children }) {
     const duration = options.duration
       ?? (options.onAction || tone === 'error' ? 8000 : tone === 'warning' ? 6000 : 4200);
     setToasts(list => {
+      // 人性化：相同提示不重复刷屏，已在显示就只续命不新增。
+      if (list.some(t => t.message === message && t.tone === tone && !t.onAction)) {
+        return list;
+      }
       // BUG-36 上限 5：优先挤掉普通 info/success，保留 error/undo
       const next = [...list, {
         id, message, tone, duration,

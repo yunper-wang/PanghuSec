@@ -70,6 +70,31 @@ mkdir -p \
     "$APP_ROOT/log" \
     "$APP_ROOT/tmp"
 
+# Storage soft quota (default 10GB, PANGHU_STORAGE_QUOTA_GB; 0 = unlimited).
+# Named volumes are bound automatically by compose, so there is nothing to
+# set up here; this only warns in plain language when usage approaches or
+# exceeds the quota. It never blocks startup and never deletes data --
+# Docker named volumes have no portable hard size cap, so the quota is a
+# guardrail prompt, not a filesystem limit.
+quota_gb="${PANGHU_STORAGE_QUOTA_GB:-10}"
+case "$quota_gb" in
+    ''|*[!0-9.]*)
+        echo "[docker-entrypoint] 存储配额 PANGHU_STORAGE_QUOTA_GB=$quota_gb 不是数字，已按默认 10GB 处理（设 0 为不限）。"
+        quota_gb=10
+        ;;
+esac
+if [ "$quota_gb" != "0" ]; then
+    used_kb="$(du -sk "$APP_ROOT/config" "$APP_ROOT/data" "$APP_ROOT/chat_uploads" \
+        "$APP_ROOT/log" "$APP_ROOT/tmp" "$APP_ROOT/knowledge_base" 2>/dev/null \
+        | awk '{sum += $1} END {print sum + 0}')"
+    quota_kb="$(awk -v gb="$quota_gb" 'BEGIN {printf "%d", gb * 1024 * 1024}')"
+    if [ "$quota_kb" -gt 0 ] && [ "$used_kb" -ge "$quota_kb" ]; then
+        echo "[docker-entrypoint] 存储已超过配额：已用约 $((used_kb / 1024))MB，配额 ${quota_gb}GB。服务照常启动、不会删数据；请到「系统设置 → 存储清理」清理，或把 PANGHU_STORAGE_QUOTA_GB 调大后重启。"
+    elif [ "$quota_kb" -gt 0 ] && [ $((used_kb * 10)) -ge $((quota_kb * 9)) ]; then
+        echo "[docker-entrypoint] 存储快满了：已用约 $((used_kb / 1024))MB，配额 ${quota_gb}GB（已超 90%）。建议到「系统设置 → 存储清理」清理，或把 PANGHU_STORAGE_QUOTA_GB 调大。"
+    fi
+fi
+
 # Populate operator-extensible directories if mounted empty, without overwriting user edits
 for dir in roles skills tools agents knowledge_base; do
     mkdir -p "$APP_ROOT/$dir"

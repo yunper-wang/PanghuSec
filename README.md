@@ -143,11 +143,13 @@ The build writes static assets to `web/static/app`, which `panghusec-server` ser
 
 ```bash
 docker compose pull && docker compose up -d   # published slim image, no local build
-docker compose logs panghusec | grep -A1 'Initial admin'
 ```
 
 Then open **https://127.0.0.1:8080/** and log in as `admin` with the initial
-password printed in the logs above. The default certificate is self-signed, so
+password `Admin@123`. The first login forces a password change before the
+platform can be used (unless `PANGHU_ADMIN_PASSWORD` was set for the initial
+account). `--reset-admin-password` also resets to `Admin@123` with the same
+forced change. The default certificate is self-signed, so
 the browser shows a privacy warning first: choose **Advanced → Proceed to
 127.0.0.1** once, otherwise the login request is blocked by the certificate.
 If `docker compose` is not recognised (no Compose plugin, common with Colima),
@@ -157,7 +159,7 @@ market, the container also needs the Docker socket: add
 `- /var/run/docker.sock:/var/run/docker.sock` under `volumes:` in a
 `docker-compose.override.yml` and restart.
 
-The compose file defaults to the published `slim` image (`ghcr.io/yunper-wang/panghusec:slim`); `docker compose up -d --build` builds locally instead, and `PANGHU_DOCKER_TARGET=kali` selects the full-tooling local build (no prebuilt kali image is published yet). To use a different prebuilt image, set `PANGHU_IMAGE` in `.env` and run `docker compose pull && docker compose up -d`. Persistent data is stored under `./docker-data/` by default. Set `PANGHU_HTTP=true` when TLS is terminated by a reverse proxy.
+The compose file defaults to the published `slim` image (`ghcr.io/yunper-wang/panghusec:slim`); `docker compose up -d --build` builds locally instead, and `PANGHU_DOCKER_TARGET=kali` selects the full-tooling local build (no prebuilt kali image is published yet). To use a different prebuilt image, set `PANGHU_IMAGE` in `.env` and run `docker compose pull && docker compose up -d`. Storage is bound automatically via Docker named volumes (no manual setup), with a 10GB soft quota configurable via `PANGHU_STORAGE_QUOTA_GB` (`0` = unlimited). Set `PANGHU_HTTP=true` when TLS is terminated by a reverse proxy.
 
 ## Configuration
 

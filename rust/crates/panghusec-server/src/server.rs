@@ -1902,6 +1902,7 @@ fn session_json(state: &AppState, session: &Session, include_token: bool) -> Val
         "permissions": session.permissions,
         "permission_scopes": session.permission_scopes,
         "scope": session.scope,
+        "must_change_password": session.must_change_password,
     });
     if include_token {
         value["token"] = json!(session.token);

@@ -114,7 +114,10 @@ pub(super) async fn change_password(
         )
         .await
         .map_err(|error| match error {
-            AuthError::WeakPassword | AuthError::SamePassword | AuthError::WrongPassword => {
+            AuthError::WeakPassword
+            | AuthError::SamePassword
+            | AuthError::DefaultPassword
+            | AuthError::WrongPassword => {
                 ApiError::BadRequest(error.to_string())
             }
             _ => ApiError::Internal("failed to update password".into()),
@@ -132,6 +135,7 @@ pub(super) async fn rbac_me(authenticated: Authenticated) -> Json<Value> {
         "permissions": session.permissions,
         "permission_scopes": session.permission_scopes,
         "scope": session.scope,
+        "must_change_password": session.must_change_password,
     }))
 }
 

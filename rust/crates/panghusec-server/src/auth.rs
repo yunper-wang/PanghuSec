@@ -10,6 +10,11 @@ use uuid::Uuid;
 
 use crate::db::{Database, DatabaseError};
 
+/// 固定初始密码（长官 2026-12-29 定版）：未设 PANGHU_ADMIN_PASSWORD 时
+/// bootstrap 与 --reset-admin-password 均用此密码，并置 must_change_password，
+/// 首次登录强制改密（改密前除改密/校验/登出外接口一律 403）。
+pub const DEFAULT_INITIAL_PASSWORD: &str = "Admin@123";
+
 pub const ALL_PERMISSIONS: &[&str] = &[
     "plugins:read",
     "plugins:use",
@@ -112,6 +117,8 @@ pub struct Session {
     pub permissions: Vec<String>,
     pub permission_scopes: BTreeMap<String, String>,
     pub scope: String,
+    /// 初始/重置密码尚未修改：前端强制改密，后端拦截其余接口。
+    pub must_change_password: bool,
     #[serde(skip)]
     pub permission_set: HashSet<String>,
     #[serde(skip)]
@@ -160,6 +167,8 @@ pub enum AuthError {
     WeakPassword,
     #[error("new password must differ from the current password")]
     SamePassword,
+    #[error("new password must not be the default initial password")]
+    DefaultPassword,
     #[error("database error: {0}")]
     Database(#[from] DatabaseError),
     #[error("password hashing failed: {0}")]
@@ -190,9 +199,10 @@ impl AuthService {
         &self,
         requested_password: Option<&str>,
     ) -> Result<Option<String>, AuthError> {
+        let must_change_password = requested_password.is_none();
         let generated = requested_password
             .map(str::to_owned)
-            .unwrap_or_else(|| format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple()));
+            .unwrap_or_else(|| DEFAULT_INITIAL_PASSWORD.to_owned());
         let password = generated.trim();
         if password.len() < 8 {
             return Err(AuthError::WeakPassword);
@@ -201,7 +211,7 @@ impl AuthService {
             bcrypt::hash(password, 12).map_err(|error| AuthError::Hash(error.to_string()))?;
         let created = self
             .db
-            .bootstrap_admin("admin", &hash, ALL_PERMISSIONS)
+            .bootstrap_admin("admin", &hash, ALL_PERMISSIONS, must_change_password)
             .await?;
         Ok(created.then_some(generated))
     }
@@ -210,19 +220,23 @@ impl AuthService {
         &self,
         requested_password: Option<&str>,
     ) -> Result<String, AuthError> {
+        let must_change_password = requested_password.is_none();
         let generated = requested_password
             .map(str::to_owned)
-            .unwrap_or_else(|| format!("{}{}", Uuid::new_v4().simple(), Uuid::new_v4().simple()));
+            .unwrap_or_else(|| DEFAULT_INITIAL_PASSWORD.to_owned());
         let password = generated.trim();
         if password.len() < 8 {
             return Err(AuthError::WeakPassword);
         }
         let hash =
             bcrypt::hash(password, 12).map_err(|error| AuthError::Hash(error.to_string()))?;
-        if !self.db.update_builtin_admin_password_hash(&hash).await?
+        if !self
+            .db
+            .update_builtin_admin_password_hash(&hash, must_change_password)
+            .await?
             && !self
                 .db
-                .bootstrap_admin("admin", &hash, ALL_PERMISSIONS)
+                .bootstrap_admin("admin", &hash, ALL_PERMISSIONS, must_change_password)
                 .await?
         {
             return Err(AuthError::Hash(
@@ -281,10 +295,7 @@ impl AuthService {
             }
         }
         // 成功登录只清零本 (username, client_ip) 组合计数。
-        let _ = self
-            .db
-            .clear_login_failures_for(&username, client_ip)
-            .await;
+        let _ = self.db.clear_login_failures_for(&username, client_ip).await;
         if !row.enabled {
             return Err(AuthError::Disabled);
         }
@@ -449,9 +460,14 @@ impl AuthService {
         if !verify_password(old_password, &row.password_hash) {
             return Err(AuthError::WrongPassword);
         }
+        if new_password == DEFAULT_INITIAL_PASSWORD {
+            return Err(AuthError::DefaultPassword);
+        }
         let hash =
             bcrypt::hash(new_password, 12).map_err(|error| AuthError::Hash(error.to_string()))?;
-        self.db.update_password_hash(&row.id, &hash).await?;
+        self.db
+            .update_password_hash_and_clear_must_change(&row.id, &hash)
+            .await?;
         self.revoke_user_sessions(&row.id).await;
         Ok(())
     }
@@ -492,14 +508,14 @@ pub(crate) fn session_from_user(
         permissions,
         permission_scopes,
         scope: row.scope,
+        must_change_password: row.must_change_password,
         permission_set,
         expires_unix,
     }
 }
 
 /// BE-021 dummy bcrypt（cost 12，与真实哈希同量级）。
-const DUMMY_BCRYPT_HASH: &str =
-    "$2y$12$r1dIE1ws5ZrpWuCEwhg6ZOyn6TxXhqqEH7x3o4UN8skRwXOmLw/KW";
+const DUMMY_BCRYPT_HASH: &str = "$2y$12$r1dIE1ws5ZrpWuCEwhg6ZOyn6TxXhqqEH7x3o4UN8skRwXOmLw/KW";
 
 fn token_digest(token: &str) -> String {
     hex::encode(Sha256::digest(token.as_bytes()))
@@ -570,7 +586,10 @@ mod tests {
                 .is_some()
         );
 
-        let session = auth.login("admin", "admin-test-pass", "127.0.0.1").await.unwrap();
+        let session = auth
+            .login("admin", "admin-test-pass", "127.0.0.1")
+            .await
+            .unwrap();
         let stored: String = sqlx::query_scalar("SELECT token_hash FROM rbac_sessions")
             .fetch_one(database.pool())
             .await
@@ -599,6 +618,45 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn default_initial_password_forces_change_until_changed() {
+        let directory = tempfile::tempdir().unwrap();
+        let database = Database::connect(directory.path().join("initial.db"))
+            .await
+            .unwrap();
+        let auth = AuthService::new(database.clone(), 24, "test");
+        // 未设 PANGHU_ADMIN_PASSWORD：固定初始密码 + 强制改密标记。
+        let generated = auth.bootstrap_admin(None).await.unwrap().unwrap();
+        assert_eq!(generated, DEFAULT_INITIAL_PASSWORD);
+        let session = auth
+            .login("admin", DEFAULT_INITIAL_PASSWORD, "127.0.0.1")
+            .await
+            .unwrap();
+        assert!(session.must_change_password);
+        // 改回默认初始密码被拒；改成新密码后标记清除。
+        assert!(matches!(
+            auth.change_password(&session, DEFAULT_INITIAL_PASSWORD, DEFAULT_INITIAL_PASSWORD)
+                .await,
+            Err(AuthError::SamePassword) | Err(AuthError::DefaultPassword)
+        ));
+        auth.change_password(&session, DEFAULT_INITIAL_PASSWORD, "my-own-pass-1")
+            .await
+            .unwrap();
+        let relogin = auth
+            .login("admin", "my-own-pass-1", "127.0.0.1")
+            .await
+            .unwrap();
+        assert!(!relogin.must_change_password);
+        // 重置（无环境变量）回到固定初始密码并重新置标记。
+        let reset = auth.reset_admin_password(None).await.unwrap();
+        assert_eq!(reset, DEFAULT_INITIAL_PASSWORD);
+        let after_reset = auth
+            .login("admin", DEFAULT_INITIAL_PASSWORD, "127.0.0.1")
+            .await
+            .unwrap();
+        assert!(after_reset.must_change_password);
+    }
+
+    #[tokio::test]
     async fn reset_admin_password_updates_non_builtin_admin() {
         let directory = tempfile::tempdir().unwrap();
         let database = Database::connect(directory.path().join("reset.db"))
@@ -615,8 +673,14 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(generated, "new-admin-pass");
-        assert!(auth.login("admin", "old-admin-pass", "127.0.0.1").await.is_err());
-        auth.login("admin", "new-admin-pass", "127.0.0.1").await.unwrap();
+        assert!(
+            auth.login("admin", "old-admin-pass", "127.0.0.1")
+                .await
+                .is_err()
+        );
+        auth.login("admin", "new-admin-pass", "127.0.0.1")
+            .await
+            .unwrap();
     }
 
     #[tokio::test]
@@ -628,10 +692,18 @@ mod tests {
             .await
             .unwrap();
         let server = AuthService::new(database.clone(), 24, "test");
-        server.bootstrap_admin(Some("old-admin-pass")).await.unwrap();
+        server
+            .bootstrap_admin(Some("old-admin-pass"))
+            .await
+            .unwrap();
         // 服务进程内 10 次失败触发锁定，正确密码也被拒（RateLimited）。
         for _ in 0..10 {
-            assert!(server.login("admin", "wrong-pass-1", "127.0.0.1").await.is_err());
+            assert!(
+                server
+                    .login("admin", "wrong-pass-1", "127.0.0.1")
+                    .await
+                    .is_err()
+            );
         }
         assert!(matches!(
             server.login("admin", "old-admin-pass", "127.0.0.1").await,
@@ -648,7 +720,10 @@ mod tests {
             .await
             .unwrap();
         // 原服务进程立即可用新密码登录（不再被旧锁定/禁用挡住）。
-        server.login("admin", "new-admin-pass", "127.0.0.1").await.unwrap();
+        server
+            .login("admin", "new-admin-pass", "127.0.0.1")
+            .await
+            .unwrap();
     }
 
     #[tokio::test]
@@ -739,8 +814,14 @@ mod tests {
             .execute(database.pool())
             .await
             .unwrap();
-        assert!(auth.login("admin", "wrong-pass-1", "127.0.0.1").await.is_err());
-        auth.login("admin", "legacy-pass-1", "127.0.0.1").await.unwrap();
+        assert!(
+            auth.login("admin", "wrong-pass-1", "127.0.0.1")
+                .await
+                .is_err()
+        );
+        auth.login("admin", "legacy-pass-1", "127.0.0.1")
+            .await
+            .unwrap();
         let stored: String =
             sqlx::query_scalar("SELECT password_hash FROM rbac_users WHERE username = 'admin'")
                 .fetch_one(database.pool())
@@ -748,7 +829,9 @@ mod tests {
                 .unwrap();
         assert!(stored.starts_with("$2"), "upgraded hash: {stored}");
         // 升级后仍可登录。
-        auth.login("admin", "legacy-pass-1", "127.0.0.1").await.unwrap();
+        auth.login("admin", "legacy-pass-1", "127.0.0.1")
+            .await
+            .unwrap();
     }
 
     #[test]

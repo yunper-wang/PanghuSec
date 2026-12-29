@@ -1329,3 +1329,15 @@ describe('list-state v3 列表模式', () => {
     assert.equal(listState.countLabel({ error: true }), '加载失败');
   });
 });
+
+describe('人性化: 英文报错说人话', () => {
+  test('登录/会话/权限英文报错映射中文且给下一步', () => {
+    assert.match(errorMessage(new Error('invalid username or password')), /用户名或密码不正确/);
+    assert.match(errorMessage(new Error('session expired')), /登录已过期/);
+    assert.match(errorMessage(new Error('user is disabled')), /已被禁用/);
+    assert.match(errorMessage(new Error('current password is incorrect')), /当前密码不正确/);
+    assert.match(errorMessage(new ApiError('whatever broke badly', { status: 500 })), /服务暂时出问题/);
+    assert.match(errorMessage(new ApiError('nope', { status: 403 })), /没有权限/);
+    assert.doesNotMatch(errorMessage(new Error('invalid username or password')), /invalid/);
+  });
+});

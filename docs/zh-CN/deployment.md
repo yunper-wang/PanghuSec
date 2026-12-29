@@ -72,14 +72,40 @@ NPM_REGISTRY=https://registry.npmmirror.com
 
 ### 持久化目录
 
-`docker-compose.yml` 默认把数据写入 `./docker-data/`，可用 `PANGHU_DATA_DIR` 修改：
+存储默认自动绑定，不用手动建目录或挂载：首次 `docker compose up -d` 时 Docker
+自动创建命名卷，升级镜像、重建容器数据都保留：
 
-- `config/ -> /app/config`：`config.yaml`
-- `data/ -> /app/data`：SQLite、Rust 会话、自签证书
-- `chat_uploads/`：上传附件
-- `knowledge_base/`：知识库文档
-- `log/`、`tmp/`：日志与任务工作区
+- `panghusec-config -> /app/config`：`config.yaml`
+- `panghusec-data -> /app/data`：SQLite、Rust 会话、自签证书
+- `panghusec-uploads -> /app/chat_uploads`：上传附件
+- `panghusec-knowledge -> /app/knowledge_base`：知识库文档
+- `panghusec-log`、`panghusec-tmp`：日志与任务工作区
 - 自定义 `roles/skills/tools/agents` 可通过取消对应挂载注释持久化
+
+存储配额默认 10GB，可用环境变量调整（`0` 为不限）：
+
+```bash
+PANGHU_STORAGE_QUOTA_GB=50 docker compose up -d   # 改成 50GB
+```
+
+配额是软护栏：用量超过 90% 或超限时，容器启动日志和「系统设置 → 存储清理」
+会用人话提示清理或调大配额；不会拦截启动，也不会自动删数据（Docker 命名卷
+没有跨平台的硬容量上限）。
+
+想把数据放在宿主机目录（或迁移旧版 `./docker-data/` 数据）：新建
+`docker-compose.override.yml` 把挂载改回目录绑定，再把旧数据拷进去：
+
+```yaml
+services:
+  panghusec:
+    volumes:
+      - ./docker-data/config:/app/config
+      - ./docker-data/data:/app/data
+      - ./docker-data/chat_uploads:/app/chat_uploads
+      - ./docker-data/log:/app/log
+      - ./docker-data/tmp:/app/tmp
+      - ./docker-data/knowledge_base:/app/knowledge_base
+```
 
 ### 容器运维
 
@@ -90,6 +116,9 @@ NPM_REGISTRY=https://registry.npmmirror.com
   ```bash
   docker compose exec -it panghusec panghusec-server --reset-admin-password
   ```
+
+  初始/重置密码固定为 `Admin@123`（账号 `admin`），首次登录强制改密，
+  改密前不能使用平台其他功能；设置 `PANGHU_ADMIN_PASSWORD` 时以该值为准。
 
 - 升级镜像：
 

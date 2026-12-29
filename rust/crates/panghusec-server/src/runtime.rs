@@ -4560,7 +4560,7 @@ mod tests {
             .await
             .expect("database");
         database
-            .bootstrap_admin("owner", "hash", &[])
+            .bootstrap_admin("owner", "hash", &[], false)
             .await
             .expect("owner");
         let owner_id =

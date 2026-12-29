@@ -153,7 +153,7 @@ Colima 常见），装一下（macOS：`brew install docker-compose`）并用
 还需给容器挂 Docker socket：在 `docker-compose.override.yml` 的
 `volumes:` 下加 `- /var/run/docker.sock:/var/run/docker.sock` 后重启。
 
-compose 默认使用已发布的 `slim` 镜像（`ghcr.io/yunper-wang/panghusec:slim`）；`docker compose up -d --build` 改为本地构建，`PANGHU_DOCKER_TARGET=kali` 选择全量工具本地构建（kali 预构建镜像尚未发布）。若使用其它预构建镜像，请在 `.env` 中设置 `PANGHU_IMAGE` 后执行 `docker compose pull && docker compose up -d`。默认数据持久化在 `./docker-data/`；由反向代理终止 TLS 时设置 `PANGHU_HTTP=true`。
+compose 默认使用已发布的 `slim` 镜像（`ghcr.io/yunper-wang/panghusec:slim`）；`docker compose up -d --build` 改为本地构建，`PANGHU_DOCKER_TARGET=kali` 选择全量工具本地构建（kali 预构建镜像尚未发布）。若使用其它预构建镜像，请在 `.env` 中设置 `PANGHU_IMAGE` 后执行 `docker compose pull && docker compose up -d`。存储默认自动绑定 Docker 命名卷（无需手动挂载），软配额默认 10GB，可用 `PANGHU_STORAGE_QUOTA_GB` 调整（`0` 为不限）；由反向代理终止 TLS 时设置 `PANGHU_HTTP=true`。
 
 ## 配置说明
 
