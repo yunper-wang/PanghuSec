@@ -27,7 +27,9 @@ test('登录流程：填表单进入仪表盘，空表单按钮可点并报字�
   await expect(loginButton).toBeEnabled();
   await loginButton.click();
   await expect(page.locator('.sidebar')).toBeVisible();
-  await expect(page.locator('.nav-item.active')).toContainText('仪表盘');
+  // v24 图标轨首项标签为「总览」（aria-label 仍为页面名「仪表盘」）
+  await expect(page.locator('.nav-item.active')).toContainText('总览');
+  await expect(page.locator('.nav-item.active')).toHaveAttribute('aria-label', '仪表盘');
   await expect(page.locator('.nav-item.active')).toHaveAttribute('aria-current', 'page');
   // v3「守望台」仪表盘已无 .page-head 页头：主标题为「态势总览」，
   // 所在区块 aria-label 为「态势总览」（src/pages/dashboard/index.jsx）。
