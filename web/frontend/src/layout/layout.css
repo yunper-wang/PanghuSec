@@ -1152,3 +1152,5 @@ html[data-theme='dark'] .ph24-shell .rail-item.active {
 @media (prefers-reduced-motion: reduce) {
   .ph24-shell .rail-item, .ph24-shell .rail-flyout-item { transition: none; }
 }
+.ph3-login .login-remember { display: flex; justify-content: flex-start; margin: 2px 0; }
+.ph3-login .login-remember .check-row { font-size: 13px; color: var(--text-2); cursor: pointer; }

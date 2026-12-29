@@ -47,9 +47,17 @@ class ErrorBoundary extends Component {
     return (
       <div className="state-page">
         <span style={{ color: 'var(--danger)' }}><Icon name="alert" size={44} strokeWidth={1.4} /></span>
-        <h2>页面出现异常</h2>
-        <p className="mono">{String(this.state.error?.message || this.state.error)}</p>
-        <Button icon="refresh" onClick={() => this.setState({ error: null })}>重新加载本页</Button>
+        <h2>这个页面出了点问题</h2>
+        <p>别担心，已保存的数据不受影响。先重新加载本页试试，还不行就回总览或刷新浏览器。</p>
+        <details>
+          <summary>查看技术细节（反馈问题时附上）</summary>
+          <p className="mono">{String(this.state.error?.message || this.state.error)}</p>
+        </details>
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'center', flexWrap: 'wrap' }}>
+          <Button variant="primary" icon="refresh"
+            onClick={() => this.setState({ error: null })}>重新加载本页</Button>
+          <Button icon="home" onClick={() => navigate('dashboard')}>回到总览</Button>
+        </div>
       </div>
     );
   }

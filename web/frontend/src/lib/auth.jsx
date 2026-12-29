@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  api, isValidExpiry, readStoredAuth, setAuthToken, UNAUTHORIZED_EVENT, writeStoredAuth
+  api, isValidExpiry, readStoredAuth, setAuthToken, UNAUTHORIZED_EVENT,
+  writeLastUsername, writeStoredAuth
 } from './http.js';
 
 const SESSION_SYNC_KEY = 'panghusec-auth-sync';
@@ -28,7 +29,8 @@ function normalizeSession(payload, fallbackToken) {
     permissions: Array.isArray(payload.permissions) ? payload.permissions : [],
     scope: payload.scope ?? null,
     mustChangePassword: Boolean(
-      payload.mustChangePassword ?? payload.must_change_password ?? false)
+      payload.mustChangePassword ?? payload.must_change_password ?? false),
+    remember: Boolean(payload.remember)
   };
 }
 
@@ -60,6 +62,15 @@ export function AuthProvider({ children }) {
 
   const clearSession = useCallback(() => applySession(null), [applySession]);
 
+  // 会话过期被踢回登录页时说人话，别让用户以为「闪一下就没了」。
+  const expireSession = useCallback(() => {
+    try {
+      sessionStorage.setItem('panghusec-login-notice',
+        '登录已过期，请重新登录（刚才的操作未保存的请重新确认）');
+    } catch { /* ignore */ }
+    clearSession();
+  }, [clearSession]);
+
   // 启动时若有本地会话，立即校验并刷新 roles/permissions；失败清会话。
   useEffect(() => {
     const stored = readStoredAuth();
@@ -69,13 +80,13 @@ export function AuthProvider({ children }) {
     api.get('/auth/validate')
       .then(payload => {
         if (cancelled) return;
-        const next = normalizeSession(payload, stored.token);
-        if (next) applySession(next); else clearSession();
+        const next = normalizeSession({ ...payload, remember: stored.remember }, stored.token);
+        if (next) applySession(next); else expireSession();
       })
-      .catch(() => { if (!cancelled) clearSession(); })
+      .catch(() => { if (!cancelled) expireSession(); })
       .finally(() => { if (!cancelled) setChecking(false); });
     return () => { cancelled = true; };
-  }, [applySession, clearSession]);
+  }, [applySession, expireSession]);
 
   // 请求 401 不立即清会话：先向 /auth/validate 复核当前令牌。单个端点
   // 401（插件/外部令牌、登录前在途请求迟到等）不应把已登录会话踢回
@@ -88,15 +99,15 @@ export function AuthProvider({ children }) {
       setAuthToken(current.token);
       api.get('/auth/validate')
         .then(payload => {
-          const next = normalizeSession(payload, current.token);
-          if (next) applySession(next); else clearSession();
+          const next = normalizeSession({ ...payload, remember: current.remember }, current.token);
+          if (next) applySession(next); else expireSession();
         })
-        .catch(() => clearSession())
+        .catch(() => expireSession())
         .finally(() => { validatingRef.current = false; });
     };
     window.addEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
     return () => window.removeEventListener(UNAUTHORIZED_EVENT, onUnauthorized);
-  }, [applySession, clearSession]);
+  }, [applySession, expireSession]);
 
   // BUG-05 修订：其他标签页显式登出（同账号）或换号登录时，本页清会话；
   // 本页未登录时收到登录信号只忽略，绝不回播清会话信号。
@@ -117,9 +128,11 @@ export function AuthProvider({ children }) {
     return () => window.removeEventListener('storage', onStorage);
   }, [clearSession]);
 
-  const login = useCallback(async (username, password) => {
-    const payload = await api.post('/auth/login', { username: String(username || '').trim(), password });
-    const next = normalizeSession(payload);
+  const login = useCallback(async (username, password, remember = true) => {
+    const name = String(username || '').trim();
+    const payload = await api.post('/auth/login', { username: name, password });
+    const next = normalizeSession({ ...payload, remember: Boolean(remember) });
+    if (next) writeLastUsername(name);
     if (!next) throw new Error('登录响应缺少令牌，请联系管理员');
     applySession(next);
     broadcast('login', next.user?.id || null);
@@ -143,7 +156,7 @@ export function AuthProvider({ children }) {
     const current = sessionRef.current;
     if (!current) return null;
     const payload = await api.get('/auth/validate');
-    const next = normalizeSession(payload, current.token);
+    const next = normalizeSession({ ...payload, remember: current.remember }, current.token);
     // BUG-06: 校验无有效会话时清除旧权限，与启动路径一致。
     if (next) applySession(next); else clearSession();
     return next;

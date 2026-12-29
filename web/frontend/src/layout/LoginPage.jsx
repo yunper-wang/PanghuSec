@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../lib/auth.jsx';
-import { errorMessage } from '../lib/http.js';
+import { errorMessage, readLastUsername } from '../lib/http.js';
 import { Icon } from '../components/icons.jsx';
-import { Alert, Button, Field, Input } from '../components/ui.jsx';
+import { Alert, Button, Checkbox, Field, Input } from '../components/ui.jsx';
 import './layout.css';
 
 /** 品牌标记 DF-1「光圈守望」：外环 + 六叶片光圈 + 青绿核心，内联 SVG
@@ -62,9 +62,11 @@ export function BrandMark({ size = 20 }) {
  */
 export default function LoginPage() {
   const { login } = useAuth();
-  const [username, setUsername] = useState('');
+  const [username, setUsername] = useState(() => readLastUsername());
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [remember, setRemember] = useState(true);
+  const [capsLock, setCapsLock] = useState(false);
   const [error, setError] = useState('');
   const [notice] = useState(() => {
     try {
@@ -126,7 +128,7 @@ export default function LoginPage() {
     setError('');
     setErrorField(null);
     try {
-      await login(effectiveUsername, effectivePassword);
+      await login(effectiveUsername.trim(), effectivePassword, remember);
     } catch (err) {
       setError(errorMessage(err, '登录失败，请检查用户名和密码'));
       setErrorField('both');
@@ -172,7 +174,9 @@ export default function LoginPage() {
                 aria-describedby={error ? 'login-error' : undefined}
                 onChange={e => setPassword(e.target.value)}
                 onInput={e => setPassword(e.target.value)}
-                onFocus={syncFromDom} onBlur={syncFromDom}
+                onFocus={syncFromDom} onBlur={() => { syncFromDom(); setCapsLock(false); }}
+                onKeyDown={e => setCapsLock(Boolean(e.getModifierState?.('CapsLock')))}
+                onKeyUp={e => setCapsLock(Boolean(e.getModifierState?.('CapsLock')))}
                 onAnimationStart={syncFromDom} />
               <button type="button" className="login-password-toggle"
                 aria-label={showPassword ? '隐藏密码' : '显示密码'}
@@ -182,12 +186,22 @@ export default function LoginPage() {
               </button>
             </div>
           </Field>
+          {capsLock ? (
+            <Alert tone="warning">大写锁定（Caps Lock）开着，密码可能输错</Alert>
+          ) : null}
+          <div className="login-remember">
+            <Checkbox checked={remember} onChange={setRemember}
+              label="记住登录状态（本机，下次不用重复登录）" />
+          </div>
           {/* 不因 state 为空禁用：自动填充值可能只在 DOM 里，禁用会挡住提交；
               空值由 submit 校验并给出字段错误。 */}
           <Button variant="primary" type="submit" loading={loading}
             disabled={loading}>
             {loading ? '登录中…' : '登录'}
           </Button>
+          <p className="login-footnote">
+            忘记密码？在服务器执行重置命令后用初始密码登录，登录后会要求改密。
+          </p>
           <p className="login-footnote">仅限授权安全作业 · 操作全程留痕</p>
         </form>
       </main>
@@ -207,6 +221,13 @@ export function ForceChangePasswordPage() {
   const [confirm, setConfirm] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [show, setShow] = useState(false);
+  const [capsLock, setCapsLock] = useState(false);
+  const capsProps = {
+    onKeyDown: e => setCapsLock(Boolean(e.getModifierState?.('CapsLock'))),
+    onKeyUp: e => setCapsLock(Boolean(e.getModifierState?.('CapsLock'))),
+    onBlur: () => setCapsLock(false)
+  };
 
   const submit = async e => {
     e.preventDefault();
@@ -243,23 +264,36 @@ export function ForceChangePasswordPage() {
             <div id="force-change-error"><Alert tone="error">{error}</Alert></div>
           ) : null}
           <Field label="初始密码" required inputId="force-old-password">
-            <Input id="force-old-password" name="oldPassword" type="password"
+            <Input id="force-old-password" name="oldPassword" type={show ? 'text' : 'password'} {...capsProps}
               value={oldPassword} autoFocus autoComplete="current-password"
               placeholder="请输入初始密码"
               onChange={e => setOldPassword(e.target.value)} />
           </Field>
-          <Field label="新密码" required inputId="force-new-password">
-            <Input id="force-new-password" name="newPassword" type="password"
+          <Field label="新密码" required inputId="force-new-password"
+            hint={newPassword
+              ? (newPassword.length < 8
+                ? `还差 ${8 - newPassword.length} 位（至少 8 位）`
+                : '长度够了，建议字母+数字+符号混搭')
+              : '至少 8 位，不能与初始密码相同'}>
+            <Input id="force-new-password" name="newPassword" type={show ? 'text' : 'password'} {...capsProps}
               value={newPassword} autoComplete="new-password"
               placeholder="至少 8 位，不能与初始密码相同"
               onChange={e => setNewPassword(e.target.value)} />
           </Field>
-          <Field label="确认新密码" required inputId="force-confirm-password">
-            <Input id="force-confirm-password" name="confirmPassword" type="password"
+          <Field label="确认新密码" required inputId="force-confirm-password"
+            error={confirm && confirm !== newPassword ? '两次输入不一致，请检查' : undefined}
+            hint={confirm && confirm === newPassword ? '两次一致，可以提交了' : undefined}>
+            <Input id="force-confirm-password" name="confirmPassword" type={show ? 'text' : 'password'} {...capsProps}
               value={confirm} autoComplete="new-password"
               placeholder="再次输入新密码"
               onChange={e => setConfirm(e.target.value)} />
           </Field>
+          {capsLock ? (
+            <Alert tone="warning">大写锁定（Caps Lock）开着，密码可能输错</Alert>
+          ) : null}
+          <div className="login-remember">
+            <Checkbox checked={show} onChange={setShow} label="显示密码（核对输入）" />
+          </div>
           <Button variant="primary" type="submit" loading={saving} disabled={saving}>
             {saving ? '修改中…' : '修改密码'}
           </Button>

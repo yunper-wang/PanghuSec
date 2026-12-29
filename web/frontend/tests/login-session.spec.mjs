@@ -90,3 +90,32 @@ test('初始密码登录强制改密，改密后回登录页用新密码进', as
   await page.getByRole('button', { name: '登录', exact: true }).click();
   await expect(page.locator('.nav-item.active')).toContainText('总览');
 });
+
+test('人性化：记住登录状态后新标签页不用重复登录，用户名预填', async ({ context }) => {
+  const page = await context.newPage();
+  await installAllMocks(page, {}, { authenticated: false });
+  await login(page);
+  await expect(page.locator('.nav-item.active')).toContainText('总览');
+  // 新开标签页（sessionStorage 不共享）：靠记住登录恢复会话
+  const page2 = await context.newPage();
+  await installAllMocks(page2, {}, { authenticated: false });
+  await page2.goto('./');
+  await expect(page2.locator('.nav-item.active')).toContainText('总览');
+  await expect(page2.getByPlaceholder('请输入密码')).toHaveCount(0);
+});
+
+test('人性化：密码错误说人话不裸露英文', async ({ page }) => {
+  await installAllMocks(page, {
+    'POST /auth/login': route => route.fulfill({
+      status: 401, contentType: 'application/json',
+      body: JSON.stringify({ error: 'invalid username or password' })
+    })
+  }, { authenticated: false });
+  await page.goto('./');
+  await page.getByPlaceholder('请输入用户名').fill('admin');
+  await page.getByPlaceholder('请输入密码').fill('wrong-pass');
+  await page.getByRole('button', { name: '登录', exact: true }).click();
+  await expect(page.getByText(/用户名或密码不正确/)).toBeVisible();
+  await expect(page.getByText(/invalid username/)).toHaveCount(0);
+  await expect(page.getByText(/记住登录状态/)).toBeVisible();
+});

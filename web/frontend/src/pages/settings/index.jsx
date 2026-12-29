@@ -39,19 +39,22 @@ export default function SettingsPage() {
     ? query.section : 'basic';
 
   const [pendingNav, setPendingNav] = useState(null); // {next, extra, labels}
-  // BUG-27 侧栏导航/后退离开设置页时拦截脏修改
+  const [pendingLeave, setPendingLeave] = useState(null); // {hash, labels}
+  const allowLeaveRef = useRef(false);
+  // BUG-27 侧栏导航/后退离开设置页时拦截脏修改；站内弹窗确认，不用原生 confirm。
   const settingsHashRef = useRef(window.location.hash);
   useEffect(() => {
     const onHash = () => {
       const labels = settingsDirtyLabels();
       const leaving = !window.location.hash.startsWith('#/settings');
-      if (labels.length && leaving) {
-        if (!window.confirm(`${labels.join('、')}有未保存的修改，离开将丢失。确定离开吗？`)) {
-          window.history.replaceState(null, '', settingsHashRef.current);
-          window.dispatchEvent(new HashChangeEvent('hashchange'));
-          return;
-        }
+      if (labels.length && leaving && !allowLeaveRef.current) {
+        const target = window.location.hash;
+        window.history.replaceState(null, '', settingsHashRef.current);
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+        setPendingLeave({ hash: target, labels });
+        return;
       }
+      allowLeaveRef.current = false;
       settingsHashRef.current = window.location.hash;
     };
     window.addEventListener('hashchange', onHash);
@@ -112,6 +115,18 @@ export default function SettingsPage() {
           {section === 'appearance' ? <AppearanceSection /> : null}
         </div>
       </div>
+      <Confirm open={Boolean(pendingLeave)} danger title="放弃未保存的修改？"
+        message={pendingLeave
+          ? `${pendingLeave.labels.join('、')}有未保存的修改，离开设置页将丢失这些修改。确定离开吗？`
+          : ''}
+        confirmLabel="放弃修改并离开"
+        onCancel={() => setPendingLeave(null)}
+        onConfirm={() => {
+          const { hash } = pendingLeave;
+          setPendingLeave(null);
+          allowLeaveRef.current = true;
+          window.location.hash = hash;
+        }} />
       <Confirm open={Boolean(pendingNav)} danger title="放弃未保存的修改？"
         message={pendingNav
           ? `${pendingNav.labels.join('、')}有未保存的修改，切换分区将丢失这些修改。确定切换吗？`
