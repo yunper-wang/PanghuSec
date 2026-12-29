@@ -1232,3 +1232,24 @@ html[data-theme='dark'] .ph24-shell .rail-item.expanded .rail-count {
 }
 .ph3-login .login-remember { display: flex; justify-content: flex-start; margin: 2px 0; }
 .ph3-login .login-remember .check-row { font-size: 13px; color: var(--text-2); cursor: pointer; }
+
+/* ============================================================
+   2026-12-29 布局重构 v2：顶栏 64、左轨项距加大、二级栏
+   呼吸感（承接 PR #21 在流展开不浮盖、数量徽标不变）。
+   ============================================================ */
+.app-shell .ph-topbar { height: var(--topbar-h, 64px); padding-inline: 28px; gap: 24px; }
+.ph24-shell .rail-nav { gap: 8px; }
+.ph24-shell .rail-item { gap: 6px; padding: 12px 0 10px; font-size: 11.5px; }
+.ph24-shell .rail-sep { margin: 12px 14px; }
+.ph24-shell .rail-secondary { padding: 24px 16px 16px; }
+.ph24-shell .rail-secondary-hint { margin-bottom: 14px; line-height: 1.6; }
+.ph24-shell .rail-secondary-label { padding: 18px 8px 7px; }
+.ph24-shell .rail-secondary-item { min-height: 46px; padding: 10px 12px; border-radius: 12px; }
+@media (max-width: 1099px) {
+  .ph24-shell .secondary-scrim { inset: var(--topbar-h, 64px) 0 0 80px; }
+  .ph24-shell .rail-secondary { top: var(--topbar-h, 64px); }
+}
+@media (max-width: 900px) {
+  .app-shell .ph-topbar { padding-inline: 16px; gap: 12px; }
+  .ph24-shell .secondary-scrim { inset: var(--topbar-h, 64px) 0 0 0; }
+}

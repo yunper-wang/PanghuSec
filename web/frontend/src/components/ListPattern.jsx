@@ -114,7 +114,7 @@ export function ListViewTabs({
   return (
     <div className="ph3-view-tabs">
       {viewList.length ? (
-        <div role="tablist" aria-label={ariaLabel} style={{ display: 'contents' }}>
+        <div role="tablist" aria-label={ariaLabel} className="ph3-tablist">
           {viewList.map((view, i) => {
             const selected = current
               ? current.id === view.id

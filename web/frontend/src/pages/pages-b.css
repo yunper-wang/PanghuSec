@@ -517,3 +517,19 @@
   .pgb .table th:last-child, .pgb .table td:last-child { padding-right: var(--sp-4); }
   .pgb .rp-filter .select, .pgb .rp-filter .input { min-height: 44px; }
 }
+
+/* ============================================================
+   2026-12-29 布局重构 v2：能力/设置等 B 组页面呼吸感——
+   控件 42、表格行距、分区留白与全站令牌一致。
+   ============================================================ */
+.pgb .toolbar .input, .pgb .toolbar .select,
+.pgb .pgb-filters .input, .pgb .pgb-filters .select,
+.pgb .search-input .input, .pgb .card-head .select { min-height: 42px; border-radius: 12px; }
+.pgb .table td { padding-top: 18px; padding-bottom: 18px; }
+.pgb .grid { row-gap: 24px; }
+.pgb .pgb-sec { margin-bottom: 32px; }
+.pgb .dt-tools { padding-bottom: 16px; }
+@media (max-width: 900px) {
+  .pgb .table td { padding-top: 14px; padding-bottom: 14px; }
+  .pgb .pgb-sec { margin-bottom: 24px; }
+}

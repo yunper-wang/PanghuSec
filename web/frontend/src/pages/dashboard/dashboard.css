@@ -540,3 +540,21 @@
 .ph-cardfoot{margin-top:8px;padding-top:8px;border-top:1px solid var(--ph-line);font-size:12px;color:var(--ph-mut);display:flex;justify-content:space-between;align-items:center}
 .ph-cardfoot b{color:var(--ph-ink)}
 @media (max-width:720px){.ph-hero-main{flex-direction:column;gap:14px}.ph-vdiv{display:none}.ph-score{width:auto}.ph-kpi-cap{display:none}}
+
+/* ============================================================
+   2026-12-29 布局重构 v2（小样 v2）：总览呼吸感——
+   KPI 大数字 40、卡片间距 24、内边距 28、队列行距加大；
+   图表沿用 v24（无线图、无柱图），卡片自然高度不拉伸留白。
+   ============================================================ */
+.ph-dash .ph-kpis { gap: 24px; margin-bottom: 24px; }
+.ph-dash .ph-kpi { padding: 26px 28px; border-radius: 18px; }
+.ph-dash .ph-kpi-num { font-size: 40px; margin: 10px 0 6px; }
+.ph-dash .ph-dash-head { margin-bottom: 4px; }
+.ph-dash .grid, .ph-dash .ph-grid { gap: 24px; align-items: start; }
+.ph-dash .card-pad { padding: 28px 30px; }
+.ph-dash .ph-q { padding-top: 15px; padding-bottom: 15px; }
+@media (max-width: 900px) {
+  .ph-dash .ph-kpis, .ph-dash .grid, .ph-dash .ph-grid { gap: 16px; }
+  .ph-dash .ph-kpi { padding: 20px; }
+  .ph-dash .ph-kpi-num { font-size: 30px; }
+}

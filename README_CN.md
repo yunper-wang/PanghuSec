@@ -206,6 +206,10 @@ npm run test:ui
 
 `npm run audit:api` 以 Rust `Router::route` 为唯一来源，检查前端 API 调用是否与后端契约匹配。
 
+前端 21 页共用一套统一布局系统：内容边距 44px、间距只用 24/16 两档、卡片圆角 18px/内边距 28px、列表行高 64px、控件高 42px、页面头一层不叠卡；对话页为无框画布，消息列与输入框同宽 1000px。错位/重叠由 `tests/overlap-audit.spec.mjs` 回归排查（21 页 × 1440/1024/390）。
+
+> **变更规矩**：本仓库只要有变更，就必须在同一个 PR 内同步更新 README（`README.md` 与 `README_CN.md` 中英文都要）。
+
 ## 文档
 
 | 主题 | 链接 |
@@ -266,6 +270,10 @@ cargo test -p panghusec-server --test server_api native_rust_beacon_runs_real_en
 
 - Burp Suite 扩展：[`plugins/burp-suite/panghusec-burp-extension`](plugins/burp-suite/panghusec-burp-extension)
 - Chrome / Edge 扩展：[`plugins/browser-extension/panghusec-browser-extension`](plugins/browser-extension/panghusec-browser-extension)
+
+## 最近变更
+
+- **2026-12-29 · 布局彻底重构 v2（宽松呼吸感）+ 错位全量排查**：21 页统一到上述布局令牌；对话页去三层套娃（活跃任务并入标题 pill、无框消息画布、消息/输入框同宽 1000px、会话栏 272px 可折叠）；21 页 × 3 视口重叠/裁剪自动排查，修复页签与结果计数挤压（如安全防护「待审批 共 0 条」）、长文件名截断、移动端对话堆叠、工具栏裁切、行操作菜单被下一行 sticky 操作列盖住拦截点击等问题。功能、API、路由不变。
 
 ## 许可证
 

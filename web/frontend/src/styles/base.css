@@ -1742,5 +1742,135 @@ button.row-line:active, .chat-sess:active, .tab:active,
 }
 .table th.col-actions { background: var(--dt-sticky-bg, var(--table-head-bg)); z-index: 6; }
 .table td.col-actions { z-index: 2; }
+/* 菜单打开时抬升本行操作列：fixed 菜单困在 sticky 单元格的层叠上下文内，
+   不抬升会被下一行操作列盖住拦截点击（final-recheck 删除文件夹超时） */
+.table td.col-actions:has(.ui-menu, .dt-menu) { z-index: 70; }
 .table tbody tr:hover td.col-actions { background: var(--row-hover); }
 .table tbody tr.dt-selected td.col-actions { background: var(--row-selected-bg, var(--brand-soft)); }
+
+/* ============================================================
+   2026-12-29 布局重构 v2（长官批准小样 v2 宽松呼吸感）：
+   内容 padding 44 / 顶距 40 / 页头下距 32 / 标题 27；
+   卡片间距 24、内边距 28、圆角 18；列表行 64、表头 48；
+   控件 42 高、筛选 chip 38；间距只用 24/16 两档；
+   页面头一层不叠卡、禁卡套卡（卡内卡去边框阴影）。
+   ============================================================ */
+.app-content { padding: 40px var(--content-pad) 56px; }
+.page-head, .page-head.ph-head { margin-bottom: 32px; gap: 20px; }
+.page-head h1, .page-head.ph-head h1 { font-size: 27px; letter-spacing: -.02em; }
+.page-head .page-desc, .page-head.ph-head .page-desc {
+  margin-top: 8px; font-size: 13.5px; line-height: 1.6;
+}
+.page-head-actions, .ph-head-actions { gap: 10px; }
+.ph-head-stats { margin-top: 24px; }
+.ph-head-stat { padding: 16px 28px 4px 0; margin-right: 28px; }
+.toolbar { gap: 10px; margin-bottom: 24px; }
+.toolbar .search-input { flex: 0 1 320px; }
+.toolbar .search-input .input, .toolbar .input, .toolbar .select,
+.toolbar .btn { min-height: 42px; border-radius: 12px; }
+.card-pad { padding: 28px 30px; }
+.card-head + .card-pad { padding-top: 8px; }
+.card-head { padding: 26px 30px 12px; gap: 16px; }
+.card-head h3 { font-size: 15px; }
+.card .table th:first-child, .card .table td:first-child { padding-left: 30px; }
+.card .table th:last-child, .card .table td:last-child { padding-right: 30px; }
+/* 禁卡套卡：卡内嵌卡只留分组，不再叠边框/阴影 */
+.card .card { border: 0; box-shadow: none; background: transparent; }
+.card .card:hover { box-shadow: none; }
+.grid, .grid-stats, .skeleton-cards { gap: 24px; }
+.grid { align-items: start; }
+.stat { padding: 26px 28px; gap: 8px; }
+.stat-value { margin: 4px 0 2px; }
+.btn { gap: 8px; padding: 0 18px; }
+.btn-sm { padding: 0 14px; }
+.icon-btn { width: 42px; height: 42px; }
+.input, .select, .textarea { min-height: 42px; padding: 8px 14px; }
+.textarea { line-height: 1.75; }
+.field { gap: 8px; margin-bottom: 20px; }
+.form-grid { gap: 4px 24px; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 360px)); }
+.table { font-size: 14px; }
+.table th { height: 48px; padding: 14px 22px; }
+.table td { padding: 18px 22px; line-height: 1.55; }
+.tabs { margin-bottom: 24px; padding: 4px; border-radius: 14px; }
+.tab { min-height: 38px; padding: 8px 18px; border-radius: 10px; }
+.ph3-view-tabs { margin: 8px 0 20px; padding: 4px; border-radius: 14px; }
+.ph3-view-tab { min-height: 38px; padding: 8px 18px; border-radius: 10px; }
+.ph3-chips { gap: 8px; margin: 4px 0 16px; }
+.ph3-chip { min-height: 34px; padding: 5px 6px 5px 14px; }
+.empty.ph-empty { padding: 48px 32px; }
+.skeleton-rows { gap: 18px; padding: 16px 0; }
+.skeleton-card { padding: 26px 28px; gap: 16px; }
+.drawer.ph-drawer.wide { width: min(800px, calc(100vw - 24px)); }
+.sheet-head { padding: 26px 32px 16px; }
+.sheet-body { padding: 24px 32px; }
+.sheet-foot { padding: 18px 32px; }
+.kv { row-gap: 14px; }
+.kv.rp-kv { gap: 16px; }
+.rp-kv-item { padding: 18px 20px; }
+@media (max-width: 1280px) { :root { --content-pad: 32px; } }
+@media (max-width: 900px) {
+  .app-content { padding: 24px 20px 96px; }
+  .page-head, .page-head.ph-head { margin-bottom: 20px; }
+  .page-head h1, .page-head.ph-head h1 { font-size: 22px; }
+  .card-pad { padding: 20px; }
+  .card-head { padding: 20px 20px 10px; }
+  .card .table th:first-child, .card .table td:first-child { padding-left: 20px; }
+  .card .table th:last-child, .card .table td:last-child { padding-right: 20px; }
+  .table th { padding: 12px 16px; }
+  .table td { padding: 14px 16px; }
+  .grid, .grid-stats { gap: 16px; }
+  .stat { padding: 20px; }
+  .sheet-head, .sheet-body, .sheet-foot { padding-inline: 20px; }
+}
+@media (max-width: 640px) {
+  :root { --content-pad: 16px; }
+  .app-content { padding-inline: 16px; }
+  .stat { padding: 18px; }
+  .stat-value { font-size: 28px; }
+}
+
+/* 2026-12-29 错位排查修复：结果计数不得挤进分段页签容器
+   （安全防护「待审批 共0条」重叠）；页签行=分段组 + 右侧计数。 */
+.ph3-view-tabs {
+  display: flex; align-items: center; gap: 16px; width: 100%;
+  background: transparent; border: 0; padding: 0; overflow: visible;
+}
+.ph3-tablist {
+  display: inline-flex; gap: 2px; padding: 4px; max-width: 100%;
+  border: 1px solid var(--hairline); border-radius: 14px;
+  background: var(--surface-2); overflow-x: auto; scrollbar-width: none;
+}
+.ph3-tablist::-webkit-scrollbar { display: none; }
+.ph3-result-count { margin-left: auto; white-space: nowrap; flex: none; }
+@media (max-width: 640px) {
+  .ph3-view-tabs { flex-wrap: wrap; gap: 10px; }
+  .ph3-result-count { margin-left: 0; }
+}
+
+/* 2026-12-29 错位排查修复包（21 页 × 1440/1024/390 自动排查） */
+.ellipsis { display: block; max-width: 100%; min-width: 0; }
+.table td.cell-ellipsis { max-width: 260px; }
+.table td.cell-ellipsis .ellipsis { max-width: 100%; }
+.ph3-tablist { min-width: 0; flex: 0 1 auto; }
+.ph3-view-tab { flex: none; white-space: nowrap; }
+.chat-page { height: calc(100dvh - var(--topbar-h) - 96px); min-height: 480px; }
+@media (max-width: 900px) {
+  /* 工具栏换行不裁切（原单行横滚会把右侧动作切出视口） */
+  .toolbar { flex-wrap: wrap; overflow-x: visible; }
+  .toolbar > * { flex: 0 1 auto; }
+  .toolbar .search-input { flex: 1 1 190px; }
+  .chat-page { height: auto; min-height: 0; }
+  .chat-page .chat-layout { grid-template-rows: auto auto; }
+  .chat-page .chat-sessions { max-height: 340px; }
+  .chat-page .chat-thread { min-height: 520px; }
+}
+.table td.cell-ellipsis { max-width: 0; }
+.table td .btn { max-width: 100%; }
+.table td .btn > span { min-width: 0; overflow: hidden; }
+.table .dt-sort-btn { max-width: 100%; overflow: hidden; white-space: nowrap; }
+.card > .ph3-view-tabs { padding: 20px 24px 4px; }
+@media (max-width: 900px) {
+  .chat-page .chat-scroll { max-height: none; min-height: 300px; }
+  .chat-page .chat-thread { min-height: 0; }
+  .card > .ph3-view-tabs { padding: 16px 16px 4px; }
+}

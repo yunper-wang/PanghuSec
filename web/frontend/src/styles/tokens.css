@@ -134,7 +134,7 @@
   --sp-10: 40px; --sp-12: 48px;
 
   /* 圆角（v26）：控件 10、内嵌 12–14、卡片 18、浮层 20、胶囊全圆 */
-  --radius-xs: 5px; --radius-sm: 8px; --radius: 10px; --radius-lg: 14px;
+  --radius-xs: 5px; --radius-sm: 8px; --radius: 12px; --radius-lg: 14px;
   --radius-xl: 18px; --radius-dock: 20px; --radius-pill: 999px;
 
   /* 阴影（v26 轻阴影）：静态卡片 shadow-sm，浮层才用 shadow/shadow-lg */
@@ -148,10 +148,10 @@
 
   /* 字阶：数据页正文 14、阅读正文 15/1.78、元信息 12、标题 650–700 紧字距 */
   --fs-meta: 12px; --fs-xs: 12px; --fs-sm: 13px; --fs-md: 14px;
-  --fs-body: 15px; --fs-lg: 16px; --fs-xl: 20px; --fs-2xl: 24px; --fs-3xl: 30px;
+  --fs-body: 15px; --fs-lg: 16px; --fs-xl: 20px; --fs-2xl: 27px; --fs-3xl: 38px;
   --fw-normal: 400; --fw-medium: 550; --fw-semibold: 600;
   --fw-title: 650; --fw-bold: 700;
-  --lh: 1.55; --lh-tight: 1.3; --lh-loose: 1.7; --lh-prose: 1.78;
+  --lh: 1.6; --lh-tight: 1.3; --lh-loose: 1.75; --lh-prose: 1.9;
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Inter,
           "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei",
           "Noto Sans CJK SC", "Source Han Sans SC", sans-serif;
@@ -159,16 +159,17 @@
           "Noto Sans Mono CJK SC", monospace;
 
   /* 控件与布局（v26：顶栏 60 / 图标轨 80 / 内容上限 1560 / 边距 32） */
-  --control-h: 38px;
-  --control-h-sm: 32px;
+  --control-h: 42px;
+  --control-h-sm: 34px;
   --control-h-lg: 44px;
   --rail-w: 80px;
   --sidebar-w: 288px;            /* 图标轨 80 + 上下文面板 208 */
   --sidebar-w-collapsed: 80px;
-  --topbar-h: 60px;
+  --topbar-h: 64px;
   --content-max: 1560px;
-  --content-pad: 32px;
-  --drawer-w: 560px;
+  --content-pad: 44px;
+  --drawer-w: 640px;
+  --read-w: 1000px; --gap-card: 24px; --card-pad: 28px;
   --z-sticky: 20; --z-drawer: 60; --z-modal: 80; --z-palette: 90; --z-toast: 100;
 
   /* 焦点：品牌蓝环（两主题均醒目） */
