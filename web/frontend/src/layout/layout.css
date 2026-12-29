@@ -1021,7 +1021,7 @@ html[data-theme='dark'] .brand-mark-svg .bm-mouth { stroke: #f2f4f7; }
   border-right: 1px solid var(--line, #eaecf0);
   background: var(--sidebar-bg, #fff);
   color: var(--mut, #667085);
-  overflow: visible; /* 二级飞出面板不被裁剪 */
+  overflow: visible;
 }
 .ph24-shell .rail-head { display: none; }
 .ph24-shell .rail-nav {
@@ -1054,38 +1054,108 @@ html[data-theme='dark'] .ph24-shell .rail-item.active {
 .ph24-shell .rail-item:focus-visible {
   outline: 2px solid var(--focus); outline-offset: 1px;
 }
-/* ---- 能力/设置二级飞出面板 ---- */
-.ph24-shell .rail-flyout-wrap { position: relative; }
-.ph24-shell .rail-flyout {
-  position: absolute; left: calc(100% + 18px); top: -6px; z-index: var(--z-drawer, 60);
-  width: 248px; max-height: calc(100vh - 140px); overflow-y: auto;
-  padding: 8px;
-  background: var(--surface, #fff);
-  border: 1px solid var(--hairline, #eaecf0);
-  border-radius: 16px;
-  box-shadow: var(--shadow-lg, 0 18px 44px -16px rgba(16, 24, 40, .28));
+/* ---- 能力/设置二级栏：在流展开挤开主内容，永不浮盖（遮挡修复 #1） ---- */
+.ph24-shell .rail-item { position: relative; }
+.ph24-shell .rail-count {
+  position: absolute; top: 5px; right: 7px;
+  min-width: 16px; padding: 0 5px; border-radius: 999px;
+  background: var(--surface-2, #eef2f6); color: var(--text-2, #475467);
+  font-size: 10px; font-weight: 650; line-height: 16px; text-align: center;
 }
-.ph24-shell .rail-flyout-group + .rail-flyout-group { margin-top: 6px; }
-.ph24-shell .rail-flyout-label {
-  padding: 8px 10px 4px; font-size: 11px; font-weight: 600;
-  letter-spacing: .12em; color: var(--text-3, #667085);
+.ph24-shell .rail-item.active .rail-count,
+.ph24-shell .rail-item.expanded .rail-count {
+  background: #dbe7fd; color: var(--blue, #175cd3);
 }
-.ph24-shell .rail-flyout-item {
+html[data-theme='dark'] .ph24-shell .rail-item.active .rail-count,
+html[data-theme='dark'] .ph24-shell .rail-item.expanded .rail-count {
+  background: var(--sidebar-active-bg); color: var(--sidebar-active-text);
+}
+.ph24-shell .rail-item.expanded {
+  background: var(--line-2, #f2f4f7); color: var(--ink-2, #344054); font-weight: 600;
+}
+.ph24-shell .rail-item.active.expanded {
+  background: #eff4ff; color: var(--blue, #175cd3);
+}
+.ph24-shell .secondary-scrim { display: none; }
+.ph24-shell .rail-secondary {
+  width: 236px; flex: 0 0 236px; min-height: 0;
+  display: flex; flex-direction: column;
+  padding: 18px 14px 12px;
+  background: var(--sidebar-bg, #fff);
+  border-right: 1px solid var(--line, #eaecf0);
+  color: var(--text-2, #344054);
+  animation: secondary-in .18s ease;
+}
+@keyframes secondary-in { from { opacity: .4; } }
+.ph24-shell .rail-secondary-head {
+  display: flex; align-items: center; gap: 8px; margin: 0 6px 2px;
+}
+.ph24-shell .rail-secondary-head h2 {
+  flex: 1; min-width: 0; margin: 0;
+  display: flex; align-items: baseline; gap: 8px;
+  font-size: 15px; font-weight: 650; color: var(--text, #101828);
+}
+.ph24-shell .rail-secondary-total {
+  margin-left: auto; font-size: 12px; font-weight: 500; color: var(--text-3, #667085);
+  white-space: nowrap;
+}
+.ph24-shell .rail-secondary-close { flex: none; width: 32px; height: 32px; }
+.ph24-shell .rail-secondary-hint {
+  margin: 0 6px 10px; font-size: 12px; color: var(--faint, #98a2b3);
+}
+.ph24-shell .rail-secondary-scroll {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  padding-bottom: 18px; scrollbar-width: thin;
+  /* 矮屏滚动底部渐隐：提示下方还有项 */
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(180deg, #000 calc(100% - 22px), transparent);
+}
+.ph24-shell .rail-secondary-group + .rail-secondary-group { margin-top: 6px; }
+.ph24-shell .rail-secondary-label {
+  display: flex; align-items: center; padding: 14px 8px 5px;
+  font-size: 11px; font-weight: 600; letter-spacing: .1em;
+  color: var(--text-3, #667085);
+}
+.ph24-shell .rail-secondary-count {
+  margin-left: auto; letter-spacing: 0; font-size: 11px; font-weight: 600;
+  color: var(--faint, #98a2b3);
+}
+.ph24-shell .rail-secondary-item {
   display: flex; align-items: center; gap: 11px; width: 100%;
   min-height: 42px; padding: 8px 10px; margin: 1px 0;
   border: 0; border-radius: 10px; background: transparent;
   color: var(--text-2, #344054); font-size: 13.5px; font-weight: 500;
   text-align: left; transition: background .15s ease, color .15s ease;
 }
-.ph24-shell .rail-flyout-item svg { flex: none; color: var(--text-3, #667085); }
-.ph24-shell .rail-flyout-item:hover { background: var(--surface-2, #f2f4f7); color: var(--text, #101828); }
-.ph24-shell .rail-flyout-item.active {
+.ph24-shell .rail-secondary-item svg { flex: none; color: var(--text-3, #667085); }
+.ph24-shell .rail-secondary-item:hover { background: var(--surface-2, #f2f4f7); color: var(--text, #101828); }
+.ph24-shell .rail-secondary-item.active {
   background: var(--sidebar-active-bg, #eff4ff);
   color: var(--sidebar-active-text, #175cd3); font-weight: 600;
 }
-.ph24-shell .rail-flyout-item.active svg { color: currentColor; }
-.ph24-shell .rail-flyout-item:focus-visible {
+.ph24-shell .rail-secondary-item.active svg { color: currentColor; }
+.ph24-shell .rail-secondary-item:focus-visible {
   outline: 2px solid var(--focus); outline-offset: 1px;
+}
+/* <1100px：主内容最小宽保护，二级栏改覆盖式临时层 + scrim + 关闭钮（明确是临时层） */
+@media (max-width: 1099px) {
+  .ph24-shell .secondary-scrim {
+    display: block; position: fixed; inset: var(--topbar-h, 60px) 0 0 80px;
+    z-index: calc(var(--z-drawer, 60) - 1);
+    border: 0; padding: 0; cursor: default;
+    background: var(--overlay, rgba(16, 24, 40, .45));
+  }
+  .ph24-shell .rail-secondary {
+    position: fixed; top: var(--topbar-h, 60px); bottom: 0; left: 80px;
+    z-index: var(--z-drawer, 60);
+    width: min(236px, calc(100vw - 80px));
+    box-shadow: var(--shadow-lg, 0 18px 44px -16px rgba(16, 24, 40, .28));
+  }
+}
+@media (max-width: 900px) {
+  /* 移动端左轨隐藏、走全集抽屉；二级栏若残留则贴左覆盖 */
+  .ph24-shell .secondary-scrim { inset: var(--topbar-h, 60px) 0 0 0; }
+  .ph24-shell .rail-secondary { left: 0; width: min(264px, 86vw); }
 }
 /* 移动抽屉全集导航：桌面隐藏 */
 .ph24-shell .drawer-nav { display: none; }
@@ -1121,11 +1191,18 @@ html[data-theme='dark'] .ph24-shell .rail-item.active {
   .ph24-shell .drawer-nav {
     flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden;
     display: flex; flex-direction: column; gap: 2px;
-    padding: 6px 12px 16px;
+    padding: 6px 12px 24px; overscroll-behavior: contain;
+    -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent);
+    mask-image: linear-gradient(180deg, #000 calc(100% - 26px), transparent);
   }
   .ph24-shell .drawer-group-label {
+    display: flex; align-items: center;
     padding: 12px 10px 4px; font-size: 11px; font-weight: 600;
     letter-spacing: .12em; color: var(--text-3, #667085);
+  }
+  .ph24-shell .drawer-group-count {
+    margin-left: auto; letter-spacing: 0; font-size: 11px;
+    color: var(--faint, #98a2b3);
   }
   .ph24-shell .drawer-item {
     display: flex; flex-direction: row; align-items: center;
@@ -1150,7 +1227,8 @@ html[data-theme='dark'] .ph24-shell .rail-item.active {
   .ph24-shell .ph-topbar .topbar-new-job { margin-right: 2px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ph24-shell .rail-item, .ph24-shell .rail-flyout-item { transition: none; }
+  .ph24-shell .rail-item, .ph24-shell .rail-secondary-item { transition: none; }
+  .ph24-shell .rail-secondary { animation: none; }
 }
 .ph3-login .login-remember { display: flex; justify-content: flex-start; margin: 2px 0; }
 .ph3-login .login-remember .check-row { font-size: 13px; color: var(--text-2); cursor: pointer; }

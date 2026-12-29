@@ -154,6 +154,12 @@ function ChangePasswordModal({ open, onClose }) {
 
 /** 顶栏下拉菜单通用行为：点外关闭、Esc 关闭并把焦点还给触发按钮、↑↓ 在菜单项间移动。 */
 function useMenuDismiss(open, setOpen, wrapRef, triggerRef) {
+  // 单层原则：命令面板/快捷键打开前广播关菜单（见 openPalette）
+  useEffect(() => {
+    const onCloseAll = () => setOpen(false);
+    window.addEventListener('panghu:close-menus', onCloseAll);
+    return () => window.removeEventListener('panghu:close-menus', onCloseAll);
+  }, [setOpen]);
   useEffect(() => {
     if (!open) return undefined;
     const onDoc = e => { if (!wrapRef.current?.contains(e.target)) setOpen(false); };
@@ -415,7 +421,7 @@ function NotificationBell() {
           onKeyDown={menuArrowKeys}>
           <div className="menu-head notification-head">
             <span style={{ fontWeight: 650 }}>
-              通知{unread > 0 ? <span className="small muted"> · {unread} 条未读</span> : null}
+              通知<span className="small muted"> · 共 {items.length} 条 · 未读 {unread} 条</span>
             </span>
             <button type="button" className="notification-mark-all" disabled={marking || !unread}
               onClick={() => markRead(items
@@ -431,6 +437,7 @@ function NotificationBell() {
               <button type="button" className="notification-mark-all" onClick={load}>重试</button>
             </div>
           ) : null}
+          <div className="notification-list">
           {items.length === 0 ? (
             loadState === 'loading' ? (
               <div className="notification-empty" role="status">
@@ -471,6 +478,12 @@ function NotificationBell() {
               </button>
             );
           })}
+          </div>
+          {items.length > 20 ? (
+            <div className="notification-more small muted">
+              仅显示最近 20 条，共 {items.length} 条
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>
@@ -493,9 +506,9 @@ export default function AppLayout({ pageId, children }) {
   const { hasAnyPermission } = useAuth();
   const { setPreference } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [flyout, setFlyout] = useState(null); // 'capability' | 'settings-group' | null
-  const flyoutRef = useRef(null);
-  const flyoutBtnRefs = useRef({});
+  const [secondary, setSecondary] = useState(null); // 'capability' | 'settings-group' | null（在流二级栏，非浮层）
+  const secondaryRef = useRef(null);
+  const secondaryBtnRefs = useRef({});
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const navRef = useRef(null);
@@ -506,29 +519,30 @@ export default function AppLayout({ pageId, children }) {
     ? pageLabel(IA_PAGE_MAP.get(pageId) || { id: pageId, label: page.label })
     : 'PanghuSec';
 
-  useEffect(() => { setMobileOpen(false); setFlyout(null); }, [pageId]);
+  // 二级栏在流展开：切页不自动收起（当前页父+子双高亮），再点左轨/关闭钮收起
+  useEffect(() => { setMobileOpen(false); }, [pageId]);
 
-  // 二级飞出面板：点外关闭、Esc 关闭并把焦点还给轨按钮
+  // 二级栏：Esc 关闭并把焦点还给轨按钮（菜单/面板打开时 Esc 先关上层，不误关二级栏）
   useEffect(() => {
-    if (!flyout) return undefined;
-    const onDoc = e => {
-      if (!flyoutRef.current?.contains(e.target)
-        && !flyoutBtnRefs.current[flyout]?.contains(e.target)) setFlyout(null);
-    };
+    if (!secondary) return undefined;
     const onKey = e => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        setFlyout(null);
-        flyoutBtnRefs.current[flyout]?.focus();
-      }
+      if (e.key !== 'Escape') return;
+      if (e.target?.closest?.('.user-menu, .palette-overlay, .overlay, .ui-menu, .dt-menu')) return;
+      setSecondary(null);
+      secondaryBtnRefs.current[secondary]?.focus();
     };
-    document.addEventListener('mousedown', onDoc);
     document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('mousedown', onDoc);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [flyout]);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [secondary]);
+
+  // 单层原则：打开命令面板/快捷键前先关全部菜单、二级栏、移动抽屉
+  const closeAllLayers = () => {
+    window.dispatchEvent(new Event('panghu:close-menus'));
+    setSecondary(null);
+    setMobileOpen(false);
+  };
+  const openPalette = () => { closeAllLayers(); setShortcutsOpen(false); setPaletteOpen(true); };
+  const openShortcuts = () => { closeAllLayers(); setPaletteOpen(false); setShortcutsOpen(true); };
 
   // 移动抽屉打开时当前项滚入视野（桌面轨 9 项恒可见，无需滚动）
   useEffect(() => {
@@ -550,11 +564,17 @@ export default function AppLayout({ pageId, children }) {
     const onKeyDown = e => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
+        if (!paletteOpen) {
+          window.dispatchEvent(new Event('panghu:close-menus'));
+          setSecondary(null); setMobileOpen(false);
+        }
         setShortcutsOpen(false);
         setPaletteOpen(v => !v);
       } else if (e.key === '?' && !e.metaKey && !e.ctrlKey && !e.altKey
         && !paletteOpen && !shortcutsOpen && !isTypingTarget(e.target)) {
         e.preventDefault();
+        window.dispatchEvent(new Event('panghu:close-menus'));
+        setSecondary(null); setMobileOpen(false);
         setShortcutsOpen(true);
       } else if (e.key === 'Escape' && mobileOpen) {
         setMobileOpen(false);
@@ -620,9 +640,13 @@ export default function AppLayout({ pageId, children }) {
     {
       id: 'shortcuts', label: '键盘快捷键', icon: 'keyboard', hint: '?',
       keywords: '快捷键 帮助 shortcut help',
-      run: () => setShortcutsOpen(true)
+      run: () => { window.dispatchEvent(new Event('panghu:close-menus')); setSecondary(null); setShortcutsOpen(true); }
     }
   ], [setPreference]);
+
+  const secondaryItem = railItems.find(item => item.id === secondary && item.sections) || null;
+  const secondaryTotal = secondaryItem
+    ? secondaryItem.sections.reduce((n, sec) => n + sec.pages.length, 0) : 0;
 
   return (
     <div className="app-shell ph24-shell">
@@ -656,7 +680,7 @@ export default function AppLayout({ pageId, children }) {
         <button type="button" className="topbar-search"
           aria-label={`打开命令面板（快捷键 ${PALETTE_KEY_LABEL}）`}
           aria-keyshortcuts={IS_MAC ? 'Meta+K' : 'Control+K'}
-          onClick={() => setPaletteOpen(true)}>
+          onClick={openPalette}>
           <Icon name="search" size={16} />
           <span className="topbar-search-label">搜索页面与动作</span>
           <span className="kbd" aria-hidden="true">{PALETTE_KEY_LABEL}</span>
@@ -670,8 +694,8 @@ export default function AppLayout({ pageId, children }) {
           <NotificationBell />
           <span className="topbar-divider" aria-hidden="true" />
           <UserMenu
-            onOpenPalette={() => setPaletteOpen(true)}
-            onOpenShortcuts={() => setShortcutsOpen(true)}
+            onOpenPalette={openPalette}
+            onOpenShortcuts={openShortcuts}
           />
         </div>
       </header>
@@ -688,58 +712,37 @@ export default function AppLayout({ pageId, children }) {
           <nav className="rail-nav" aria-label="主导航">
             {railItems.map((item, idx) => {
               if (item.sep) {
-                // 分隔线只在前后都有可见项时出现（权限过滤后不留孤线）
                 return idx > 0 && idx < railItems.length - 1
                   ? <div key="sep" className="rail-sep" aria-hidden="true" /> : null;
               }
               const active = item.pageId
                 ? item.pageId === pageId
                 : RAIL_PARENT.get(pageId) === item.id;
-              const button = (
+              const total = item.sections
+                ? item.sections.reduce((n, sec) => n + sec.pages.length, 0) : 0;
+              const expanded = item.sections ? secondary === item.id : undefined;
+              return (
                 <button key={item.id} type="button"
-                  ref={item.sections ? el => { flyoutBtnRefs.current[item.id] = el; } : undefined}
-                  title={item.pageId ? pageLabel({ id: item.pageId }) : `${item.label}（展开更多页面）`}
-                  aria-label={item.pageId ? pageLabel({ id: item.pageId }) : `${item.label}，展开更多页面`}
-                  aria-haspopup={item.sections ? 'menu' : undefined}
-                  aria-expanded={item.sections ? flyout === item.id : undefined}
-                  className={`rail-item nav-item${active ? ' active' : ''}`}
+                  ref={item.sections ? el => { secondaryBtnRefs.current[item.id] = el; } : undefined}
+                  title={item.pageId ? pageLabel({ id: item.pageId })
+                    : `${item.label}（共 ${total} 页，${expanded ? '点击收起' : '点击展开'}）`}
+                  aria-label={item.pageId ? pageLabel({ id: item.pageId })
+                    : `${item.label}，共 ${total} 页，${expanded ? '收起' : '展开'}二级栏`}
+                  aria-haspopup={item.sections ? 'true' : undefined}
+                  aria-expanded={expanded}
+                  aria-controls={item.sections ? 'rail-secondary' : undefined}
+                  className={`rail-item nav-item${active ? ' active' : ''}${expanded ? ' expanded' : ''}`}
                   aria-current={item.pageId && active ? 'page' : undefined}
                   onClick={() => {
-                    if (item.pageId) navigate(item.pageId);
-                    else setFlyout(v => (v === item.id ? null : item.id));
+                    if (item.pageId) { setSecondary(null); navigate(item.pageId); }
+                    else setSecondary(v => (v === item.id ? null : item.id));
                   }}>
                   <Icon name={item.icon} size={21} strokeWidth={1.7} />
                   <span className="rail-label" aria-hidden="true">{item.label}</span>
-                </button>
-              );
-              if (!item.sections) return button;
-              return (
-                <div key={item.id} className="rail-flyout-wrap">
-                  {button}
-                  {flyout === item.id ? (
-                    <div className="rail-flyout" role="menu" ref={flyoutRef}
-                      aria-label={`${item.label}页面`}>
-                      {item.sections.map(sec => (
-                        <div key={sec.label} className="rail-flyout-group" role="group"
-                          aria-label={sec.label}>
-                          <div className="rail-flyout-label" aria-hidden="true">{sec.label}</div>
-                          {sec.pages.map(pid => {
-                            const entry = IA_PAGE_MAP.get(pid);
-                            return (
-                              <button key={pid} type="button" role="menuitem"
-                                className={`rail-flyout-item${pid === pageId ? ' active' : ''}`}
-                                aria-current={pid === pageId ? 'page' : undefined}
-                                onClick={() => { setFlyout(null); navigate(pid); }}>
-                                <Icon name={entry?.icon || 'grid'} size={18} strokeWidth={1.7} />
-                                <span>{pageLabel({ id: pid })}</span>
-                              </button>
-                            );
-                          })}
-                        </div>
-                      ))}
-                    </div>
+                  {item.sections ? (
+                    <span className="rail-count" aria-hidden="true">{total}</span>
                   ) : null}
-                </div>
+                </button>
               );
             })}
             <div className="rail-spacer" aria-hidden="true" />
@@ -748,7 +751,10 @@ export default function AppLayout({ pageId, children }) {
           <nav className="drawer-nav" ref={navRef} aria-label="全部页面">
             {visibleGroups.map(({ domain, pages }) => (
               <div key={domain.id} className="rail-group" role="group" aria-label={domain.label}>
-                <div className="drawer-group-label" aria-hidden="true">{domain.label}</div>
+                <div className="drawer-group-label" aria-hidden="true">
+                  <span>{domain.label}</span>
+                  <span className="drawer-group-count">{pages.length}</span>
+                </div>
                 {pages.map(({ entry }) => (
                   <button key={entry.id} type="button" title={pageLabel(entry)}
                     aria-label={pageLabel(entry)}
@@ -763,6 +769,49 @@ export default function AppLayout({ pageId, children }) {
             ))}
           </nav>
         </aside>
+
+        {secondaryItem ? (
+          <>
+            <button type="button" className="secondary-scrim" aria-label="关闭二级栏"
+              onClick={() => setSecondary(null)} />
+            <nav id="rail-secondary" ref={secondaryRef} className="rail-secondary"
+              aria-label={`${secondaryItem.label}二级导航，共 ${secondaryTotal} 页`}>
+              <div className="rail-secondary-head">
+                <h2>{secondaryItem.label}<span className="rail-secondary-total">共 {secondaryTotal} 项</span></h2>
+                <IconBtn icon="x" label={`关闭${secondaryItem.label}二级栏`} plain
+                  className="rail-secondary-close"
+                  onClick={() => {
+                    setSecondary(null);
+                    secondaryBtnRefs.current[secondaryItem.id]?.focus();
+                  }} />
+              </div>
+              <p className="rail-secondary-hint">全部展开 · 再点左侧收起</p>
+              <div className="rail-secondary-scroll">
+                {secondaryItem.sections.map(sec => (
+                  <div key={sec.label} className="rail-secondary-group" role="group"
+                    aria-label={`${sec.label}，共 ${sec.pages.length} 页`}>
+                    <div className="rail-secondary-label" aria-hidden="true">
+                      <span>{sec.label}</span>
+                      <span className="rail-secondary-count">{sec.pages.length}</span>
+                    </div>
+                    {sec.pages.map(pid => {
+                      const entry = IA_PAGE_MAP.get(pid);
+                      return (
+                        <button key={pid} type="button"
+                          className={`rail-secondary-item${pid === pageId ? ' active' : ''}`}
+                          aria-current={pid === pageId ? 'page' : undefined}
+                          onClick={() => navigate(pid)}>
+                          <Icon name={entry?.icon || 'grid'} size={18} strokeWidth={1.7} />
+                          <span>{pageLabel({ id: pid })}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            </nav>
+          </>
+        ) : null}
 
         <main className="app-content" id="main-content" ref={mainRef} tabIndex={-1}
           aria-label={page ? `${currentLabel}页面内容` : '页面内容'}>
