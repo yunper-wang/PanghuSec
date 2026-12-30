@@ -19,8 +19,13 @@ ARG NODE_IMAGE=node:22-bookworm-slim
 ARG RUST_IMAGE=rust:1.90-bookworm
 ARG SLIM_BASE_IMAGE=debian:bookworm-slim
 ARG KALI_BASE_IMAGE=kalilinux/kali-rolling
+ARG DOCKER_CLI_IMAGE=docker:27-cli
 
 # ------------------------------------------------------------------------------
+# Docker CLI (+ Compose plugin) so container plugins work out of the box
+# when the host socket is mounted (compose mounts it by default).
+FROM ${DOCKER_CLI_IMAGE} AS docker-cli
+
 # Stage 1: Node.js 22 frontend build toolchain
 # ------------------------------------------------------------------------------
 FROM ${NODE_IMAGE} AS node-runtime
@@ -106,6 +111,8 @@ RUN python3 -m venv "${VIRTUAL_ENV}" && \
 WORKDIR /app
 
 COPY --from=rust-builder /src/rust/target/release/panghusec-server /usr/local/bin/panghusec-server
+COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=docker-cli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
 COPY --from=frontend-builder /src/web/static /app/web/static
 COPY config.example.yaml LICENSE NOTICE SECURITY.md /app/
 COPY mcp-servers /app/mcp-servers
@@ -225,6 +232,8 @@ RUN python3 -m venv "${VIRTUAL_ENV}" && \
 WORKDIR /app
 
 COPY --from=rust-builder /src/rust/target/release/panghusec-server /usr/local/bin/panghusec-server
+COPY --from=docker-cli /usr/local/bin/docker /usr/local/bin/docker
+COPY --from=docker-cli /usr/local/libexec/docker/cli-plugins/docker-compose /usr/local/libexec/docker/cli-plugins/docker-compose
 COPY --from=frontend-builder /src/web/static /app/web/static
 COPY config.example.yaml LICENSE NOTICE SECURITY.md /app/
 COPY mcp-servers /app/mcp-servers

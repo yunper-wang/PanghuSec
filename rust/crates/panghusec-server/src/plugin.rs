@@ -1156,14 +1156,14 @@ async fn driver_probe(driver: &str, compose: bool) -> Value {
         "release" => json!({
             "available": true,
             "code": "ready",
-            "guidance": "Release artifacts can be downloaded and verified on this host.",
+            "guidance": "可直接下载并校验 Release 预编译包，一键安装即可。",
         }),
         "git" => {
             probe_command(
                 "git",
                 &["--version"],
-                "Git is required to clone and build source plugins.",
-                "Install Git and ensure it is available in PATH.",
+                "git_missing",
+                "缺少 Git，无法拉取源码插件。请安装 Git 后重试。",
                 "https://git-scm.com/downloads",
             )
             .await
@@ -1172,8 +1172,8 @@ async fn driver_probe(driver: &str, compose: bool) -> Value {
             let docker = probe_command(
                 "docker",
                 &["version", "--format", "{{.Server.Version}}"],
-                "Docker Engine is required for container plugins.",
-                "Install Docker Engine and ensure the current user can access the Docker socket.",
+                "docker_socket_missing",
+                "容器插件需要 Docker：请确认宿主 Docker 已启动，并用最新 docker-compose.yml 重建（默认已挂载 /var/run/docker.sock）：docker compose up -d",
                 "https://docs.docker.com/engine/install/",
             )
             .await;
@@ -1184,8 +1184,8 @@ async fn driver_probe(driver: &str, compose: bool) -> Value {
                 let compose_probe = probe_command(
                     "docker",
                     &["compose", "version"],
-                    "Docker Compose v2 is required for compose plugins.",
-                    "Install the Docker Compose plugin.",
+                    "docker_compose_missing",
+                    "缺少 Docker Compose v2。请更新 PanghuSec 镜像后重试（新版镜像已内置）。",
                     "https://docs.docker.com/compose/install/",
                 )
                 .await;
@@ -1196,13 +1196,13 @@ async fn driver_probe(driver: &str, compose: bool) -> Value {
             json!({
                 "available": true,
                 "code": "ready",
-                "guidance": "Docker runtime is available on this host.",
+                "guidance": "Docker 已就绪，容器插件可一键安装。",
             })
         }
         _ => json!({
             "available": false,
-            "code": "driver_unavailable",
-            "guidance": "Selected plugin driver is not registered on this host.",
+            "code": "plugin_runtime_unavailable",
+            "guidance": "所选安装方式在本机不可用，请换一种安装方式重试。",
         }),
     }
 }
@@ -1223,7 +1223,7 @@ async fn probe_command(
         Ok(Ok(output)) if output.status.success() => json!({
             "available": true,
             "code": "ready",
-            "guidance": "Runtime is available on this host.",
+            "guidance": "运行环境已就绪。",
         }),
         _ => json!({
             "available": false,

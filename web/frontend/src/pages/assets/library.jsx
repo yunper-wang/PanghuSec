@@ -85,7 +85,10 @@ function buildAssetQuery(filters, page, pageSize) {
     q: filters.q, protocol: filters.protocol, source: filters.source,
     tag: filters.tag, status: filters.status, risk_level: filters.risk_level,
     environment: filters.environment, criticality: filters.criticality,
-    ip: filters.ip, domain: filters.domain, port: filters.port
+    ip: filters.ip, domain: filters.domain,
+    // 端口是后端 i64：非纯数字不发送，避免整页「请求参数格式不正确」
+    port: /^\d+$/.test(String(filters.port || '').trim())
+      ? String(filters.port).trim() : undefined
   };
   for (const [key] of ADDITIONAL_FILTERS) {
     if (!filters[key]) continue;
@@ -94,6 +97,9 @@ function buildAssetQuery(filters, page, pageSize) {
       if (Number.isNaN(day.getTime())) continue;
       day.setUTCDate(day.getUTCDate() + 1);
       query[key] = day.toISOString().slice(0, 10);
+    } else if (key === 'min_vulnerabilities' || key === 'max_vulnerabilities') {
+      // 同上：漏洞数是后端 i64，非纯数字不发送
+      if (/^\d+$/.test(String(filters[key]).trim())) query[key] = String(filters[key]).trim();
     } else query[key] = filters[key];
   }
   const scan = String(filters.scan || '');
