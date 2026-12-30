@@ -98,7 +98,7 @@ export function WebSearchSection() {
 
   return (
     <SectionState resource={resource}>
-      <Card title="联网搜索" extra={(
+      <Card title="联网搜索" pad extra={(
         <Tag tone={resource.data?.enabled ? 'success' : 'neutral'}>
           {resource.data?.enabled ? '已启用' : '未启用'}
         </Tag>
@@ -778,7 +778,7 @@ export function KnowledgeConfigSection() {
 
   return (
     <SectionState resource={config}>
-      <Card title="知识库设置" extra={(
+      <Card title="知识库设置" pad extra={(
         <Tag tone={form.enabled ? 'success' : 'neutral'}>{form.enabled ? '已启用' : '未启用'}</Tag>
       )}>
         <div>

@@ -154,10 +154,12 @@ the browser shows a privacy warning first: choose **Advanced → Proceed to
 127.0.0.1** once, otherwise the login request is blocked by the certificate.
 If `docker compose` is not recognised (no Compose plugin, common with Colima),
 install it (`brew install docker-compose` on macOS) and use `docker-compose`
-in place of `docker compose`. To install container plugins from the capability
-market, the container also needs the Docker socket: add
-`- /var/run/docker.sock:/var/run/docker.sock` under `volumes:` in a
-`docker-compose.override.yml` and restart.
+in place of `docker compose`. Container plugins from the capability market work out of the box:
+the compose file mounts the Docker socket by default and the image
+bundles the Docker CLI + Compose plugin, so one-click install just
+works. Socket access is effectively host-root equivalent -- only
+install trusted plugins; to disable, delete the socket line from
+`docker-compose.yml` and recreate (`docker compose up -d`).
 
 The compose file defaults to the published `slim` image (`ghcr.io/yunper-wang/panghusec:slim`); `docker compose up -d --build` builds locally instead, and `PANGHU_DOCKER_TARGET=kali` selects the full-tooling local build (no prebuilt kali image is published yet). To use a different prebuilt image, set `PANGHU_IMAGE` in `.env` and run `docker compose pull && docker compose up -d`. Storage is bound automatically via Docker named volumes (no manual setup), with a 10GB soft quota configurable via `PANGHU_STORAGE_QUOTA_GB` (`0` = unlimited). Set `PANGHU_HTTP=true` when TLS is terminated by a reverse proxy.
 
@@ -288,6 +290,8 @@ cargo test -p panghusec-server --test server_api native_rust_beacon_runs_real_en
 - **2026-12-30 · Unified button/control styles (desktop & mobile)**: all buttons/inputs/selects/tabs/chips/menu items now share one control-token set (desktop 42px primary / 34px small, 12/10px radius, 18/14px padding, 42px icon buttons; mobile tokens step up to 44/38px with 44px icon buttons and ≥44px touch targets), with identical hover/active/disabled/focus states site-wide; removed divergent inline pill-toolbar styles from 8 pages. Function, APIs, and routes are unchanged.
 
 - **2026-12-30 · Clipping/overflow fixes + `/` skill invocation in chat**: fixed the chat session-filter selects clipping “全部项目/不归属项目” (stacked layout), the chat control bar squeezing its summary/“高级” button into vertical text (wrapping bar, non-shrinking items), and card toolbars sitting flush against card edges so edge controls looked cut off (30px inset, 16px on mobile). Chat now supports typing `/` in the composer to pick a skill from the skill library (keyboard ↑↓/Enter/Esc, selected skills shown as removable chips); sending carries `skills: [name]` and the backend validates each skill and injects its full SKILL.md instructions into the system prompt — unknown or disabled skills error explicitly instead of silently doing nothing. Regression: `tests/clip-overflow.spec.mjs`.
+
+- **2026-12-30 · Low-level bug sweep + Docker socket by default**: fixed the chat "unassigned project" filter sending `project_unassigned=1`, which 400'd the whole page (frontend now sends `true`; backend leniently parses boolean/integer query params `1/0/yes/no` and non-numeric filter values so one filter box cannot break a page; asset port/vulnerability-count filters only send digits). Compose mounts the Docker socket by default and the image bundles Docker CLI + Compose, so capability-market container plugins install one-click out of the box; plugin probe error codes and actionable Chinese guidance fixed. Regression: `tests/param-sweep.spec.mjs` + Rust unit test. Settings form cards (model channels etc.) gained padding (left-edge text clipping), in-card text/charts/tab rows inset uniformly; deep sweep denominator 57 routes (21 pages + 12 settings sections + sub-tabs) + drawer open states on 21 pages (13 opened), each screenshotted. Regression: `tests/deep-sweep.spec.mjs`.
 
 ## License
 

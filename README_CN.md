@@ -149,9 +149,10 @@ docker compose logs panghusec | grep -A1 'Initial admin'
 默认是自签名证书，浏览器会先报隐私警告：点**高级 → 继续前往 127.0.0.1** 一次，
 否则登录请求会被证书拦截。若 `docker compose` 不识别（没装 Compose 插件，
 Colima 常见），装一下（macOS：`brew install docker-compose`）并用
-`docker-compose` 代替 `docker compose`。要在能力市场一键安装容器插件，
-还需给容器挂 Docker socket：在 `docker-compose.override.yml` 的
-`volumes:` 下加 `- /var/run/docker.sock:/var/run/docker.sock` 后重启。
+`docker-compose` 代替 `docker compose`。能力市场容器插件开箱可用：compose 默认挂载 Docker socket，镜像内置
+Docker CLI + Compose 插件，一键安装即可。注意 socket 访问等同宿主
+root 权限，只装可信插件；如需关闭，删掉 `docker-compose.yml` 里
+socket 那一行后重建（`docker compose up -d`）。
 
 compose 默认使用已发布的 `slim` 镜像（`ghcr.io/yunper-wang/panghusec:slim`）；`docker compose up -d --build` 改为本地构建，`PANGHU_DOCKER_TARGET=kali` 选择全量工具本地构建（kali 预构建镜像尚未发布）。若使用其它预构建镜像，请在 `.env` 中设置 `PANGHU_IMAGE` 后执行 `docker compose pull && docker compose up -d`。存储默认自动绑定 Docker 命名卷（无需手动挂载），软配额默认 10GB，可用 `PANGHU_STORAGE_QUOTA_GB` 调整（`0` 为不限）；由反向代理终止 TLS 时设置 `PANGHU_HTTP=true`。
 
@@ -282,6 +283,8 @@ cargo test -p panghusec-server --test server_api native_rust_beacon_runs_real_en
 - **2026-12-30 · 双端按钮/控件样式统一**：移动端与桌面端各自统一、按钮样式再统一——全部按钮/输入/下拉/页签/chip/菜单项走同一套控件令牌（桌面主控件 42px、小控件 34px、圆角 12/10、内边距 18/14、图标钮 42px；移动端令牌整体升档 44/38、图标钮 44px，命中区 ≥44px），hover/active/disabled/focus 状态全站一致；清除 8 个页面内联的胶囊小工具栏分叉样式。功能、API、路由不变。
 
 - **2026-12-30 · 裁剪溢出再修 + 对话框 `/` 调用技能**：修复对话会话筛选下拉裁剪「全部项目/不归属项目」（改堆叠布局）、对话控制条把摘要/「高级」按钮挤成竖排文字（控制条可换行、子项不收缩）、卡内工具栏贴卡片左右边缘导致边缘控件像被切掉（统一内缩 30px，移动 16px）。对话框输入 `/` 可从技能库选择技能（↑↓/Enter/Esc 键盘操作，已选技能以可移除 chip 显示）；发送携带 `skills: [name]`，后端校验技能存在后把完整 SKILL.md 指令注入系统提示词，未知/禁用技能明确报错、不静默失效。回归：`tests/clip-overflow.spec.mjs`。
+
+- **2026-12-30 · 低级 BUG 全量摸排 + Docker socket 默认挂载**：修复对话筛选「未归属项目」传 `project_unassigned=1` 导致整页「请求参数格式不正确」（前端改传 `true`，后端布尔/整数查询参数宽容解析 `1/0/yes/no` 与非数字筛选值，单个筛选框不再打挂整页；资产端口/漏洞数筛选非数字不发送）。compose 默认挂载 Docker socket、镜像内置 Docker CLI + Compose 插件，能力市场容器插件一键安装开箱可用；插件探针错误码与中文一步到位提示修复。回归：`tests/param-sweep.spec.mjs` + Rust 单测。设置模型通道等 5 张表单卡补内边距（左边缘文字裁剪），卡内文本/图表/页签行统一内缩；全量深扫分母 57 路由（21 页+设置 12 分区+子页签）+21 页抽屉打开态（13 个打开）逐个截图排查。回归：`tests/deep-sweep.spec.mjs`。
 
 ## 许可证
 

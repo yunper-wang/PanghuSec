@@ -41,11 +41,11 @@ export const PLUGIN_ERROR_TEXT = {
   plugin_web_unavailable: '插件 WebUI 代理未就绪或应用尚未健康启动',
   plugin_embed_origin_or_permission_rejected: '无权访问该插件工作区或请求来源校验未通过',
   plugin_record_not_found: '未找到对应的插件记录或计划已过期',
-  docker_cli_missing: '宿主未安装 Docker CLI / Engine，容器类插件无法启动',
-  docker_daemon_unavailable: '宿主 Docker 服务未启动，或当前运行用户无权访问 docker.sock',
+  docker_cli_missing: '缺少 Docker CLI：请更新 PanghuSec 镜像后重试（新版已内置）',
+  docker_daemon_unavailable: '宿主 Docker 未启动或无权访问 socket：请先启动 Docker，再重试安装',
   docker_compose_missing: '宿主缺少 Docker Compose v2 插件',
   docker_engine_unsupported: '宿主 Docker Engine 版本过低或不满足隔离档位要求',
-  docker_socket_missing: '容器内未挂载 /var/run/docker.sock',
+  docker_socket_missing: '未连上宿主 Docker：请确认 Docker 已启动，并用最新 docker-compose.yml 重建（默认已挂载 socket）：docker compose up -d',
   git_missing: '宿主未安装 Git 工具',
   plugin_install_failed: '插件安装失败，请查看运行日志或交给 Agent 排错修复'
 };

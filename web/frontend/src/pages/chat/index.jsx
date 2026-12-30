@@ -276,7 +276,7 @@ export default function ChatPage() {
         offset: nextOffset,
         search: appliedSearch || undefined,
         project_id: projectFilter && projectFilter !== '__unassigned__' ? projectFilter : undefined,
-        project_unassigned: projectFilter === '__unassigned__' ? 1 : undefined
+        project_unassigned: projectFilter === '__unassigned__' ? true : undefined
       });
       const { items, total } = flattenConversations(payload);
       setConversations(prev => (append ? [...prev, ...items] : items));

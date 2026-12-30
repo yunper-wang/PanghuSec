@@ -169,7 +169,7 @@
 
 /* ============ mcp：趋势柱去描边、软填充 ============ */
 .pgb-mcp .grid-2 { column-gap: 56px; }
-.pgb-mcp .pgb-chart { padding: 2px 2px 0; }
+.pgb-mcp .pgb-chart { padding: 2px 30px 18px; }
 .pgb-mcp .pgb-bar {
   border: 0;
   border-radius: 4px 4px 0 0;

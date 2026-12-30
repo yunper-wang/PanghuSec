@@ -477,6 +477,32 @@ impl IntoResponse for ApiError {
 ///   钳制到上限（不回退默认值）；各模块的默认值/上限可不同，但规则一致。
 /// - `offset` 缺失或为负时为 0；`page` 缺失或 < 1 时为 1。
 /// - 非数字参数由 Query extractor 统一拒绝（400）。
+
+/// 宽容布尔查询参数：接受 true/false/1/0/yes/no/on/off。
+/// 前端曾传 project_unassigned=1，serde bool 只认 true/false，
+/// 导致整页 400「请求参数格式不正确」；后端统一宽容解析防复发。
+pub(super) fn lenient_bool<'de, D>(deserializer: D) -> Result<Option<bool>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = Option::<String>::deserialize(deserializer)?;
+    Ok(value.and_then(|raw| match raw.trim().to_ascii_lowercase().as_str() {
+        "true" | "1" | "yes" | "on" => Some(true),
+        "false" | "0" | "no" | "off" | "" => Some(false),
+        _ => None,
+    }))
+}
+
+/// 宽容整数查询参数：非数字（如端口筛选误填文字）视为未填，
+/// 不让单个筛选框打挂整页列表。
+pub(super) fn lenient_i64<'de, D>(deserializer: D) -> Result<Option<i64>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let value = Option::<String>::deserialize(deserializer)?;
+    Ok(value.and_then(|raw| raw.trim().parse::<i64>().ok()))
+}
+
 pub(super) fn normalize_limit(value: Option<i64>, default: i64, max: i64) -> i64 {
     match value {
         Some(value) if value > 0 => value.min(max),
@@ -1968,6 +1994,7 @@ struct ListConversationsQuery {
     offset: Option<i64>,
     search: Option<String>,
     project_id: Option<String>,
+    #[serde(default, deserialize_with = "lenient_bool")]
     project_unassigned: Option<bool>,
     sort_by: Option<String>,
     group_by_project: Option<String>,
@@ -2250,6 +2277,7 @@ struct AssetQuery {
     status: Option<String>,
     protocol: Option<String>,
     project_id: Option<String>,
+    #[serde(default, deserialize_with = "lenient_bool")]
     project_unassigned: Option<bool>,
     source: Option<String>,
     tag: Option<String>,
@@ -2257,9 +2285,11 @@ struct AssetQuery {
     host: Option<String>,
     ip: Option<String>,
     domain: Option<String>,
+    #[serde(default, deserialize_with = "lenient_i64")]
     port: Option<i64>,
     id: Option<String>,
     scan_state: Option<String>,
+    #[serde(default, deserialize_with = "lenient_i64")]
     scan_overdue_days: Option<i64>,
     country: Option<String>,
     province: Option<String>,
@@ -2269,7 +2299,9 @@ struct AssetQuery {
     business_system: Option<String>,
     environment: Option<String>,
     criticality: Option<String>,
+    #[serde(default, deserialize_with = "lenient_i64")]
     min_vulnerabilities: Option<i64>,
+    #[serde(default, deserialize_with = "lenient_i64")]
     max_vulnerabilities: Option<i64>,
     first_seen_after: Option<String>,
     first_seen_before: Option<String>,
@@ -2672,7 +2704,9 @@ struct BatchTaskMessageRequest {
 struct KnowledgeItemsQuery {
     category: Option<String>,
     search: Option<String>,
+    #[serde(default, deserialize_with = "lenient_bool")]
     category_page: Option<bool>,
+    #[serde(default, deserialize_with = "lenient_bool")]
     include_content: Option<bool>,
     limit: Option<i64>,
     offset: Option<i64>,
@@ -2904,5 +2938,23 @@ mod runtime_path_migration_tests {
             body_limit_for_path("/api/plugins/gateway/abc"),
             64 * 1024 * 1024
         );
+    }
+    #[test]
+    fn lenient_query_params_accept_legacy_forms() {
+        // 回归：前端曾传 project_unassigned=1 导致整页 400
+        let q: ListConversationsQuery =
+            serde_json::from_value(json!({"project_unassigned": "1"})).unwrap();
+        assert_eq!(q.project_unassigned, Some(true));
+        let q: ListConversationsQuery =
+            serde_json::from_value(json!({"project_unassigned": "true"})).unwrap();
+        assert_eq!(q.project_unassigned, Some(true));
+        let q: AssetQuery =
+            serde_json::from_value(json!({
+                "project_unassigned": "0", "port": "abc", "min_vulnerabilities": "2"
+            }))
+            .unwrap();
+        assert_eq!(q.project_unassigned, Some(false));
+        assert_eq!(q.port, None);
+        assert_eq!(q.min_vulnerabilities, Some(2));
     }
 }

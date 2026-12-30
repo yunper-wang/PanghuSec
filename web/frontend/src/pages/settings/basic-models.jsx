@@ -173,7 +173,7 @@ export function BasicSection({ onNavigate }) {
         </dl>
       </Card>
 
-      <Card title="config.yaml 编辑" extra={(
+      <Card title="config.yaml 编辑" pad extra={(
         <Toolbar>
           {dirty ? <Tag tone="warning">有未保存修改</Tag> : <Tag tone="success">已同步</Tag>}
           <Button size="sm" icon="copy" onClick={copyText}>复制</Button>
@@ -507,7 +507,7 @@ function ChannelPanel({ config, canWrite, reloadConfig }) {
     ? probe.payload.models : [];
 
   return (
-    <Card title="模型通道与连接测试" extra={(
+    <Card title="模型通道与连接测试" pad extra={(
       <Toolbar>
         {canWrite && !creating ? (
           <Button size="sm" icon="plus" disabled={locked}
@@ -989,7 +989,7 @@ function VisionPanel({ config, canWrite, reloadConfig, focused }) {
     ? probe.payload.models : [];
 
   return (
-    <Card title="视觉分析模型" extra={(
+    <Card title="视觉分析模型" pad extra={(
       <Tag tone={form.enabled ? 'success' : 'neutral'}>{form.enabled ? '已启用' : '未启用'}</Tag>
     )} style={focused ? { background: 'var(--brand-soft)', borderRadius: 'var(--radius-xl)', padding: '20px 22px', marginInline: -22 } : undefined}>
       <div>

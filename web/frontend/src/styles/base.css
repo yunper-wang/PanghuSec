@@ -2059,3 +2059,18 @@ button.row-line:active, .chat-sess:active, .tab:active,
     padding-inline: 16px;
   }
 }
+
+/* 2026-12-30 全量深扫：卡内非工具栏文本（details/p/列表行）同样内缩，
+   不贴卡片左右边缘（设置表单卡另已补 pad）。 */
+.card > details, .card > p, .card > div > details, .card > div > p {
+  padding-inline: 30px;
+}
+@media (max-width: 900px) {
+  .card > details, .card > p, .card > div > details, .card > div > p {
+    padding-inline: 16px;
+  }
+}
+.card > .pgb-chart { padding-inline: 30px; }
+@media (max-width: 900px) { .card > .pgb-chart { padding-inline: 16px; } }
+.card > .ph3-view-tabs, .card > div > .ph3-view-tabs { padding-inline: 30px; }
+@media (max-width: 900px) { .card > .ph3-view-tabs, .card > div > .ph3-view-tabs { padding-inline: 16px; } }

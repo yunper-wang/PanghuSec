@@ -69,6 +69,12 @@ services:
     # directory instead, add a docker-compose.override.yml remapping these
     # mounts (see deployment docs, incl. migrating an old ./docker-data).
     volumes:
+      # Docker socket is mounted by default so container plugins
+      # (e.g. ARTEX) work out of the box with one-click install.
+      # NOTE: socket access is effectively host-root equivalent --
+      # only run trusted plugins. To disable, delete this line and
+      # recreate: docker compose up -d
+      - /var/run/docker.sock:/var/run/docker.sock
       - panghusec-config:/app/config
       - panghusec-data:/app/data
       - panghusec-uploads:/app/chat_uploads
