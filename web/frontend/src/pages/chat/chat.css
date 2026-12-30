@@ -848,3 +848,88 @@
   /* 输入坞取消 sticky 浮盖：静态排在消息区下方，不遮空状态/示例 */
   .chat-page .chat-dock-wrap { position: static; }
 }
+
+/* ============================================================
+   2026-12-30 裁剪溢出再修（长官截图三连）
+   1) 会话筛选两下拉并排各仅 ~92px，「全部项目/不归属项目」
+      文字被切 → 改堆叠：首行下拉+刷新，次行下拉整行。
+   2) 控制条 nowrap 横滚把 summary/高级挤成竖排 → 允许换行，
+      子项不收缩、文字不竖排。
+   3) 空状态不被输入坞遮：消息区可滚且底部留白。
+   ============================================================ */
+.chat-page .chat-sess-filter {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px; align-items: center;
+}
+.chat-page .chat-sess-filter .select {
+  width: 100%; min-width: 0; flex: none;
+  padding-left: 14px; padding-right: 30px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.chat-page .chat-sess-filter .select:nth-child(2) {
+  grid-column: 1 / -1; order: 3;
+}
+.chat-page .chat-sess-filter .icon-btn { order: 2; flex: none; }
+.chat-page .chat-console-bar {
+  flex-wrap: wrap; overflow-x: visible; row-gap: 8px;
+}
+.chat-page .chat-console-bar > * { flex: none; }
+.chat-page .chat-console-summary {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  max-width: 100%; min-width: 0;
+}
+.chat-page .chat-advanced-btn { white-space: nowrap; flex: none; }
+.chat-page .pill-select { flex: none; max-width: 100%; }
+.chat-page .pill-select .select {
+  max-width: min(260px, 82vw); white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.chat-page .chat-scroll { scroll-padding-bottom: 24px; }
+.chat-page .chat-column { padding-bottom: 32px; }
+.chat-page .chat-empty-hero { padding-bottom: 40px; }
+
+/* ---------- / 调用技能 ---------- */
+.chat-page .chat-dock { position: relative; }
+.chat-page .chat-skill-menu {
+  /* 流内展开：不浮盖控制条/空状态，也不被 console overflow 裁剪 */
+  position: static; max-height: 300px; overflow-y: auto; margin-bottom: 10px;
+  background: var(--surface, #fff); border: 1px solid var(--hairline, #eaecf0);
+  border-radius: 16px; box-shadow: var(--shadow, 0 16px 40px rgba(16,24,40,.18));
+  padding: 6px;
+}
+.chat-page .chat-skill-menu-head {
+  padding: 8px 12px 6px; font-size: 12px; font-weight: 650;
+  color: var(--text-3, #667085); letter-spacing: .04em;
+}
+.chat-page .chat-skill-item {
+  display: flex; align-items: baseline; gap: 10px; width: 100%;
+  padding: 9px 12px; border: 0; border-radius: 10px; background: none;
+  font: inherit; text-align: left; cursor: pointer; min-height: 40px;
+}
+.chat-page .chat-skill-item.active,
+.chat-page .chat-skill-item:hover { background: var(--brand-soft, #eff4ff); }
+.chat-page .chat-skill-name {
+  font-weight: 650; color: var(--text, #101828); white-space: nowrap; flex: none;
+}
+.chat-page .chat-skill-name::before { content: '/'; color: var(--brand, #175cd3); }
+.chat-page .chat-skill-desc {
+  color: var(--text-3, #667085); font-size: 12.5px; min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.chat-page .chat-skill-empty {
+  padding: 14px 12px; color: var(--text-3, #667085); font-size: 13px;
+}
+.chat-page .chat-skill-chips {
+  display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px;
+}
+.chat-page .chat-skill-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 30px; padding: 3px 6px 3px 12px; border-radius: 999px;
+  background: var(--brand-soft, #eff4ff); color: var(--brand, #175cd3);
+  font-size: 12.5px; font-weight: 650; white-space: nowrap;
+}
+.chat-page .chat-skill-chip button {
+  display: inline-grid; place-items: center; width: 22px; height: 22px;
+  border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer;
+}
+.chat-page .chat-skill-chip button:hover { background: rgba(23, 92, 211, .14); }

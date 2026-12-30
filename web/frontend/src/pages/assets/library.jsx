@@ -396,7 +396,7 @@ export default function AssetLibrary({ query, patch }) {
           {selection.keys.length ? (
             <div role="toolbar" aria-label="批量操作" style={{
               display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center',
-              padding: '9px 14px', margin: '4px 0 10px',
+              padding: '9px 14px', margin: '4px 30px 10px',
               borderRadius: 'var(--radius-pill)', fontSize: 'var(--fs-sm)',
               background: 'var(--brand-soft)'
             }}>

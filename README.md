@@ -287,6 +287,8 @@ cargo test -p panghusec-server --test server_api native_rust_beacon_runs_real_en
 
 - **2026-12-30 · Unified button/control styles (desktop & mobile)**: all buttons/inputs/selects/tabs/chips/menu items now share one control-token set (desktop 42px primary / 34px small, 12/10px radius, 18/14px padding, 42px icon buttons; mobile tokens step up to 44/38px with 44px icon buttons and ≥44px touch targets), with identical hover/active/disabled/focus states site-wide; removed divergent inline pill-toolbar styles from 8 pages. Function, APIs, and routes are unchanged.
 
+- **2026-12-30 · Clipping/overflow fixes + `/` skill invocation in chat**: fixed the chat session-filter selects clipping “全部项目/不归属项目” (stacked layout), the chat control bar squeezing its summary/“高级” button into vertical text (wrapping bar, non-shrinking items), and card toolbars sitting flush against card edges so edge controls looked cut off (30px inset, 16px on mobile). Chat now supports typing `/` in the composer to pick a skill from the skill library (keyboard ↑↓/Enter/Esc, selected skills shown as removable chips); sending carries `skills: [name]` and the backend validates each skill and injects its full SKILL.md instructions into the system prompt — unknown or disabled skills error explicitly instead of silently doing nothing. Regression: `tests/clip-overflow.spec.mjs`.
+
 ## License
 
 Licensed under the [Apache License 2.0](LICENSE); see [NOTICE](NOTICE) for attribution notices. Report security issues according to [SECURITY.md](SECURITY.md).
