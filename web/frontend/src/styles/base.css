@@ -1126,7 +1126,7 @@ button.row-line:hover { background: var(--surface-2); }
   border-radius: var(--radius-dock); padding: 14px 14px 10px 20px;
   box-shadow: var(--shadow-dock);
 }
-.chat-dock:focus-within { border-color: var(--border-strong); }
+.chat-dock:focus-within { border-color: var(--focus); box-shadow: var(--focus-ring); }
 .chat-dock .chat-composer:hover { background: transparent; }
 .chat-dock .chat-composer {
   width: 100%; border: 0; background: transparent; resize: none;
@@ -1914,4 +1914,117 @@ button.row-line:active, .chat-sess:active, .tab:active,
 @media (max-width: 640px) {
   .card-head .toolbar { flex: 1 1 100%; margin-left: 0; justify-content: flex-start; }
   .page-head-actions, .ph-head-actions { max-width: 100%; margin-left: 0; }
+}
+
+/* ============================================================
+   2026-12-30 交互组件全量摸排修复（长官：所有按钮都摸排了吗）
+   21 页 × 1440/390 枚举全部交互元素：静态/hover/focus/菜单/页签/抽屉。
+   ============================================================ */
+/* 表头排序按钮溢出压相邻列（C2 @390 名称/备注排序按钮重叠 33%）：
+   收进表头宽度内，标签省略号截断，箭头不被压 */
+.table th { overflow: hidden; }
+.table .dt-sort-btn {
+  max-width: 100%; min-width: 0; overflow: hidden;
+}
+.table .dt-sort-btn .dt-sort-arrow { flex: none; }
+.table .dt-sort-label {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* 表格内长文本按钮（文件管理长文件名 @390）盒子压到操作列：
+   按钮限宽、内部文本省略号，不再硬切贴住「预览」 */
+.table td .btn-text { max-width: 100%; min-width: 0; overflow: hidden; }
+.table td .btn-text > span,
+.table td .btn > span {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* 移动端 sticky 首列+操作列合计占满视口、中间列被压成一条（C2/文件管理 @390
+   横滚后表头只剩「备… 启」）：首列限宽、操作列收紧，给中间列留窗口 */
+@media (max-width: 640px) {
+  .table th:first-child, .table td:first-child { max-width: 140px; }
+  .table .col-actions { max-width: 152px; }
+  .table td.col-actions .btn-text { padding: 2px; }
+}
+/* sticky 首列表头层级被 .dt-wrap thead th 覆盖（z3 同级，后列 DOM 在后盖住
+   「名称」表头，C2 @390 横滚后首列表头空白）：首列/操作列表头抬到最上 */
+.dt-wrap .table thead th.dt-sticky-first { z-index: 7; }
+.dt-wrap .table thead th.col-actions { z-index: 7; }
+.dt-wrap .table tbody td.dt-sticky-first { z-index: 3; }
+
+/* ============================================================
+   2026-12-30 双端按钮/控件样式统一（长官：移动端和桌面端各自统一，
+   按钮样式再统一）。全部走 tokens.css 控件令牌：桌面 42/34、
+   移动 44/38（媒体查询换令牌），圆角 12/10、内边距 18/14、
+   图标钮与主控件同高；hover/active/disabled/focus 全站同一状态。
+   本段置于文件末尾收敛历史分叉（各页内联胶囊工具栏已清除）。
+   ============================================================ */
+.btn {
+  min-height: var(--control-h);
+  padding: 0 var(--control-pad-x);
+  border-radius: var(--control-radius);
+  gap: var(--control-gap);
+  font-size: var(--control-font);
+  font-weight: var(--control-weight);
+  line-height: 1.35;
+}
+.btn-sm {
+  min-height: var(--control-h-sm);
+  padding: 0 var(--control-pad-x-sm);
+  border-radius: var(--control-radius-sm);
+  font-size: var(--control-font);
+}
+.btn-text {
+  min-height: 32px; padding: 4px 8px;
+  border-radius: var(--control-radius-sm);
+  font-size: var(--control-font); font-weight: var(--control-weight);
+}
+.icon-btn {
+  width: var(--control-icon); height: var(--control-icon);
+  min-width: var(--control-icon); min-height: var(--control-icon);
+  border-radius: var(--control-radius);
+}
+.btn:disabled, .icon-btn:disabled, .tab:disabled,
+.ph3-view-tab:disabled, .ph3-chip button:disabled {
+  opacity: var(--control-disabled-opacity); cursor: not-allowed; box-shadow: none;
+}
+.btn:focus-visible, .icon-btn:focus-visible, .btn-text:focus-visible,
+.tab:focus-visible, .ph3-view-tab:focus-visible {
+  outline: 2px solid var(--focus); outline-offset: 2px;
+}
+.input, .select {
+  min-height: var(--control-h);
+  border-radius: var(--control-radius);
+  padding-inline: 14px;
+}
+.select { padding-right: 34px; }
+.textarea { border-radius: var(--control-radius); padding: 10px 14px; }
+.toolbar { gap: var(--control-gap); }
+.toolbar .btn, .toolbar .input, .toolbar .select,
+.toolbar .search-input .input {
+  min-height: var(--control-h); border-radius: var(--control-radius);
+}
+.page-head-actions, .ph-head-actions { gap: var(--control-gap); }
+.tabs, .ph3-tablist { padding: 4px; border-radius: 14px; gap: 2px; }
+.tab, .ph3-view-tab {
+  min-height: var(--tab-h); padding: 8px 18px;
+  border-radius: var(--control-radius-sm);
+  font-size: var(--control-font); font-weight: var(--control-weight);
+}
+.ph3-chip {
+  min-height: var(--chip-h); border-radius: var(--radius-pill);
+  font-size: var(--control-font);
+}
+.menu-item, .ui-menu-item, .dt-menu-item {
+  min-height: var(--menu-item-h); padding: 8px 12px;
+  border-radius: var(--control-radius-sm);
+  font-size: var(--control-font);
+}
+.check-row input[type='checkbox'], .dt-check {
+  width: 18px; height: 18px; accent-color: var(--brand);
+}
+@media (max-width: 900px) {
+  /* 移动端：令牌已升档，此处只统一间距/内边距，命中区 ≥44 由既有规则兜底 */
+  .tab, .ph3-view-tab { padding: 8px 14px; }
+  .btn-text { min-height: 40px; }
+  .toolbar { gap: 8px; }
+  .check-row input[type='checkbox'], .dt-check { width: 20px; height: 20px; }
 }

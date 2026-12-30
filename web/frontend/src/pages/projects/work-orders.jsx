@@ -126,8 +126,8 @@ export default function WorkOrdersPanel({ projectId, canWrite }) {
 .pg-workorders .meta{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .pg-workorders .subline{margin:4px 0 0;display:block}
 .pg-workorders .toolbar-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
-.pg-workorders .toolbar-row .select,.pg-workorders .toolbar-row .input{border-radius:var(--radius-pill);min-height:34px}
-.pg-workorders .toolbar-row .select{width:auto;min-width:132px;flex:0 1 auto}
+
+
 .pg-workorders .toolbar-row .search-input{flex:0 1 280px}
 .pg-workorders .grow{flex:1;min-width:200px}
 .pg-workorders .kv-row{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--hairline-2)}

@@ -25,7 +25,7 @@ export default function WorkflowsPage() {
   const tab = query.tab === 'runs' ? 'runs' : 'list';
   return (
     <div className="pg-workflows">
-      <style>{`.pg-workflows .toolbar{row-gap:8px}.pg-workflows .toolbar .select,.pg-workflows .toolbar>.input{border-radius:var(--radius-pill);min-height:34px;padding-left:14px}.pg-workflows .toolbar .select{padding-right:28px;min-width:132px}.pg-workflows .toolbar .search-input{flex:0 1 320px}.pg-workflows .toolbar .search-input .input{border-radius:var(--radius-pill);min-height:34px}.pg-workflows .toolbar .btn:not(.btn-primary):not(.btn-danger):not(.btn-text){border-color:transparent;background:var(--surface-2)}.pg-workflows .toolbar .btn:not(.btn-primary):not(.btn-danger):not(.btn-text):hover:not(:disabled){background:var(--surface-hover)}.pg-workflows .grid-stats{padding-bottom:18px;border-bottom:1px solid var(--hairline-2);margin-bottom:22px!important}.pg-workflows .stat-value,.pg-workflows .table td{font-variant-numeric:tabular-nums}.pg-workflows .card-head{padding-bottom:10px}.pg-workflows h4{font-size:14px}.pg-workflows .kv{row-gap:10px}.pg-workflows .tabs{margin-bottom:20px}.pg-workflows details>summary{padding:4px 0}.pg-workflows details>summary:hover{color:var(--brand)}.pg-workflows .table .input,.pg-workflows .table .select{min-height:32px;border-radius:8px}.pg-workflows .sheet-body .toolbar .select{min-width:0}`}</style>
+      <style>{`.pg-workflows .toolbar{row-gap:8px}.pg-workflows .toolbar .search-input{flex:0 1 320px}.pg-workflows .toolbar .btn:not(.btn-primary):not(.btn-danger):not(.btn-text){border-color:transparent;background:var(--surface-2)}.pg-workflows .toolbar .btn:not(.btn-primary):not(.btn-danger):not(.btn-text):hover:not(:disabled){background:var(--surface-hover)}.pg-workflows .grid-stats{padding-bottom:18px;border-bottom:1px solid var(--hairline-2);margin-bottom:22px!important}.pg-workflows .stat-value,.pg-workflows .table td{font-variant-numeric:tabular-nums}.pg-workflows .card-head{padding-bottom:10px}.pg-workflows h4{font-size:14px}.pg-workflows .kv{row-gap:10px}.pg-workflows .tabs{margin-bottom:20px}.pg-workflows details>summary{padding:4px 0}.pg-workflows details>summary:hover{color:var(--brand)}.pg-workflows .sheet-body .toolbar .select{min-width:0}`}</style>
       <PageHeader title="工作流"
         description="以节点图编排工具、Agent 与人工审批；运行由对话或角色绑定触发，在此观测与审批。" />
       <Tabs ariaLabel="工作流页签"
@@ -118,8 +118,9 @@ function WorkflowList({ query, patch }) {
             style={{
               background: 'none', border: 0, padding: 0, font: 'inherit',
               textAlign: 'left', cursor: 'pointer',
-              outline: statusFilter === key ? '2px solid var(--brand)' : 'none',
-              outlineOffset: 4, borderRadius: 'var(--radius)'
+              /* 选中态用 box-shadow，outline 留给 :focus-visible 焦点环（内联 outline:none 会压掉焦点环） */
+              boxShadow: statusFilter === key ? '0 0 0 2px var(--brand)' : 'none',
+              borderRadius: 'var(--radius)'
             }}>
             <Stat label={label} icon={icon} value={formatNumber(value)} tone={tone} />
           </button>
