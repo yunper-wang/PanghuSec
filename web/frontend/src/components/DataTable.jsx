@@ -690,7 +690,7 @@ export function DataTable({
                         aria-label={`按${col.label}排序${isSorted
                           ? (activeSort.dir === 'asc' ? '（当前升序）' : '（当前降序）') : ''}`}
                         onClick={() => toggleSort(col)}>
-                        {col.label}
+                        <span className="dt-sort-label">{col.label}</span>
                         <span className={`dt-sort-arrow${isSorted && activeSort.dir === 'desc' ? ' desc' : ''}${isSorted ? '' : ' dt-sort-idle'}`}
                           aria-hidden="true">
                           <Icon name="chevronDown" size={13} />

@@ -126,7 +126,7 @@ export default function AttackTreePanel({ projectId, canWrite }) {
 .pg-attacktree .kv-row{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--hairline-2)}
 .pg-attacktree .kv-key{min-width:110px;color:var(--muted)}
 .pg-attacktree .toolbar-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
-.pg-attacktree .toolbar-row .select{border-radius:var(--radius-pill);min-height:34px;width:auto;min-width:160px}
+
 .pg-attacktree .stage-grid{display:grid;grid-template-columns:repeat(4,minmax(150px,1fr));gap:10px}
 .pg-attacktree .stage{padding:10px 12px;border:1px solid var(--hairline-2);border-radius:12px}
 @media (max-width:900px){.pg-attacktree .stage-grid{grid-template-columns:repeat(2,1fr)}}

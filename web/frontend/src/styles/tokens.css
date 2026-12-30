@@ -162,6 +162,21 @@
   --control-h: 42px;
   --control-h-sm: 34px;
   --control-h-lg: 44px;
+  /* 双端统一控件令牌（2026-12-30 长官：移动/桌面各自统一、按钮样式再统一）：
+     桌面 42/34 两档高、圆角 12/10、内边距 18/14、图标钮 42；
+     移动端在文件末尾媒体查询整体切 44/38、图标钮 44，只换令牌不改组件。 */
+  --control-radius: 12px;
+  --control-radius-sm: 10px;
+  --control-pad-x: 18px;
+  --control-pad-x-sm: 14px;
+  --control-gap: 8px;
+  --control-icon: 42px;
+  --control-font: var(--fs-sm);
+  --control-weight: 600;
+  --control-disabled-opacity: .45;
+  --tab-h: 38px;
+  --chip-h: 34px;
+  --menu-item-h: 38px;
   --rail-w: 80px;
   --sidebar-w: 288px;            /* 图标轨 80 + 上下文面板 208 */
   --sidebar-w-collapsed: 80px;
@@ -309,4 +324,20 @@ html[data-theme='dark'] {
   --state-ring: #232e3d;
   --state-orbit: rgba(132, 173, 255, .35);
   --sheet-foot-bg: #10161f;
+}
+
+/* 移动端控件令牌：命中区整体升档（主控件 44 / 小控件 38 / 图标钮 44），
+   与桌面同一套组件类名与圆角，只换尺寸令牌，双端各自统一。 */
+@media (max-width: 900px) {
+  :root {
+    --control-h: 44px;
+    --control-h-sm: 38px;
+    --control-h-lg: 48px;
+    --control-pad-x: 16px;
+    --control-pad-x-sm: 12px;
+    --control-icon: 44px;
+    --tab-h: 40px;
+    --chip-h: 36px;
+    --menu-item-h: 42px;
+  }
 }
