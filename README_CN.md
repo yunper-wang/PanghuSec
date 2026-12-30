@@ -284,7 +284,7 @@ cargo test -p panghusec-server --test server_api native_rust_beacon_runs_real_en
 
 - **2026-12-30 · 裁剪溢出再修 + 对话框 `/` 调用技能**：修复对话会话筛选下拉裁剪「全部项目/不归属项目」（改堆叠布局）、对话控制条把摘要/「高级」按钮挤成竖排文字（控制条可换行、子项不收缩）、卡内工具栏贴卡片左右边缘导致边缘控件像被切掉（统一内缩 30px，移动 16px）。对话框输入 `/` 可从技能库选择技能（↑↓/Enter/Esc 键盘操作，已选技能以可移除 chip 显示）；发送携带 `skills: [name]`，后端校验技能存在后把完整 SKILL.md 指令注入系统提示词，未知/禁用技能明确报错、不静默失效。回归：`tests/clip-overflow.spec.mjs`。
 
-- **2026-12-30 · 低级 BUG 全量摸排 + Docker socket 默认挂载**：修复对话筛选「未归属项目」传 `project_unassigned=1` 导致整页「请求参数格式不正确」（前端改传 `true`，后端布尔/整数查询参数宽容解析 `1/0/yes/no` 与非数字筛选值，单个筛选框不再打挂整页；资产端口/漏洞数筛选非数字不发送）。compose 默认挂载 Docker socket、镜像内置 Docker CLI + Compose 插件，能力市场容器插件一键安装开箱可用；插件探针错误码与中文一步到位提示修复。回归：`tests/param-sweep.spec.mjs` + Rust 单测。设置模型通道等 5 张表单卡补内边距（左边缘文字裁剪），卡内文本/图表/页签行统一内缩；全量深扫分母 57 路由（21 页+设置 12 分区+子页签）+21 页抽屉打开态（13 个打开）逐个截图排查。回归：`tests/deep-sweep.spec.mjs`。
+- **2026-12-30 · 低级 BUG 全量摸排 + Docker socket 默认挂载**：修复对话筛选「未归属项目」传 `project_unassigned=1` 导致整页「请求参数格式不正确」（前端改传 `true`，后端布尔/整数查询参数宽容解析 `1/0/yes/no` 与非数字筛选值，单个筛选框不再打挂整页；资产端口/漏洞数筛选非数字不发送）。compose 默认挂载 Docker socket、镜像内置 Docker CLI + Compose 插件，能力市场容器插件一键安装开箱可用；插件探针错误码与中文一步到位提示修复。回归：`tests/param-sweep.spec.mjs` + Rust 单测。设置模型通道等 5 张表单卡补内边距（左边缘文字裁剪），卡内文本/图表/页签行统一内缩；全量深扫分母 57 路由（21 页+设置 12 分区+子页签）+21 页抽屉打开态（13 个打开）逐个截图排查。回归：`tests/deep-sweep.spec.mjs`。CI Rust clippy 文档注释位置修复（分页说明移至 `normalize_limit` 上方）。
 
 ## 许可证
 

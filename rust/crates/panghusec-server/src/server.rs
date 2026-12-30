@@ -472,12 +472,6 @@ impl IntoResponse for ApiError {
     }
 }
 
-/// 统一分页语义（项目/漏洞/资产/知识库等列表端点共用）：
-/// - `limit`/`page_size` 缺失或 <= 0 时用模块默认值；超过模块上限时
-///   钳制到上限（不回退默认值）；各模块的默认值/上限可不同，但规则一致。
-/// - `offset` 缺失或为负时为 0；`page` 缺失或 < 1 时为 1。
-/// - 非数字参数由 Query extractor 统一拒绝（400）。
-
 /// 宽容布尔查询参数：接受 true/false/1/0/yes/no/on/off。
 /// 前端曾传 project_unassigned=1，serde bool 只认 true/false，
 /// 导致整页 400「请求参数格式不正确」；后端统一宽容解析防复发。
@@ -503,6 +497,11 @@ where
     Ok(value.and_then(|raw| raw.trim().parse::<i64>().ok()))
 }
 
+/// 统一分页语义（项目/漏洞/资产/知识库等列表端点共用）：
+/// - `limit`/`page_size` 缺失或 <= 0 时用模块默认值；超过模块上限时
+///   钳制到上限（不回退默认值）；各模块的默认值/上限可不同，但规则一致。
+/// - `offset` 缺失或为负时为 0；`page` 缺失或 < 1 时为 1。
+/// - 非数字参数由 Query extractor 统一拒绝（400）。
 pub(super) fn normalize_limit(value: Option<i64>, default: i64, max: i64) -> i64 {
     match value {
         Some(value) if value > 0 => value.min(max),
