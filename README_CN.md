@@ -281,6 +281,8 @@ cargo test -p panghusec-server --test server_api native_rust_beacon_runs_real_en
 
 - **2026-12-30 · 双端按钮/控件样式统一**：移动端与桌面端各自统一、按钮样式再统一——全部按钮/输入/下拉/页签/chip/菜单项走同一套控件令牌（桌面主控件 42px、小控件 34px、圆角 12/10、内边距 18/14、图标钮 42px；移动端令牌整体升档 44/38、图标钮 44px，命中区 ≥44px），hover/active/disabled/focus 状态全站一致；清除 8 个页面内联的胶囊小工具栏分叉样式。功能、API、路由不变。
 
+- **2026-12-30 · 裁剪溢出再修 + 对话框 `/` 调用技能**：修复对话会话筛选下拉裁剪「全部项目/不归属项目」（改堆叠布局）、对话控制条把摘要/「高级」按钮挤成竖排文字（控制条可换行、子项不收缩）、卡内工具栏贴卡片左右边缘导致边缘控件像被切掉（统一内缩 30px，移动 16px）。对话框输入 `/` 可从技能库选择技能（↑↓/Enter/Esc 键盘操作，已选技能以可移除 chip 显示）；发送携带 `skills: [name]`，后端校验技能存在后把完整 SKILL.md 指令注入系统提示词，未知/禁用技能明确报错、不静默失效。回归：`tests/clip-overflow.spec.mjs`。
+
 ## 许可证
 
 本项目基于 [Apache License 2.0](LICENSE) 发布，归属声明见 [NOTICE](NOTICE)。安全问题请按 [SECURITY.md](SECURITY.md) 报告。

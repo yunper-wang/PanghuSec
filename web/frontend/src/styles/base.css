@@ -2028,3 +2028,34 @@ button.row-line:active, .chat-sess:active, .tab:active,
   .toolbar { gap: 8px; }
   .check-row input[type='checkbox'], .dt-check { width: 20px; height: 20px; }
 }
+
+/* ============================================================
+   2026-12-30 裁剪溢出再修（长官截图：资产页左右边缘裁剪）
+   根因：无 pad 的 Card 子元素（工具栏/chips）贴卡片左右边缘，
+   首个控件与刷新按钮被圆角/边框切掉观感。卡内工具行统一内缩
+   与卡片头/表格首列对齐（30px，移动 16px）；rp-filter-band
+   自带 margin+padding 不重复内缩。
+   ============================================================ */
+.card > .toolbar,
+.card > div:not(.rp-filter-band) > .toolbar,
+.card > .ph3-chips,
+.card > div:not(.rp-filter-band) > .ph3-chips {
+  padding-inline: 30px;
+}
+.card > .toolbar:first-child,
+.card > div:not(.rp-filter-band) > .toolbar:first-child {
+  padding-top: 20px;
+}
+.toolbar > * { min-width: 0; }
+.toolbar .select, .toolbar .input {
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.toolbar .btn { flex: none; }
+@media (max-width: 900px) {
+  .card > .toolbar,
+  .card > div:not(.rp-filter-band) > .toolbar,
+  .card > .ph3-chips,
+  .card > div:not(.rp-filter-band) > .ph3-chips {
+    padding-inline: 16px;
+  }
+}

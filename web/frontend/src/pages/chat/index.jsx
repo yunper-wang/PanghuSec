@@ -242,6 +242,11 @@ export default function ChatPage() {
   const [showToBottom, setShowToBottom] = useState(false);
   const [sessCollapsed, setSessCollapsed] = useState(false);
   const [advancedOpen, setAdvancedOpen] = useState(false);
+  // `/` 调用技能：技能目录 + 已选技能 chip + 菜单状态
+  const [skillCatalog, setSkillCatalog] = useState([]);
+  const [selectedSkills, setSelectedSkills] = useState([]);
+  const [slashQuery, setSlashQuery] = useState(null);
+  const [skillIndex, setSkillIndex] = useState(0);
   const [dragOver, setDragOver] = useState(false);
   const nearBottomRef = useRef(true);
 
@@ -286,6 +291,25 @@ export default function ChatPage() {
   }, [appliedSearch, projectFilter]);
 
   useEffect(() => { loadConversations(0, false); }, [loadConversations]);
+
+  useEffect(() => {
+    if (!hasPermission('skills:read')) return undefined;
+    let cancelled = false;
+    api.get('/skills', { limit: 100 })
+      .then(payload => {
+        if (cancelled) return;
+        const rows = listOf(payload, 'skills')
+          .map(s => ({
+            name: String(s.name || s.id || '').trim(),
+            description: String(s.description || '').trim()
+          }))
+          .filter(s => s.name);
+        setSkillCatalog(rows);
+      })
+      .catch(() => { if (!cancelled) setSkillCatalog([]); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   /* ---------- 选项数据（项目/角色/模型通道） ---------- */
   useEffect(() => {
@@ -474,6 +498,8 @@ export default function ChatPage() {
     setStreamNotice(null);
     setInput('');
     setAttachments([]);
+    setSelectedSkills([]);
+    setSlashQuery(null);
     requestAnimationFrame(() => composerRef.current?.focus());
   };
 
@@ -757,6 +783,9 @@ export default function ChatPage() {
     run.draftRestored = true;
     setInput(prev => (prev ? prev : run.draft.input));
     setAttachments(prev => (prev.length ? prev : run.draft.attachments));
+    if (run.draft.skills?.length) {
+      setSelectedSkills(prev => (prev.length ? prev : run.draft.skills));
+    }
   }, []);
 
   const finishRun = useCallback(async run => {
@@ -782,6 +811,23 @@ export default function ChatPage() {
     if (!persisted && state.status === 'error' && !state.text.trim()) restoreDraft(run); // BUG-21
   }, [confirmRun, loadPendingHitl, restoreDraft]);
 
+  const skillMatches = slashQuery === null ? [] : skillCatalog
+    .filter(s => !selectedSkills.includes(s.name))
+    .filter(s => {
+      const q = slashQuery.toLowerCase();
+      return !q || s.name.toLowerCase().includes(q)
+        || s.description.toLowerCase().includes(q);
+    })
+    .slice(0, 8);
+  const pickSkill = skill => {
+    if (!skill) return;
+    setSelectedSkills(prev => (prev.includes(skill.name) ? prev : [...prev, skill.name]));
+    setInput(prev => prev.replace(/(^|\s)\/[a-z0-9-]*$/i, '$1'));
+    setSlashQuery(null);
+    setSkillIndex(0);
+    composerRef.current?.focus();
+  };
+
   const send = () => {
     if (!canExecute) {
       toast.warning('当前账号没有智能体执行权限（agent:execute）');
@@ -791,14 +837,19 @@ export default function ChatPage() {
       toast.warning('正在确认模型通道，请稍候再发送');
       return;
     }
-    const message = input.trim();
+    const manualSkills = [...input.matchAll(/(?:^|\s)\/([a-z0-9][a-z0-9-]*)/gi)]
+      .map(m => m[1])
+      .filter(name => skillCatalog.some(s => s.name === name));
+    const invokedSkills = [...new Set([...selectedSkills, ...manualSkills])];
+    const message = input.trim()
+      || (invokedSkills.length ? `使用技能 ${invokedSkills.map(n => `/${n}`).join(' ')}` : '');
     const ready = attachments.filter(a => a.serverPath && !a.error);
     if ((!message && !ready.length) || sending || !canWrite) return;
     const state = createStreamState({ conversationId: conversationRef.current });
     const run = {
       state, finished: false, abort: null, stopRequested: false,
       startedAt: Date.now(),
-      draft: { input, attachments: ready } // BUG-21 失败回填快照
+      draft: { input, attachments: ready, skills: invokedSkills } // BUG-21 失败回填快照
     };
     runRef.current = run;
     nearBottomRef.current = true;
@@ -808,6 +859,8 @@ export default function ChatPage() {
     setSending(true);
     setInput('');
     setAttachments([]);
+    setSelectedSkills([]);
+    setSlashQuery(null);
 
     // 与旧契约一致：hitl 只在新建会话时随发送带上；已有会话走会话级配置。
     const hitl = !conversationRef.current && hitlMode !== 'off' && canDecideHitl ? {
@@ -838,6 +891,7 @@ export default function ChatPage() {
       && (!rolesLoaded || roleNames.includes(roleTrimmed)) ? roleTrimmed : '';
     if (roleValue) body.role = roleValue;
     if (mode !== 'single') body.orchestration = mode;
+    if (invokedSkills.length) body.skills = invokedSkills;
     state.userText = body.message;
     if (ready.length) {
       body.attachments = ready.map(a => ({
@@ -1464,13 +1518,56 @@ export default function ChatPage() {
                     ))}
                   </div>
                 ) : null}
+                {selectedSkills.length ? (
+                  <div className="chat-skill-chips" aria-label="已调用技能">
+                    {selectedSkills.map(name => (
+                      <span key={name} className="chat-skill-chip">
+                        /{name}
+                        <button type="button" aria-label={`移除技能 ${name}`}
+                          onClick={() => setSelectedSkills(prev => prev.filter(n => n !== name))}>
+                          <Icon name="x" size={12} />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+                {slashQuery !== null ? (
+                  <div className="chat-skill-menu" role="listbox" aria-label="调用技能">
+                    <div className="chat-skill-menu-head">调用技能（↑↓ 选择，Enter 确认，Esc 关闭）</div>
+                    {skillMatches.length ? skillMatches.map((skill, i) => (
+                      <button key={skill.name} type="button" role="option"
+                        aria-selected={i === skillIndex}
+                        className={`chat-skill-item${i === skillIndex ? ' active' : ''}`}
+                        onMouseEnter={() => setSkillIndex(i)}
+                        onMouseDown={e => { e.preventDefault(); pickSkill(skill); }}>
+                        <span className="chat-skill-name">{skill.name}</span>
+                        {skill.description ? (
+                          <span className="chat-skill-desc">{skill.description}</span>
+                        ) : null}
+                      </button>
+                    )) : (
+                      <div className="chat-skill-empty">
+                        {skillCatalog.length
+                          ? `没有匹配「${slashQuery}」的技能`
+                          : '暂无可用技能（技能库为空或无读取权限）'}
+                      </div>
+                    )}
+                  </div>
+                ) : null}
                 <Textarea ref={composerRef} rows={2} value={input} disabled={!canWrite}
                   className="chat-composer"
                   aria-label="消息输入框"
                   placeholder={canWrite
-                    ? '输入目标或问题，Enter 发送，Shift+Enter 换行…'
+                    ? '输入目标或问题，输入 / 调用技能，Enter 发送，Shift+Enter 换行…'
                     : '当前账号无对话写入权限（chat:write）'}
-                  onChange={e => setInput(e.target.value)}
+                  onChange={e => {
+                    const value = e.target.value;
+                    setInput(value);
+                    const slash = /(?:^|\s)\/([a-z0-9-]*)$/i.exec(value);
+                    setSlashQuery(slash ? slash[1] : null);
+                    setSkillIndex(0);
+                  }}
+                  onBlur={() => setTimeout(() => setSlashQuery(null), 150)}
                   onPaste={e => {
                     const files = [...(e.clipboardData?.files || [])];
                     if (canWrite && files.length) {
@@ -1479,6 +1576,26 @@ export default function ChatPage() {
                     }
                   }}
                   onKeyDown={e => {
+                    if (slashQuery !== null && !e.nativeEvent?.isComposing) {
+                      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        if (skillMatches.length) {
+                          setSkillIndex(i => (i + (e.key === 'ArrowDown' ? 1 : -1)
+                            + skillMatches.length) % skillMatches.length);
+                        }
+                        return;
+                      }
+                      if ((e.key === 'Enter' || e.key === 'Tab') && skillMatches.length) {
+                        e.preventDefault();
+                        pickSkill(skillMatches[Math.min(skillIndex, skillMatches.length - 1)]);
+                        return;
+                      }
+                      if (e.key === 'Escape') {
+                        e.preventDefault();
+                        setSlashQuery(null);
+                        return;
+                      }
+                    }
                     if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent?.isComposing) {
                       e.preventDefault();
                       send();
@@ -1510,7 +1627,8 @@ export default function ChatPage() {
                   ) : (
                     <button type="button" className="chat-send-btn" aria-label="发送" title="发送"
                       disabled={!canWrite
-                        || (!input.trim() && !attachments.some(a => a.serverPath))}
+                        || (!input.trim() && !selectedSkills.length
+                          && !attachments.some(a => a.serverPath))}
                       onClick={send}>
                       <Icon name="send" size={16} strokeWidth={2.1} />
                     </button>

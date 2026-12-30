@@ -296,6 +296,11 @@ pub struct ChatRequest {
     pub require_human_approval: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub orchestration: Option<String>,
+    /// 对话框 `/技能名` 显式调用的技能（精确技能名列表）：
+    /// 后端校验存在后把完整 SKILL.md 指令注入系统提示词，
+    /// 不依赖模型自行决定是否调用 skill 工具。
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub skills: Vec<String>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attachments: Vec<ChatAttachment>,
 }
@@ -2059,6 +2064,43 @@ impl RuntimeService {
                     system_prompt.push_str("\n\n");
                 }
                 system_prompt.push_str(&catalog);
+            }
+        }
+        // `/技能名` 显式调用：校验并注入完整指令，未知/禁用直接报错，
+        // 绝不静默忽略让用户以为技能已生效。
+        if !request.skills.is_empty() {
+            if multi_agent_settings.skills_disable {
+                return Err(RuntimeServiceError::InvalidRequest(
+                    "技能功能已在系统设置中禁用，无法调用技能".into(),
+                ));
+            }
+            let skills_root = {
+                let document = self
+                    .config_document
+                    .read()
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+                crate::skills::resolve_skills_directory(&document, &self.config_directory)
+            };
+            let mut seen = std::collections::HashSet::new();
+            for name in &request.skills {
+                let name = name.trim().trim_start_matches('/');
+                if name.is_empty() || !seen.insert(name.to_owned()) {
+                    continue;
+                }
+                let instructions = crate::skills::load_skill_for_tool(&skills_root, name)
+                    .map_err(|error| {
+                        RuntimeServiceError::InvalidRequest(format!(
+                            "调用技能 /{name} 失败：{error}"
+                        ))
+                    })?;
+                if !system_prompt.is_empty() {
+                    system_prompt.push_str("\n\n");
+                }
+                system_prompt.push_str(
+                    "The user explicitly invoked the following skill with `/name`. \
+                     Follow its instructions for this request.\n\n",
+                );
+                system_prompt.push_str(&instructions);
             }
         }
         if let Some(project_id) = effective_project_id.as_deref() {
