@@ -558,3 +558,8 @@
   .ph-dash .ph-kpi { padding: 20px; }
   .ph-dash .ph-kpi-num { font-size: 30px; }
 }
+
+/* 2026-12-30 遮挡深扫：KPI 副文案被环图挤成窄列折行 */
+.ph-kpi-micro { width: 64px; }
+.ph-kpi-main { min-width: 118px; }
+.ph-kpi-sub { word-break: keep-all; overflow-wrap: anywhere; }

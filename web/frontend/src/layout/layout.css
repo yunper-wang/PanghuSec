@@ -1253,3 +1253,22 @@ html[data-theme='dark'] .ph24-shell .rail-item.expanded .rail-count {
   .app-shell .ph-topbar { padding-inline: 16px; gap: 12px; }
   .ph24-shell .secondary-scrim { inset: var(--topbar-h, 64px) 0 0 0; }
 }
+
+/* 2026-12-30 遮挡深扫：390 顶栏用户头像被挤出视口（全站） */
+@media (max-width: 640px) {
+  .app-shell .ph-topbar { padding-inline: 12px; gap: 6px; }
+  .ph-topbar .topbar-wordmark { display: none; }
+  .ph-topbar .topbar-search { min-width: 40px; padding-inline: 8px; }
+  .ph-topbar .topbar-status { gap: 2px; }
+  .ph-topbar .topbar-new-job { padding-inline: 10px; white-space: nowrap; }
+  .ph-topbar .bell-btn, .ph-topbar .menu-btn { width: 36px; height: 40px; }
+  .ph-topbar .user-chip { padding: 2px; }
+  .ph-topbar .user-chip-name, .ph-topbar .user-chip-caret { display: none; }
+}
+@media (max-width: 480px) {
+  .app-shell .ph-topbar { padding-inline: 8px; gap: 2px; }
+  .ph-topbar .topbar-new-job { padding-inline: 8px; font-size: 13px; }
+  .ph-topbar .bell-btn, .ph-topbar .menu-btn { width: 32px; }
+  .ph-topbar .avatar { width: 30px; height: 30px; }
+  .ph-topbar .topbar-search { min-width: 36px; }
+}

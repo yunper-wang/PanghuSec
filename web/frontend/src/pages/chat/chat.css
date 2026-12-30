@@ -828,3 +828,23 @@
 }
 .chat-page .chat-empty-hero .empty,
 .chat-page .chat-column > .empty { border: 0; background: transparent; box-shadow: none; }
+
+/* 2026-12-30 遮挡深扫：活跃任务 pill 内白底按钮套 pill 看着像遮挡；
+   会话行更多按钮压住主按钮预留区 */
+.chat-page .chat-active-pill .btn-text {
+  background: transparent; padding: 2px 4px; min-height: 24px;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.chat-page .chat-sess-main { padding-right: 48px; }
+/* 会话行改 flex：更多按钮占位不浮盖主按钮 */
+.chat-page .chat-sess { display: flex; align-items: flex-start; gap: 2px; }
+.chat-page .chat-sess-main { flex: 1; min-width: 0; width: auto; padding-right: 2px; }
+.chat-page .chat-sess-menu { position: static; flex: none; }
+@media (max-width: 900px) {
+  /* 消息区限高内滚，输入坞不压空状态/消息 */
+  .chat-page .chat-scroll { max-height: 52dvh; overflow-y: auto; }
+}
+@media (max-width: 900px) {
+  /* 输入坞取消 sticky 浮盖：静态排在消息区下方，不遮空状态/示例 */
+  .chat-page .chat-dock-wrap { position: static; }
+}

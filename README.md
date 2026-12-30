@@ -281,6 +281,8 @@ cargo test -p panghusec-server --test server_api native_rust_beacon_runs_real_en
 
 - **2026-12-29 · Layout refactor v2 (breathing room) + misalignment sweep**: all 21 pages moved to the unified layout tokens above; the chat page dropped its nested cards (active tasks merged into the title pill, frameless message canvas, 1000px message/composer column, 272px collapsible session rail); a full overlap/clipping audit across 21 pages × 3 viewports fixed tab/result-count squeezing (e.g. Security “Pending · 0 items”), long-filename truncation, mobile chat stacking, toolbar cut-off, and row menus being covered by the next row’s sticky action cell. Function, APIs, and routes are unchanged.
 
+- **2026-12-30 · Overlap deep sweep**: a stricter audit (21 pages × 1440/1280/1024/768/390, including absolutely-positioned elements and text-clipping assertions the previous audit skipped) found and fixed: the mobile topbar pushing the user avatar off-screen, table sort buttons clipping their labels, long URLs/filenames spilling over neighbouring cells, the chat session “more” button floating over the row, the mobile composer dock (sticky) covering the empty-state/examples, card headers squeezing titles against their actions, and KPI sub-text crushed beside ring charts. The audit ships as `tests/overlap-sweep.spec.mjs`. Function, APIs, and routes are unchanged.
+
 ## License
 
 Licensed under the [Apache License 2.0](LICENSE); see [NOTICE](NOTICE) for attribution notices. Report security issues according to [SECURITY.md](SECURITY.md).
