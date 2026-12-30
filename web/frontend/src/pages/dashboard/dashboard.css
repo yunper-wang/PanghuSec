@@ -563,3 +563,10 @@
 .ph-kpi-micro { width: 64px; }
 .ph-kpi-main { min-width: 118px; }
 .ph-kpi-sub { word-break: keep-all; overflow-wrap: anywhere; }
+
+/* 2026-12-30 PR23 CI overlap-audit 修复：1024 KPI 副文案 nowrap 顶出视口 */
+@media (max-width: 1100px) {
+  .ph-kpi-main { min-width: 0; }
+  .ph-kpi-cap { white-space: normal; }
+  .ph-kpi-micro { min-width: 0; }
+}

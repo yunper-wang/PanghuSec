@@ -1909,3 +1909,9 @@ button.row-line:active, .chat-sess:active, .tab:active,
 .table th:first-child { min-width: 140px; }
 .card-head .toolbar { flex: none; margin: 0 0 0 auto; flex-wrap: wrap; justify-content: flex-end; }
 .table-wrap > .table { min-width: 860px; }
+
+/* 2026-12-30 PR23 CI overlap-audit 修复：390 卡片头工具条 flex:none 顶出视口 */
+@media (max-width: 640px) {
+  .card-head .toolbar { flex: 1 1 100%; margin-left: 0; justify-content: flex-start; }
+  .page-head-actions, .ph-head-actions { max-width: 100%; margin-left: 0; }
+}
