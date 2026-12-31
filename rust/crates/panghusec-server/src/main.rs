@@ -185,6 +185,17 @@ async fn run() -> Result<(), String> {
     let local_address = standard_listener
         .local_addr()
         .map_err(|error| format!("failed to read listen address: {error}"))?;
+    // Warn once, for HTTPS as well as plain HTTP, when the console is
+    // reachable beyond this host. Under Compose the host publish bind is
+    // passed through as PANGHU_BIND_HOST (the in-container listen address
+    // is always 0.0.0.0); bare runs fall back to the listen address.
+    if let Some(warning) = panghusec_server::tls::exposure_warning(
+        std::env::var("PANGHU_BIND_HOST").ok().as_deref(),
+        local_address,
+        tls.is_some(),
+    ) {
+        eprintln!("{warning}");
+    }
     let restart_rx = state.lifecycle.subscribe_restart();
     if let Err(error) = panghusec_server::plugin::start_runtime(state.clone()).await {
         eprintln!("Plugin runtime is unavailable: {error}");
@@ -236,11 +247,6 @@ async fn run() -> Result<(), String> {
             .map_err(|error| format!("failed to configure listener: {error}"))?;
         let listener = TcpListener::from_std(standard_listener)
             .map_err(|error| format!("failed to adopt listener: {error}"))?;
-        if let Some(warning) =
-            panghusec_server::tls::plaintext_exposure_warning(local_address)
-        {
-            eprintln!("{warning}");
-        }
         eprintln!(
             "PanghuSec Rust server listening on http://{local_address} (database: {})",
             config.database.path
@@ -339,7 +345,7 @@ fn parse_arguments() -> Result<Arguments, String> {
                 println!(
                     "Usage: panghusec-server [--config config.yaml] [--host HOST] [--port PORT] [--http|--https] [--reset-admin-password]\n\
                      Offline restore: panghusec-server --restore-backup FILE --restore-to EMPTY_DIR [--restore-passphrase PASS]\n\
-                     Environment: PANGHU_ADMIN_PASSWORD, PANGHU_HTTP, PANGHU_HTTPS, PANGHU_BACKUP_PASSPHRASE"
+                     Environment: PANGHU_ADMIN_PASSWORD, PANGHU_HTTP, PANGHU_HTTPS, PANGHU_BIND_HOST, PANGHU_BACKUP_PASSPHRASE"
                 );
                 std::process::exit(0);
             }

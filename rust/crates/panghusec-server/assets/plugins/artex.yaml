@@ -4,7 +4,7 @@ metadata:
   id: artex
   title: ARTEX
   summary: AI 自主渗透测试平台（Go 后端 + Next.js 前端 + PostgreSQL），支持直接复用 PanghuSec 模型通道。
-  version: "0.7.1"
+  version: "0.7.2"
   repository: https://github.com/BaaRai/ARTEX
   license: AGPL-3.0
 distribution:
@@ -13,7 +13,7 @@ distribution:
     services:
       - name: artex
         role: web
-        image: ghcr.io/baarai/artex:0.7.1
+        image: ghcr.io/baarai/artex:0.7.2
         containerPort: 8787
         staticEnv:
           TZ: Asia/Shanghai
@@ -38,7 +38,7 @@ distribution:
             mountPath: /app/data
       - name: postgres
         role: dependency
-        image: postgres:16-alpine
+        image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
         containerPort: 5432
         staticEnv:
           POSTGRES_USER: artex

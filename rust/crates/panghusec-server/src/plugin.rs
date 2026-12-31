@@ -249,7 +249,7 @@ fn builtin_catalog() -> Vec<Value> {
         json!({
             "id": "artex",
             "title": "ARTEX",
-            "repository": "https://github.com/RuoJi6/ARTEX",
+            "repository": "https://github.com/BaaRai/ARTEX",
             "revision": "",
             "summary": "AI 自主渗透测试平台（Go 后端 + Next.js 前端 + PostgreSQL），支持复用 PanghuSec 模型通道。",
             "availability": "plan_available",
@@ -1348,7 +1348,102 @@ fn parse_image_reference(
     ))
 }
 
+/// Resolve an image reference to a locked digest, verifying the index
+/// actually carries a linux/<host-arch> manifest (multi-arch images such
+/// as ARTEX publish amd64+arm64 under one tag). The registry HTTP API is
+/// tried first; when it is unreachable (TLS/proxy/rate-limit -- the old
+/// code surfaced that as a misleading "no artifact for this arch"), fall
+/// back to the host Docker CLI, which resolves through the daemon socket
+/// with the host's own registry/proxy configuration.
 async fn resolve_image_digest(image: &str) -> Result<(String, String), ApiError> {
+    match resolve_image_digest_registry(image).await {
+        Ok(resolved) => Ok(resolved),
+        Err(error) => match docker_manifest_digest(image).await {
+            Some(resolved) => Ok(resolved),
+            None => Err(error),
+        },
+    }
+}
+
+/// Pick the linux/<host-arch> manifest digest out of
+/// `docker manifest inspect --verbose` output (object or array of
+/// entries with Descriptor{digest,platform{os,architecture}}).
+fn docker_manifest_pick(stdout: &[u8]) -> Option<String> {
+    let value: Value = serde_json::from_slice(stdout).ok()?;
+    let entries: Vec<&Value> = match &value {
+        Value::Array(items) => items.iter().collect(),
+        Value::Object(_) => vec![&value],
+        _ => return None,
+    };
+    let mut fallback = None;
+    for entry in entries {
+        let descriptor = entry.get("Descriptor").unwrap_or(entry);
+        let digest = text(descriptor, "digest");
+        if !digest.starts_with("sha256:") || digest.len() != 71 {
+            continue;
+        }
+        let platform = descriptor.get("platform");
+        let os = platform.map(|p| text(p, "os")).unwrap_or_default();
+        let arch = platform
+            .map(|p| text(p, "architecture"))
+            .unwrap_or_default();
+        if os == "linux" && arch == host_arch() {
+            return Some(digest);
+        }
+        if fallback.is_none() && (os.is_empty() || os == "linux") && arch.is_empty() {
+            fallback = Some(digest);
+        }
+    }
+    fallback
+}
+
+async fn docker_manifest_digest(image: &str) -> Option<(String, String)> {
+    let (repository, _, _, _) = parse_image_reference(image).ok()?;
+    let output = tokio::time::timeout(
+        Duration::from_secs(90),
+        Command::new("docker")
+            .args(["manifest", "inspect", "--verbose", image])
+            .output(),
+    )
+    .await
+    .ok()?
+    .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    docker_manifest_pick(&output.stdout).map(|digest| (repository, digest))
+}
+
+/// True when an OCI index / manifest-list body carries a
+/// linux/<host-arch> entry (attestation entries use unknown/unknown and
+/// are ignored). Non-index bodies return true: a single manifest has no
+/// platform list to check here, Docker enforces it at pull time.
+fn index_supports_host_arch(body: &[u8]) -> bool {
+    let Ok(value) = serde_json::from_slice::<Value>(body) else {
+        return true;
+    };
+    let Some(manifests) = value.get("manifests").and_then(Value::as_array) else {
+        return true;
+    };
+    let mut saw_platform = false;
+    for manifest in manifests {
+        let Some(platform) = manifest.get("platform") else {
+            continue;
+        };
+        let os = text(platform, "os");
+        let arch = text(platform, "architecture");
+        if os == "unknown" || arch == "unknown" {
+            continue;
+        }
+        saw_platform = true;
+        if os == "linux" && arch == host_arch() {
+            return true;
+        }
+    }
+    !saw_platform
+}
+
+async fn resolve_image_digest_registry(image: &str) -> Result<(String, String), ApiError> {
     let (repository, registry, remote_repository, reference) = parse_image_reference(image)?;
     if let Some(reference) = reference
         .as_ref()
@@ -1421,20 +1516,22 @@ async fn resolve_image_digest(image: &str) -> Result<(String, String), ApiError>
             "plugin_artifact_unavailable".into(),
         ));
     }
-    let digest = response
+    let header_digest = response
         .headers()
         .get("docker-content-digest")
         .and_then(|value| value.to_str().ok())
-        .map(str::to_owned);
-    let digest = if let Some(digest) = digest.filter(|value| value.starts_with("sha256:")) {
-        digest
-    } else {
-        let body = response
-            .bytes()
-            .await
-            .map_err(|_| ApiError::UnprocessableEntity("plugin_artifact_unavailable".into()))?;
-        format!("sha256:{}", sha256_hex(&body))
-    };
+        .map(str::to_owned)
+        .filter(|value| value.starts_with("sha256:"));
+    let body = response
+        .bytes()
+        .await
+        .map_err(|_| ApiError::UnprocessableEntity("plugin_artifact_unavailable".into()))?;
+    if !index_supports_host_arch(&body) {
+        return Err(ApiError::UnprocessableEntity(
+            "plugin_artifact_unavailable".into(),
+        ));
+    }
+    let digest = header_digest.unwrap_or_else(|| format!("sha256:{}", sha256_hex(&body)));
     Ok((repository, digest))
 }
 
@@ -5772,6 +5869,53 @@ async fn patch_llm(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn builtin_manifests_validate() {
+        for id in ["artex", "full-chain-sentinel"] {
+            let raw = builtin_manifest(id).expect("builtin manifest");
+            let parsed: Value = serde_yaml::from_str(raw).expect("yaml parses");
+            validate_manifest(&parsed).expect("manifest validates");
+        }
+    }
+
+    #[test]
+    fn index_and_docker_manifest_arch_selection() {
+        let index = json!({"manifests": [
+            {"platform": {"os": "linux", "architecture": "amd64"}},
+            {"platform": {"os": "linux", "architecture": "arm64"}},
+            {"platform": {"os": "unknown", "architecture": "unknown"}}
+        ]});
+        assert!(index_supports_host_arch(index.to_string().as_bytes()));
+        let amd64_only = json!({"manifests": [
+            {"platform": {"os": "linux", "architecture": "amd64"}}
+        ]});
+        assert_eq!(
+            index_supports_host_arch(amd64_only.to_string().as_bytes()),
+            host_arch() == "amd64"
+        );
+        assert!(index_supports_host_arch(b"{}"));
+        let verbose = json!([
+            {"Descriptor": {"digest": format!("sha256:{}", "a".repeat(64)),
+             "platform": {"os": "linux", "architecture": "amd64"}}},
+            {"Descriptor": {"digest": format!("sha256:{}", "b".repeat(64)),
+             "platform": {"os": "linux", "architecture": "arm64"}}}
+        ]);
+        let picked = docker_manifest_pick(verbose.to_string().as_bytes()).unwrap();
+        let expected = if host_arch() == "arm64" { "b" } else { "a" };
+        assert_eq!(picked, format!("sha256:{}", expected.repeat(64)));
+    }
+
+    #[tokio::test]
+    #[ignore]
+    async fn resolve_builtin_plugin_images_network() {
+        for image in ["ghcr.io/baarai/artex:0.7.2", "postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93"] {
+            match resolve_image_digest(image).await {
+                Ok((repo, digest)) => println!("OK {image} -> {repo}@{digest}"),
+                Err(e) => println!("ERR {image} -> {e:?}"),
+            }
+        }
+    }
 
     #[test]
     fn embed_session_requires_plugins_use_not_manage() {

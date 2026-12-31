@@ -17,9 +17,17 @@ services:
     container_name: ${PANGHU_CONTAINER_NAME:-panghusec}
     restart: unless-stopped
     ports:
-      - "${PANGHU_BIND_HOST:-0.0.0.0}:${PANGHU_PORT:-8080}:8080"
-      # Uncomment when built-in HTTP MCP server (mcp.enabled: true) is exposed externally:
-      # - "${PANGHU_BIND_HOST:-127.0.0.1}:${PANGHU_MCP_PORT:-8081}:8081"
+      # Host publish bind defaults to loopback only: the console is NOT
+      # reachable from LAN/public networks out of the box. To expose it
+      # deliberately, set PANGHU_BIND_HOST=0.0.0.0 in .env -- then put it
+      # behind a TLS reverse proxy + firewall/allowlist and change the
+      # initial admin password first (the default Docker socket mount is
+      # host-root equivalent). Non-loopback binds print a startup warning.
+      - "${PANGHU_BIND_HOST:-127.0.0.1}:${PANGHU_PORT:-8080}:8080"
+      # Uncomment when built-in HTTP MCP server (mcp.enabled: true) is used;
+      # it stays loopback-only even if the console bind above is widened --
+      # change the left-hand address explicitly only with network controls:
+      # - "127.0.0.1:${PANGHU_MCP_PORT:-8081}:8081"
     environment:
       TZ: ${TZ:-Asia/Shanghai}
       # Set PANGHU_HTTP=true to force plain HTTP (e.g. behind Nginx/Caddy/Traefik TLS reverse proxy).
@@ -27,6 +35,10 @@ services:
       # HTTPS with a persistent self-signed cert, so Docker defaults to HTTPS;
       # a bare binary without that config defaults to plain HTTP (see README).
       PANGHU_HTTP: ${PANGHU_HTTP:-}
+      # Host publish bind (same value as ports: above), passed through only
+      # so the server can warn at startup when the console is published on
+      # a non-loopback address; the in-container listen address is unchanged.
+      PANGHU_BIND_HOST: ${PANGHU_BIND_HOST:-127.0.0.1}
       PANGHU_HTTPS: ${PANGHU_HTTPS:-}
       # Storage soft quota in GB (default 10). Set e.g. 50 for 50GB, or 0 for
       # unlimited. Over-quota only warns (startup log + Settings > Storage);

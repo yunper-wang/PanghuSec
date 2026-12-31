@@ -59,21 +59,60 @@ pub fn select_tls(
     Ok(TlsSelection::Off)
 }
 
-/// Startup warning for plaintext HTTP on a non-loopback address.
+/// Startup warning when the console is reachable beyond this host.
 ///
-/// Generic exposure check (no legacy variable names): credentials and
-/// session tokens would cross the network in clear text, so the operator
-/// must see this at boot instead of silently serving plain HTTP.
-pub fn plaintext_exposure_warning(address: SocketAddr) -> Option<String> {
-    if address.ip().is_loopback() {
+/// `published_bind_host` is the host-side publish address when running
+/// under Docker Compose (`PANGHU_BIND_HOST`, passed through by
+/// docker-compose.yml): the in-container listen address is always
+/// 0.0.0.0, so without it a loopback-only publish would false-alarm.
+/// When it is absent (bare binary / plain `docker run`), the listen
+/// address itself decides. Applies to HTTPS too: a high-privilege
+/// console (initial-password window, Docker socket) must not be
+/// silently exposed just because TLS is on.
+pub fn exposure_warning(
+    published_bind_host: Option<&str>,
+    address: SocketAddr,
+    tls_enabled: bool,
+) -> Option<String> {
+    let published = published_bind_host.map(str::trim).filter(|v| !v.is_empty());
+    let exposed = match published {
+        Some(host) => {
+            let host = host.trim_start_matches('[').trim_end_matches(']');
+            if host.eq_ignore_ascii_case("localhost") {
+                false
+            } else {
+                // Unparseable values (hostnames) are treated as exposed:
+                // warn rather than silently assume loopback.
+                host.parse::<std::net::IpAddr>()
+                    .map(|ip| !ip.is_loopback())
+                    .unwrap_or(true)
+            }
+        }
+        None => !address.ip().is_loopback(),
+    };
+    if !exposed {
         return None;
     }
-    Some(format!(
-        "WARNING: serving plain HTTP on non-loopback address {address}; \
-         admin password and session tokens will cross the network in clear text. \
-         Enable HTTPS (--https / PANGHU_HTTPS, or tls_enabled/tls_auto_self_sign \
-         in config) or bind to 127.0.0.1 behind a TLS reverse proxy."
-    ))
+    let target = published
+        .map(|host| host.to_owned())
+        .unwrap_or_else(|| address.to_string());
+    if tls_enabled {
+        Some(format!(
+            "WARNING: console is published on non-loopback address {target}; \
+             it is reachable beyond this host. Change the initial admin \
+             password, and put it behind a TLS reverse proxy with a \
+             firewall/allowlist -- or bind 127.0.0.1 (PANGHU_BIND_HOST) \
+             for local-only access. Note the default Docker socket mount \
+             is host-root equivalent."
+        ))
+    } else {
+        Some(format!(
+            "WARNING: serving plain HTTP on non-loopback address {target}; \
+             admin password and session tokens will cross the network in clear text. \
+             Enable HTTPS (--https / PANGHU_HTTPS, or tls_enabled/tls_auto_self_sign \
+             in config) or bind to 127.0.0.1 behind a TLS reverse proxy."
+        ))
+    }
 }
 
 pub async fn prepare_tls(
@@ -371,12 +410,23 @@ mod tests {
     use super::*;
 
     #[test]
-    fn warns_only_for_plaintext_non_loopback() {
-        assert!(plaintext_exposure_warning("0.0.0.0:8080".parse().unwrap()).is_some());
-        assert!(plaintext_exposure_warning("192.168.1.10:8080".parse().unwrap()).is_some());
-        assert!(plaintext_exposure_warning("[::]:8080".parse().unwrap()).is_some());
-        assert!(plaintext_exposure_warning("127.0.0.1:8080".parse().unwrap()).is_none());
-        assert!(plaintext_exposure_warning("[::1]:8080".parse().unwrap()).is_none());
+    fn exposure_warning_covers_https_and_published_bind() {
+        let container: SocketAddr = "0.0.0.0:8080".parse().unwrap();
+        // Compose loopback publish: no warning despite container 0.0.0.0.
+        assert!(exposure_warning(Some("127.0.0.1"), container, true).is_none());
+        assert!(exposure_warning(Some("localhost"), container, false).is_none());
+        assert!(exposure_warning(Some("[::1]"), container, true).is_none());
+        // Explicit public publish warns for HTTPS and plain HTTP alike.
+        let https = exposure_warning(Some("0.0.0.0"), container, true).unwrap();
+        assert!(https.contains("non-loopback"));
+        assert!(exposure_warning(Some("192.168.1.10"), container, false).is_some());
+        assert!(exposure_warning(Some("example.com"), container, true).is_some());
+        // Bare binary: listen address decides.
+        assert!(exposure_warning(None, container, true).is_some());
+        assert!(exposure_warning(None, "[::]:8080".parse().unwrap(), false).is_some());
+        assert!(exposure_warning(None, "[::1]:8080".parse().unwrap(), false).is_none());
+        assert!(exposure_warning(None, "127.0.0.1:8080".parse().unwrap(), true).is_none());
+        assert!(exposure_warning(Some(""), container, true).is_some());
     }
 
     #[test]

@@ -35,7 +35,7 @@ export const PLUGIN_ERROR_TEXT = {
   plugin_operation_conflict: '该插件已有正在执行的变更任务，请等待当前操作完成',
   plugin_plan_stale: '安装计划已过期或已被消费，请重新生成锁定计划',
   plugin_runtime_unavailable: '插件运行调度器尚未就绪，请稍后重试',
-  plugin_artifact_unavailable: '未找到适配当前系统架构的可安装制品或镜像',
+  plugin_artifact_unavailable: '未找到可安装制品或镜像（或镜像仓库暂时不可达），请检查网络后重试',
   plugin_llm_binding_invalid: '所选模型通道无效或与该插件声明的协议不兼容',
   plugin_llm_gateway_unavailable: '平台插件模型网关未就绪',
   plugin_web_unavailable: '插件 WebUI 代理未就绪或应用尚未健康启动',

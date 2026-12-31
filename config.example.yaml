@@ -19,7 +19,7 @@ update:
 version: "v1.0.0"
 # 服务器配置
 server:
-  host: 0.0.0.0 # 监听地址，0.0.0.0 表示监听所有网络接口
+  host: 0.0.0.0 # 监听地址，0.0.0.0 表示监听所有网络接口。Docker 下这是容器内监听，宿主发布绑定由 PANGHU_BIND_HOST 控制（默认 127.0.0.1 仅回环）；裸二进制直跑时改 127.0.0.1 可仅本机访问
   port: 8080 # 服务端口；未启用 TLS 时为 http://localhost:8080
   # 其他可信 Web 集成的精确 Origin。Chromium 浏览器插件会自动识别，无需配置；不要使用通配符。
   # cors_allowed_origins:
