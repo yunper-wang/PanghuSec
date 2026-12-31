@@ -286,6 +286,8 @@ cargo test -p panghusec-server --test server_api native_rust_beacon_runs_real_en
 
 - **2026-12-30 · 低级 BUG 全量摸排 + Docker socket 默认挂载**：修复对话筛选「未归属项目」传 `project_unassigned=1` 导致整页「请求参数格式不正确」（前端改传 `true`，后端布尔/整数查询参数宽容解析 `1/0/yes/no` 与非数字筛选值，单个筛选框不再打挂整页；资产端口/漏洞数筛选非数字不发送）。compose 默认挂载 Docker socket、镜像内置 Docker CLI + Compose 插件，能力市场容器插件一键安装开箱可用；插件探针错误码与中文一步到位提示修复。回归：`tests/param-sweep.spec.mjs` + Rust 单测。设置模型通道等 5 张表单卡补内边距（左边缘文字裁剪），卡内文本/图表/页签行统一内缩；全量深扫分母 57 路由（21 页+设置 12 分区+子页签）+21 页抽屉打开态（13 个打开）逐个截图排查。回归：`tests/deep-sweep.spec.mjs`。CI Rust clippy 文档注释位置修复（分页说明移至 `normalize_limit` 上方）。
 
+- **2026-12-31 · 导航乙版拆筐（能力瘦身）**：「能力」只保留 6 核心（能力平台/MCP/知识/技能/智能体/角色管理，徽标 10→6）；原「更多作业」4 页按同类归位——项目管理、文件管理归入「任务」二级栏（任务管理/项目管理/文件管理，共 3 项），WebShell 管理、C2 归入「测评」二级栏（深度测评/WebShell 管理/C2，共 3 项）。左轨仍 9 项，二级栏沿用在流展开+计数样式，移动抽屉与命令面板不变。功能、API、路由不变。回归：`tests/v24-rail.spec.mjs` + `tests/overlay-fix.spec.mjs`。
+
 ## 许可证
 
 本项目基于 [Apache License 2.0](LICENSE) 发布，归属声明见 [NOTICE](NOTICE)。安全问题请按 [SECURITY.md](SECURITY.md) 报告。

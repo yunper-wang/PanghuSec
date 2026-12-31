@@ -18,17 +18,17 @@ test('#1 二级栏在流展开挤开主内容：计数/双高亮/再点收起', 
   await installAllMocks(page);
   await gotoReady(page);
   const mainBefore = await page.locator('.app-content').boundingBox();
-  const capBtn = page.getByRole('button', { name: /能力，共 10 页/ });
-  await expect(capBtn.locator('.rail-count')).toHaveText('10');
+  const capBtn = page.getByRole('button', { name: /能力，共 6 页/ });
+  await expect(capBtn.locator('.rail-count')).toHaveText('6');
   await expect(page.getByRole('button', { name: /设置，共 4 页/ })
     .locator('.rail-count')).toHaveText('4');
   await capBtn.click();
   const sub = page.locator('.rail-secondary');
   await expect(sub).toBeVisible();
   await expect(sub.locator('h2')).toContainText('能力');
-  await expect(sub.locator('.rail-secondary-total')).toHaveText('共 10 项');
-  await expect(sub.locator('.rail-secondary-count')).toHaveText(['6', '4']);
-  await expect(sub.locator('.rail-secondary-item')).toHaveCount(10);
+  await expect(sub.locator('.rail-secondary-total')).toHaveText('共 6 项');
+  await expect(sub.locator('.rail-secondary-count')).toHaveText(['6']);
+  await expect(sub.locator('.rail-secondary-item')).toHaveCount(6);
   const geo = await page.evaluate(() => {
     const s = document.querySelector('.rail-secondary').getBoundingClientRect();
     const m = document.querySelector('.app-content').getBoundingClientRect();
@@ -46,12 +46,26 @@ test('#1 二级栏在流展开挤开主内容：计数/双高亮/再点收起', 
   await page.screenshot({ path: `${SHOT}/desktop-capability-secondary.png` });
 
   // 点子项：父+子双高亮，二级栏保持展开
+  await sub.getByRole('button', { name: '技能' }).click();
+  await expect(page).toHaveURL(/#\/skills/);
+  await expect(page.locator('.rail-item.active .rail-label')).toHaveText('能力');
+  await expect(sub.locator('.rail-secondary-item.active')).toContainText('技能');
+  // 再点左轨收起
+  await page.getByRole('button', { name: /能力，共 6 页，收起/ }).click();
+  await expect(sub).toHaveCount(0);
+
+  // 乙版拆筐：WebShell/C2 归测评（3 项），项目/文件归任务（3 项）
+  await page.getByRole('button', { name: /测评，共 3 页/ }).click();
+  await expect(sub.locator('.rail-secondary-item')).toHaveCount(3);
   await sub.getByRole('button', { name: 'WebShell 管理' }).click();
   await expect(page).toHaveURL(/#\/webshell/);
-  await expect(page.locator('.rail-item.active .rail-label')).toHaveText('能力');
-  await expect(sub.locator('.rail-secondary-item.active')).toContainText('WebShell');
-  // 再点左轨收起
-  await page.getByRole('button', { name: /能力，共 10 页，收起/ }).click();
+  await expect(page.locator('.rail-item.active .rail-label')).toHaveText('测评');
+  await page.getByRole('button', { name: /任务，共 3 页/ }).click();
+  await expect(sub.locator('.rail-secondary-item')).toHaveCount(3);
+  await sub.getByRole('button', { name: '项目管理' }).click();
+  await expect(page).toHaveURL(/#\/projects/);
+  await expect(page.locator('.rail-item.active .rail-label')).toHaveText('任务');
+  await page.getByRole('button', { name: /任务，共 3 页，收起/ }).click();
   await expect(sub).toHaveCount(0);
 
   // 设置二级栏 4 项
@@ -66,10 +80,10 @@ test('#1 二级栏在流展开挤开主内容：计数/双高亮/再点收起', 
 });
 
 test('#1 矮屏二级栏滚动渐隐 + #8 命令面板单层关二级栏/菜单', async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 520 });
+  await page.setViewportSize({ width: 1280, height: 420 });
   await installAllMocks(page);
   await gotoReady(page);
-  await page.getByRole('button', { name: /能力，共 10 页/ }).click();
+  await page.getByRole('button', { name: /能力，共 6 页/ }).click();
   const scroll = page.locator('.rail-secondary-scroll');
   await expect(scroll).toBeVisible();
   const m = await scroll.evaluate(el => ({
