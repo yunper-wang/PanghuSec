@@ -288,7 +288,7 @@ cargo test -p panghusec-server --test server_api native_rust_beacon_runs_real_en
 
 - **2026-12-30 · 低级 BUG 全量摸排 + Docker socket 默认挂载**：修复对话筛选「未归属项目」传 `project_unassigned=1` 导致整页「请求参数格式不正确」（前端改传 `true`，后端布尔/整数查询参数宽容解析 `1/0/yes/no` 与非数字筛选值，单个筛选框不再打挂整页；资产端口/漏洞数筛选非数字不发送）。compose 默认挂载 Docker socket、镜像内置 Docker CLI + Compose 插件，能力市场容器插件一键安装开箱可用；插件探针错误码与中文一步到位提示修复。回归：`tests/param-sweep.spec.mjs` + Rust 单测。设置模型通道等 5 张表单卡补内边距（左边缘文字裁剪），卡内文本/图表/页签行统一内缩；全量深扫分母 57 路由（21 页+设置 12 分区+子页签）+21 页抽屉打开态（13 个打开）逐个截图排查。回归：`tests/deep-sweep.spec.mjs`。CI Rust clippy 文档注释位置修复（分页说明移至 `normalize_limit` 上方）。
 
-- **2026-12-31 · 默认回环发布**：compose 与 `.env.example` 默认把控制台发布在 `127.0.0.1` 而非 `0.0.0.0`，照抄部署不会默认暴露到局域网/公网；局域网/公网访问须显式设置 `PANGHU_BIND_HOST=0.0.0.0`（TLS 反向代理 + 防火墙/白名单 + 先改初始密码）。注释里的 MCP 端口即使控制台绑定放宽也保持回环。启动警告覆盖所有非回环暴露（HTTPS 包含在内，此前只警告明文 HTTP）；Compose 下宿主发布绑定经 `PANGHU_BIND_HOST` 传入，回环发布不会因容器内 `0.0.0.0` 监听误报。回归：Rust 单测 `exposure_warning_covers_https_and_published_bind`。
+- **2026-12-31 · 默认回环发布**：compose 与 `.env.example` 默认把控制台发布在 `127.0.0.1` 而非 `0.0.0.0`，照抄部署不会默认暴露到局域网/公网；局域网/公网访问须显式设置 `PANGHU_BIND_HOST=0.0.0.0`（TLS 反向代理 + 防火墙/白名单 + 先改初始密码）。注释里的 MCP 端口即使控制台绑定放宽也保持回环。启动警告覆盖所有非回环暴露（HTTPS 包含在内，此前只警告明文 HTTP）；Compose 下宿主发布绑定经 `PANGHU_BIND_HOST` 传入，回环发布不会因容器内 `0.0.0.0` 监听误报。回归：Rust 单测 `exposure_warning_covers_https_and_published_bind`。另修复 ARTEX 插件在 arm64 Mac 安装报 `plugin_artifact_unavailable`：内置清单升 ARTEX 0.7.2（amd64+arm64 双架构镜像）、PostgreSQL 镜像摘要锁定；镜像摘要解析校验索引含 linux/<宿主架构> 清单，注册表 HTTP API 不可达（TLS/代理）时回退宿主 Docker CLI（`docker manifest inspect`）解析，不再把注册表故障误报成架构不适配；错误文案同步修正。回归：Rust 单测 `index_and_docker_manifest_arch_selection`。
 
 ## 许可证
 
