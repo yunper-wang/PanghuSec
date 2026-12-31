@@ -126,7 +126,7 @@ cargo build --release --manifest-path rust/Cargo.toml -p panghusec-server
 ./rust/target/release/panghusec-server --config config.yaml --http
 ```
 
-注意各入口默认值不同：`run.sh` 与 Docker（经 `config.example.yaml`）默认启用可复用自签证书的 HTTPS；裸二进制默认是明文 HTTP，须显式传 `--https`、设 `PANGHU_HTTPS=true`，或在配置中启用 `tls_enabled`/`tls_auto_self_sign`（或证书对）才走 HTTPS。明文 HTTP 监听非回环地址时启动会打印警告，因为管理员口令与会话 token 会明文过线。
+注意各入口默认值不同：`run.sh` 与 Docker（经 `config.example.yaml`）默认启用可复用自签证书的 HTTPS；裸二进制默认是明文 HTTP，须显式传 `--https`、设 `PANGHU_HTTPS=true`，或在配置中启用 `tls_enabled`/`tls_auto_self_sign`（或证书对）才走 HTTPS。监听/发布在非回环地址时启动会打印警告（HTTPS 也一样）；明文 HTTP 时管理员口令与会话 token 还会明文过线。
 
 重新构建前端：
 
@@ -155,6 +155,8 @@ root 权限，只装可信插件；如需关闭，删掉 `docker-compose.yml` �
 socket 那一行后重建（`docker compose up -d`）。
 
 compose 默认使用已发布的 `slim` 镜像（`ghcr.io/yunper-wang/panghusec:slim`）；`docker compose up -d --build` 改为本地构建，`PANGHU_DOCKER_TARGET=kali` 选择全量工具本地构建（kali 预构建镜像尚未发布）。若使用其它预构建镜像，请在 `.env` 中设置 `PANGHU_IMAGE` 后执行 `docker compose pull && docker compose up -d`。存储默认自动绑定 Docker 命名卷（无需手动挂载），软配额默认 10GB，可用 `PANGHU_STORAGE_QUOTA_GB` 调整（`0` 为不限）；由反向代理终止 TLS 时设置 `PANGHU_HTTP=true`。
+
+控制台端口**默认只发布在 127.0.0.1**，把 compose 文件照抄到云主机也不会把控制台暴露到局域网或公网。确需对外时在 `.env` 显式设置 `PANGHU_BIND_HOST=0.0.0.0`——先改初始管理员密码，并放在 TLS 反向代理后加防火墙/白名单（默认挂载的 Docker socket 等同宿主 root）。非回环绑定启动时会打印警告，HTTPS 也一样。
 
 ## 配置说明
 
@@ -285,6 +287,8 @@ cargo test -p panghusec-server --test server_api native_rust_beacon_runs_real_en
 - **2026-12-30 · 裁剪溢出再修 + 对话框 `/` 调用技能**：修复对话会话筛选下拉裁剪「全部项目/不归属项目」（改堆叠布局）、对话控制条把摘要/「高级」按钮挤成竖排文字（控制条可换行、子项不收缩）、卡内工具栏贴卡片左右边缘导致边缘控件像被切掉（统一内缩 30px，移动 16px）。对话框输入 `/` 可从技能库选择技能（↑↓/Enter/Esc 键盘操作，已选技能以可移除 chip 显示）；发送携带 `skills: [name]`，后端校验技能存在后把完整 SKILL.md 指令注入系统提示词，未知/禁用技能明确报错、不静默失效。回归：`tests/clip-overflow.spec.mjs`。
 
 - **2026-12-30 · 低级 BUG 全量摸排 + Docker socket 默认挂载**：修复对话筛选「未归属项目」传 `project_unassigned=1` 导致整页「请求参数格式不正确」（前端改传 `true`，后端布尔/整数查询参数宽容解析 `1/0/yes/no` 与非数字筛选值，单个筛选框不再打挂整页；资产端口/漏洞数筛选非数字不发送）。compose 默认挂载 Docker socket、镜像内置 Docker CLI + Compose 插件，能力市场容器插件一键安装开箱可用；插件探针错误码与中文一步到位提示修复。回归：`tests/param-sweep.spec.mjs` + Rust 单测。设置模型通道等 5 张表单卡补内边距（左边缘文字裁剪），卡内文本/图表/页签行统一内缩；全量深扫分母 57 路由（21 页+设置 12 分区+子页签）+21 页抽屉打开态（13 个打开）逐个截图排查。回归：`tests/deep-sweep.spec.mjs`。CI Rust clippy 文档注释位置修复（分页说明移至 `normalize_limit` 上方）。
+
+- **2026-12-31 · 默认回环发布**：compose 与 `.env.example` 默认把控制台发布在 `127.0.0.1` 而非 `0.0.0.0`，照抄部署不会默认暴露到局域网/公网；局域网/公网访问须显式设置 `PANGHU_BIND_HOST=0.0.0.0`（TLS 反向代理 + 防火墙/白名单 + 先改初始密码）。注释里的 MCP 端口即使控制台绑定放宽也保持回环。启动警告覆盖所有非回环暴露（HTTPS 包含在内，此前只警告明文 HTTP）；Compose 下宿主发布绑定经 `PANGHU_BIND_HOST` 传入，回环发布不会因容器内 `0.0.0.0` 监听误报。回归：Rust 单测 `exposure_warning_covers_https_and_published_bind`。
 
 ## 许可证
 

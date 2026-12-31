@@ -127,7 +127,7 @@ cargo build --release --manifest-path rust/Cargo.toml -p panghusec-server
 ./rust/target/release/panghusec-server --config config.yaml --http
 ```
 
-Note the defaults differ by entry point: `run.sh` and Docker (via `config.example.yaml`) enable HTTPS with a persistent self-signed certificate, but the bare binary defaults to plain HTTP unless you pass `--https`, set `PANGHU_HTTPS=true`, or enable `tls_enabled`/`tls_auto_self_sign` (or a certificate pair) in the config. Plain HTTP on a non-loopback address prints a startup warning because the admin password and session tokens would cross the network in clear text.
+Note the defaults differ by entry point: `run.sh` and Docker (via `config.example.yaml`) enable HTTPS with a persistent self-signed certificate, but the bare binary defaults to plain HTTP unless you pass `--https`, set `PANGHU_HTTPS=true`, or enable `tls_enabled`/`tls_auto_self_sign` (or a certificate pair) in the config. Serving on a non-loopback address prints a startup warning (HTTPS included); with plain HTTP the admin password and session tokens would also cross the network in clear text.
 
 Frontend rebuild:
 
@@ -162,6 +162,8 @@ install trusted plugins; to disable, delete the socket line from
 `docker-compose.yml` and recreate (`docker compose up -d`).
 
 The compose file defaults to the published `slim` image (`ghcr.io/yunper-wang/panghusec:slim`); `docker compose up -d --build` builds locally instead, and `PANGHU_DOCKER_TARGET=kali` selects the full-tooling local build (no prebuilt kali image is published yet). To use a different prebuilt image, set `PANGHU_IMAGE` in `.env` and run `docker compose pull && docker compose up -d`. Storage is bound automatically via Docker named volumes (no manual setup), with a 10GB soft quota configurable via `PANGHU_STORAGE_QUOTA_GB` (`0` = unlimited). Set `PANGHU_HTTP=true` when TLS is terminated by a reverse proxy.
+
+The console port is published on **127.0.0.1 only by default**, so copying the compose file onto a cloud host does not expose it to the LAN or the public internet. To expose it deliberately, set `PANGHU_BIND_HOST=0.0.0.0` in `.env` — then change the initial admin password first and put it behind a TLS reverse proxy with a firewall/allowlist (the default Docker socket mount is host-root equivalent). A non-loopback bind prints a startup warning, HTTPS included.
 
 ## Configuration
 
@@ -292,6 +294,8 @@ cargo test -p panghusec-server --test server_api native_rust_beacon_runs_real_en
 - **2026-12-30 · Clipping/overflow fixes + `/` skill invocation in chat**: fixed the chat session-filter selects clipping “全部项目/不归属项目” (stacked layout), the chat control bar squeezing its summary/“高级” button into vertical text (wrapping bar, non-shrinking items), and card toolbars sitting flush against card edges so edge controls looked cut off (30px inset, 16px on mobile). Chat now supports typing `/` in the composer to pick a skill from the skill library (keyboard ↑↓/Enter/Esc, selected skills shown as removable chips); sending carries `skills: [name]` and the backend validates each skill and injects its full SKILL.md instructions into the system prompt — unknown or disabled skills error explicitly instead of silently doing nothing. Regression: `tests/clip-overflow.spec.mjs`.
 
 - **2026-12-30 · Low-level bug sweep + Docker socket by default**: fixed the chat "unassigned project" filter sending `project_unassigned=1`, which 400'd the whole page (frontend now sends `true`; backend leniently parses boolean/integer query params `1/0/yes/no` and non-numeric filter values so one filter box cannot break a page; asset port/vulnerability-count filters only send digits). Compose mounts the Docker socket by default and the image bundles Docker CLI + Compose, so capability-market container plugins install one-click out of the box; plugin probe error codes and actionable Chinese guidance fixed. Regression: `tests/param-sweep.spec.mjs` + Rust unit test. Settings form cards (model channels etc.) gained padding (left-edge text clipping), in-card text/charts/tab rows inset uniformly; deep sweep denominator 57 routes (21 pages + 12 settings sections + sub-tabs) + drawer open states on 21 pages (13 opened), each screenshotted. Regression: `tests/deep-sweep.spec.mjs`. CI Rust clippy doc-comment placement fixed (pagination doc moved above `normalize_limit`).
+
+- **2026-12-31 · Loopback-only publish by default**: compose and `.env.example` now publish the console on `127.0.0.1` instead of `0.0.0.0`, so a copied deployment is not reachable from LAN/public networks out of the box; LAN/public access requires explicitly setting `PANGHU_BIND_HOST=0.0.0.0` (TLS reverse proxy + firewall/allowlist + changed initial password). The commented MCP port stays loopback-only even when the console bind is widened. Startup now warns on any non-loopback exposure, HTTPS included (previously plain HTTP only); under Compose the host publish bind is passed through as `PANGHU_BIND_HOST` so a loopback publish does not false-alarm on the in-container `0.0.0.0` listen address. Regression: Rust unit test `exposure_warning_covers_https_and_published_bind`.
 
 ## License
 

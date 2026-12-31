@@ -100,7 +100,7 @@ add a `docker-compose.override.yml` remapping the mounts back to bind mounts
 
 ### Operations
 
-- Terminate TLS at a reverse proxy: set `PANGHU_BIND_HOST=127.0.0.1` and `PANGHU_HTTP=true`.
+- The console port is published on `127.0.0.1` only by default. Terminate TLS at a reverse proxy: keep `PANGHU_BIND_HOST=127.0.0.1` (the default) and set `PANGHU_HTTP=true`. To expose the console on LAN/public networks deliberately, set `PANGHU_BIND_HOST=0.0.0.0` — change the initial admin password first and add a firewall/allowlist; a non-loopback bind prints a startup warning (HTTPS included).
 - Reach a host model: use `http://host.docker.internal:11434/v1`.
 - Reset admin password:
 

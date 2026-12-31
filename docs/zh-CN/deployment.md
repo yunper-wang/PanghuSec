@@ -109,7 +109,7 @@ services:
 
 ### 容器运维
 
-- 反向代理终结 TLS：设置 `PANGHU_BIND_HOST=127.0.0.1` 与 `PANGHU_HTTP=true`。
+- 控制台端口默认只发布在 `127.0.0.1`。反向代理终结 TLS：保持 `PANGHU_BIND_HOST=127.0.0.1`（默认值）并设置 `PANGHU_HTTP=true`。确需把控制台暴露到局域网/公网时显式设置 `PANGHU_BIND_HOST=0.0.0.0`——先改初始管理员密码并加防火墙/白名单；非回环绑定启动时会打印警告（HTTPS 包含在内）。
 - 访问宿主机模型：使用 `http://host.docker.internal:11434/v1` 等地址。
 - 重置管理员密码：
 
