@@ -1,0 +1,146 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif">
+<rect width="1440" height="900" fill="#f7f9fc"/>
+<rect width="1440" height="64" fill="#ffffff"/><line x1="0" y1="64" x2="1440" y2="64" stroke="#e3e9f2"/>
+<circle cx="42" cy="32" r="17" fill="none" stroke="#0b2a4a" stroke-width="2.7"/><line x1="42.0" y1="15.0" x2="48.9" y2="29.8" stroke="#175cd3" stroke-width="2.7" stroke-linecap="round"/><line x1="56.7" y1="23.5" x2="47.4" y2="36.8" stroke="#175cd3" stroke-width="2.7" stroke-linecap="round"/><line x1="56.7" y1="40.5" x2="40.5" y2="39.1" stroke="#175cd3" stroke-width="2.7" stroke-linecap="round"/><line x1="42.0" y1="49.0" x2="35.1" y2="34.2" stroke="#175cd3" stroke-width="2.7" stroke-linecap="round"/><line x1="27.3" y1="40.5" x2="36.6" y2="27.2" stroke="#175cd3" stroke-width="2.7" stroke-linecap="round"/><line x1="27.3" y1="23.5" x2="43.5" y2="24.9" stroke="#175cd3" stroke-width="2.7" stroke-linecap="round"/><circle cx="42" cy="32" r="3.3" fill="#0e9384"/>
+<text x="70" y="40" font-size="21" font-weight="800" fill="#101828" text-anchor="start">Panghu</text><text x="148" y="40" font-size="21" font-weight="600" fill="#98a2b3" text-anchor="start">Sec</text>
+<rect x="205" y="13" width="480" height="38" rx="12" fill="#f7f9fc" stroke="#e3e9f2"/>
+<text x="232" y="38" font-size="15" font-weight="400" fill="#98a2b3" text-anchor="start">⌕  搜索页面与动作</text>
+<rect x="612" y="21" width="56" height="22" rx="6" fill="#eaeef4"/><text x="640" y="37" font-size="12" font-weight="400" fill="#667085" text-anchor="middle">Ctrl K</text>
+<rect x="1052" y="12" width="132" height="40" rx="12" fill="#101828"/><text x="1118" y="38" font-size="16" font-weight="700" fill="#ffffff" text-anchor="middle">+  新建作业</text>
+<text x="1218" y="40" font-size="19" font-weight="400" fill="#667085" text-anchor="middle">☀</text>
+<text x="1272" y="40" font-size="16" font-weight="400" fill="#101828" text-anchor="middle">🔔</text><circle cx="1286" cy="22" r="9" fill="#d92d20"/><text x="1286" y="27" font-size="11" font-weight="700" fill="#fff" text-anchor="middle">2</text>
+<circle cx="1340" cy="32" r="17" fill="#0e7490"/><text x="1340" y="38" font-size="14" font-weight="700" fill="#fff" text-anchor="middle">示</text>
+<text x="1366" y="38" font-size="15" font-weight="600" fill="#101828" text-anchor="start">示例用户</text>
+<rect x="0" y="64" width="84" height="836" fill="#ffffff"/><line x1="84" y1="64" x2="84" y2="900" stroke="#e3e9f2"/>
+<rect x="10" y="64" width="64" height="62" rx="14" fill="#eaf1fe"/>
+<text x="42" y="92" font-size="21" font-weight="400" fill="#175cd3" text-anchor="middle">▦</text>
+<text x="42" y="116" font-size="13" font-weight="700" fill="#175cd3" text-anchor="middle">总览</text>
+<text x="42" y="178" font-size="21" font-weight="400" fill="#667085" text-anchor="middle">💬</text>
+<text x="42" y="202" font-size="13" font-weight="500" fill="#667085" text-anchor="middle">对话</text>
+<text x="42" y="264" font-size="21" font-weight="400" fill="#667085" text-anchor="middle">◎</text>
+<text x="42" y="288" font-size="13" font-weight="500" fill="#667085" text-anchor="middle">测评</text>
+<circle cx="64" cy="240" r="10" fill="#eaeef4"/><text x="64" y="244" font-size="11" font-weight="700" fill="#667085" text-anchor="middle">3</text>
+<text x="42" y="350" font-size="21" font-weight="400" fill="#667085" text-anchor="middle">⬡</text>
+<text x="42" y="374" font-size="13" font-weight="500" fill="#667085" text-anchor="middle">资产</text>
+<text x="42" y="436" font-size="21" font-weight="400" fill="#667085" text-anchor="middle">⚠</text>
+<text x="42" y="460" font-size="13" font-weight="500" fill="#667085" text-anchor="middle">漏洞</text>
+<text x="42" y="522" font-size="21" font-weight="400" fill="#667085" text-anchor="middle">☰</text>
+<text x="42" y="546" font-size="13" font-weight="500" fill="#667085" text-anchor="middle">任务</text>
+<circle cx="64" cy="498" r="10" fill="#eaeef4"/><text x="64" y="502" font-size="11" font-weight="700" fill="#667085" text-anchor="middle">3</text>
+<text x="42" y="608" font-size="21" font-weight="400" fill="#667085" text-anchor="middle">⑂</text>
+<text x="42" y="632" font-size="13" font-weight="500" fill="#667085" text-anchor="middle">工作流</text>
+<line x1="22" y1="686" x2="62" y2="686" stroke="#e3e9f2"/>
+<text x="42" y="708" font-size="21" font-weight="400" fill="#667085" text-anchor="middle">☆</text>
+<text x="42" y="732" font-size="13" font-weight="500" fill="#667085" text-anchor="middle">能力</text>
+<circle cx="64" cy="684" r="10" fill="#eaeef4"/><text x="64" y="688" font-size="11" font-weight="700" fill="#667085" text-anchor="middle">6</text>
+<text x="42" y="794" font-size="21" font-weight="400" fill="#667085" text-anchor="middle">⚙</text>
+<text x="42" y="818" font-size="13" font-weight="500" fill="#667085" text-anchor="middle">设置</text>
+<circle cx="64" cy="770" r="10" fill="#eaeef4"/><text x="64" y="774" font-size="11" font-weight="700" fill="#667085" text-anchor="middle">4</text>
+<text x="118" y="112" font-size="32" font-weight="800" fill="#101828" text-anchor="start">态势总览</text>
+<text x="118" y="140" font-size="15" font-weight="400" fill="#667085" text-anchor="start">1 个未修复漏洞，其中 0 个严重 · 4 类事项待处置</text>
+<circle cx="124" cy="160" r="5" fill="#0e9384"/><text x="138" y="166" font-size="13" font-weight="400" fill="#667085" text-anchor="start">最近更新 · 自动刷新已开启（每 60 秒）</text>
+<rect x="1136" y="92" width="268" height="46" rx="14" fill="#ffffff" stroke="#e3e9f2"/>
+<rect x="1150" y="104" width="42" height="22" rx="11" fill="#0e9384"/><circle cx="1181" cy="115" r="8" fill="#fff"/>
+<text x="1202" y="121" font-size="14" font-weight="400" fill="#101828" text-anchor="start">60 秒自动刷新</text>
+<rect x="1318" y="100" width="72" height="30" rx="9" fill="#f7f9fc" stroke="#e3e9f2"/><text x="1354" y="121" font-size="13" font-weight="400" fill="#101828" text-anchor="middle">↻ 刷新</text>
+<rect x="118" y="192" width="304" height="168" rx="18" fill="#ffffff" stroke="#e3e9f2"/>
+<text x="142" y="232" font-size="15" font-weight="600" fill="#667085" text-anchor="start">未修复漏洞</text>
+<text x="142" y="306" font-size="52" font-weight="800" fill="#101828" text-anchor="start">1</text>
+<text x="142" y="336" font-size="13" font-weight="400" fill="#667085" text-anchor="start">待验证 1 个 · 总数 1</text>
+<circle cx="362" cy="282" r="30" fill="none" stroke="#eaeef4" stroke-width="7"/><circle cx="362" cy="282" r="30" fill="none" stroke="#dc6803" stroke-width="7" stroke-linecap="round" stroke-dasharray="160.2 188.5" transform="rotate(-90 362 282)"/><text x="362" y="287" text-anchor="middle" font-size="15" font-weight="700" fill="#101828">1</text>
+<text x="362" y="336" font-size="12" font-weight="400" fill="#667085" text-anchor="middle">严重 0 · 高 1 · 中 0 · 低 0</text>
+<rect x="442" y="192" width="304" height="168" rx="18" fill="#ffffff" stroke="#e3e9f2"/>
+<text x="466" y="232" font-size="15" font-weight="600" fill="#667085" text-anchor="start">活跃事件</text>
+<text x="466" y="306" font-size="52" font-weight="800" fill="#101828" text-anchor="start">1</text>
+<text x="466" y="336" font-size="13" font-weight="400" fill="#667085" text-anchor="start">运行中任务 · 批量队列 1 个</text>
+<circle cx="638" cy="258" r="6" fill="#175cd3"/>
+<circle cx="656" cy="258" r="6" fill="#eaeef4"/>
+<circle cx="674" cy="258" r="6" fill="#eaeef4"/>
+<circle cx="692" cy="258" r="6" fill="#eaeef4"/>
+<circle cx="710" cy="258" r="6" fill="#eaeef4"/>
+<circle cx="728" cy="258" r="6" fill="#eaeef4"/>
+<circle cx="638" cy="276" r="6" fill="#eaeef4"/>
+<circle cx="656" cy="276" r="6" fill="#eaeef4"/>
+<circle cx="674" cy="276" r="6" fill="#eaeef4"/>
+<circle cx="692" cy="276" r="6" fill="#eaeef4"/>
+<circle cx="710" cy="276" r="6" fill="#eaeef4"/>
+<circle cx="728" cy="276" r="6" fill="#eaeef4"/>
+<circle cx="638" cy="294" r="6" fill="#eaeef4"/>
+<circle cx="656" cy="294" r="6" fill="#eaeef4"/>
+<circle cx="674" cy="294" r="6" fill="#eaeef4"/>
+<circle cx="692" cy="294" r="6" fill="#eaeef4"/>
+<circle cx="710" cy="294" r="6" fill="#eaeef4"/>
+<circle cx="728" cy="294" r="6" fill="#eaeef4"/>
+<text x="686" y="336" font-size="12" font-weight="400" fill="#667085" text-anchor="middle">待审批 1 条</text>
+<rect x="766" y="192" width="304" height="168" rx="18" fill="#ffffff" stroke="#e3e9f2"/>
+<text x="790" y="232" font-size="15" font-weight="600" fill="#667085" text-anchor="start">受管资产</text>
+<text x="790" y="306" font-size="52" font-weight="800" fill="#101828" text-anchor="start">1</text>
+<text x="790" y="336" font-size="13" font-weight="400" fill="#667085" text-anchor="start">近 30 天发现 1 个</text>
+<circle cx="1010" cy="282" r="30" fill="none" stroke="#eaeef4" stroke-width="7"/><circle cx="1010" cy="282" r="30" fill="none" stroke="#0e9384" stroke-width="7" stroke-linecap="round" stroke-dasharray="188.5 188.5" transform="rotate(-90 1010 282)"/>
+<text x="1010" y="288" font-size="13" font-weight="800" fill="#101828" text-anchor="middle">100%</text>
+<text x="1010" y="336" font-size="12" font-weight="400" fill="#667085" text-anchor="middle">覆盖率 100.0%</text>
+<rect x="1090" y="192" width="304" height="168" rx="18" fill="#ffffff" stroke="#e3e9f2"/>
+<text x="1114" y="232" font-size="15" font-weight="600" fill="#667085" text-anchor="start">平均修复 MTTR</text>
+<text x="1114" y="306" font-size="52" font-weight="800" fill="#101828" text-anchor="start">—</text>
+<text x="1114" y="336" font-size="13" font-weight="400" fill="#667085" text-anchor="start">已修复 0 个</text>
+<circle cx="1334" cy="282" r="30" fill="none" stroke="#eaeef4" stroke-width="7"/><circle cx="1334" cy="282" r="30" fill="none" stroke="#98a2b3" stroke-width="7" stroke-linecap="round" stroke-dasharray="160.2 188.5" transform="rotate(-90 1334 282)"/><text x="1334" y="287" text-anchor="middle" font-size="15" font-weight="700" fill="#101828">—</text>
+<text x="1334" y="336" font-size="12" font-weight="400" fill="#667085" text-anchor="middle">暂无数据</text>
+<rect x="118" y="384" width="836" height="252" rx="18" fill="#ffffff" stroke="#e3e9f2"/>
+<text x="142" y="426" font-size="19" font-weight="800" fill="#101828" text-anchor="start">安全态势与事件趋势</text>
+<rect x="796" y="402" width="134" height="30" rx="15" fill="#eef4ff"/><text x="863" y="423" font-size="13" font-weight="700" fill="#0e9384" text-anchor="middle">已处置率 0%</text>
+<text x="142" y="456" font-size="13" font-weight="700" fill="#667085" text-anchor="start">安全评分 SECURE SCORE</text>
+<text x="142" y="516" font-size="54" font-weight="800" fill="#101828" text-anchor="start">0</text><text x="182" y="516" font-size="20" font-weight="400" fill="#667085" text-anchor="start">/ 100</text>
+<text x="142" y="544" font-size="13" font-weight="400" fill="#667085" text-anchor="start">非待处理 0 / 总数 1</text>
+<circle cx="168" cy="586" r="20" fill="none" stroke="#eaeef4" stroke-width="7"/><circle cx="168" cy="586" r="20" fill="none" stroke="#98a2b3" stroke-width="7" stroke-linecap="round" stroke-dasharray="0.0 125.7" transform="rotate(-90 168 586)"/>
+<text x="168" y="592" font-size="13" font-weight="700" fill="#101828" text-anchor="middle">—</text>
+<text x="168" y="624" font-size="12" font-weight="400" fill="#667085" text-anchor="middle">严重</text>
+<circle cx="230" cy="586" r="20" fill="none" stroke="#eaeef4" stroke-width="7"/><circle cx="230" cy="586" r="20" fill="none" stroke="#dc6803" stroke-width="7" stroke-linecap="round" stroke-dasharray="15.1 125.7" transform="rotate(-90 230 586)"/>
+<text x="230" y="592" font-size="13" font-weight="700" fill="#101828" text-anchor="middle">0</text>
+<text x="230" y="624" font-size="12" font-weight="400" fill="#667085" text-anchor="middle">高危</text>
+<circle cx="292" cy="586" r="20" fill="none" stroke="#eaeef4" stroke-width="7"/><circle cx="292" cy="586" r="20" fill="none" stroke="#98a2b3" stroke-width="7" stroke-linecap="round" stroke-dasharray="0.0 125.7" transform="rotate(-90 292 586)"/>
+<text x="292" y="592" font-size="13" font-weight="700" fill="#101828" text-anchor="middle">—</text>
+<text x="292" y="624" font-size="12" font-weight="400" fill="#667085" text-anchor="middle">中危</text>
+<circle cx="354" cy="586" r="20" fill="none" stroke="#eaeef4" stroke-width="7"/><circle cx="354" cy="586" r="20" fill="none" stroke="#98a2b3" stroke-width="7" stroke-linecap="round" stroke-dasharray="0.0 125.7" transform="rotate(-90 354 586)"/>
+<text x="354" y="592" font-size="13" font-weight="700" fill="#101828" text-anchor="middle">—</text>
+<text x="354" y="624" font-size="12" font-weight="400" fill="#667085" text-anchor="middle">低危</text>
+<line x1="430" y1="452" x2="430" y2="612" stroke="#e3e9f2"/>
+<text x="458" y="456" font-size="15" font-weight="700" fill="#101828" text-anchor="start">近 7 天 Token 日历热力</text>
+<rect x="458" y="476" width="222" height="104" rx="10" fill="#144a8a"/>
+<rect x="688" y="476" width="222" height="104" rx="10" fill="#175cd3"/>
+<text x="569" y="534" font-size="14" font-weight="400" fill="#ffffff" text-anchor="middle">60,000</text><text x="799" y="534" font-size="14" font-weight="400" fill="#ffffff" text-anchor="middle">63,456</text>
+<text x="684" y="612" font-size="13" font-weight="400" fill="#667085" text-anchor="middle">7 天 Token 123,456 · 模型调用 42 次</text>
+<rect x="978" y="384" width="426" height="252" rx="18" fill="#ffffff" stroke="#e3e9f2"/>
+<text x="1002" y="426" font-size="19" font-weight="800" fill="#101828" text-anchor="start">优先处置队列</text>
+<rect x="1276" y="402" width="104" height="30" rx="15" fill="#fef3f2"/><text x="1328" y="423" font-size="13" font-weight="700" fill="#b42318" text-anchor="middle">待处理 4 类</text>
+<rect x="1002" y="452" width="36" height="36" rx="10" fill="#fef3f2"/><text x="1020" y="476" font-size="14" font-weight="800" fill="#b42318" text-anchor="middle">高</text>
+<text x="1052" y="470" font-size="16" font-weight="700" fill="#101828" text-anchor="start">待处理高危漏洞</text>
+<text x="1052" y="494" font-size="12" font-weight="400" fill="#667085" text-anchor="start">状态为待处理的高危漏洞</text>
+<text x="1308" y="476" font-size="18" font-weight="800" fill="#b42318" text-anchor="end">1</text>
+<text x="1380" y="476" font-size="13" font-weight="700" fill="#175cd3" text-anchor="end">去处理 →</text>
+<rect x="1002" y="498" width="36" height="36" rx="10" fill="#fef3f2"/><text x="1020" y="522" font-size="14" font-weight="800" fill="#b42318" text-anchor="middle">验</text>
+<text x="1052" y="516" font-size="16" font-weight="700" fill="#101828" text-anchor="start">待验证漏洞</text>
+<text x="1052" y="540" font-size="12" font-weight="400" fill="#667085" text-anchor="start">尚未复现确认，点击进入漏洞页</text>
+<text x="1308" y="522" font-size="18" font-weight="800" fill="#b42318" text-anchor="end">1</text>
+<text x="1380" y="522" font-size="13" font-weight="700" fill="#175cd3" text-anchor="end">去处理 →</text>
+<rect x="1002" y="544" width="36" height="36" rx="10" fill="#fef3f2"/><text x="1020" y="568" font-size="14" font-weight="800" fill="#b42318" text-anchor="middle">审</text>
+<text x="1052" y="562" font-size="16" font-weight="700" fill="#101828" text-anchor="start">人工审核待审批</text>
+<text x="1052" y="586" font-size="12" font-weight="400" fill="#667085" text-anchor="start">工具调用等待人工决定</text>
+<text x="1308" y="568" font-size="18" font-weight="800" fill="#b42318" text-anchor="end">1</text>
+<text x="1380" y="568" font-size="13" font-weight="700" fill="#175cd3" text-anchor="end">去处理 →</text>
+<rect x="1002" y="590" width="36" height="36" rx="10" fill="#fef3f2"/><text x="1020" y="614" font-size="14" font-weight="800" fill="#b42318" text-anchor="middle">失</text>
+<text x="1052" y="608" font-size="16" font-weight="700" fill="#101828" text-anchor="start">工具调用失败</text>
+<text x="1052" y="632" font-size="12" font-weight="400" fill="#667085" text-anchor="start">点击查看工具调用监控</text>
+<text x="1308" y="614" font-size="18" font-weight="800" fill="#b42318" text-anchor="end">12</text>
+<text x="1380" y="614" font-size="13" font-weight="700" fill="#175cd3" text-anchor="end">去处理 →</text>
+<rect x="118" y="660" width="836" height="196" rx="18" fill="#ffffff" stroke="#e3e9f2"/>
+<text x="142" y="702" font-size="19" font-weight="800" fill="#101828" text-anchor="start">攻击路径 Attack Path</text>
+<rect x="800" y="678" width="130" height="30" rx="15" fill="#eef4ff"/><text x="865" y="699" font-size="13" font-weight="400" fill="#667085" text-anchor="middle">无数据接口</text>
+<rect x="142" y="724" width="788" height="108" rx="14" fill="none" stroke="#e3e9f2" stroke-dasharray="6 6"/>
+<text x="536" y="772" font-size="17" font-weight="700" fill="#101828" text-anchor="middle">暂无攻击路径数据</text>
+<text x="536" y="800" font-size="13" font-weight="400" fill="#667085" text-anchor="middle">当前接口未提供攻击路径 / 毒性组合数据，无法绘制真实路径</text>
+<rect x="978" y="660" width="426" height="196" rx="18" fill="#ffffff" stroke="#e3e9f2"/>
+<text x="1002" y="702" font-size="19" font-weight="800" fill="#101828" text-anchor="start">MITRE ATT&amp;CK 战术分布</text>
+<rect x="1002" y="724" width="378" height="108" rx="14" fill="none" stroke="#e3e9f2" stroke-dasharray="6 6"/>
+<text x="1191" y="772" font-size="17" font-weight="700" fill="#101828" text-anchor="middle">暂无 MITRE 战术数据</text>
+<text x="1191" y="800" font-size="13" font-weight="400" fill="#667085" text-anchor="middle">接入后将在此展示各战术检测次数</text>
+</svg>

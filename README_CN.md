@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="images/logo.png" alt="PanghuSec" width="144">
+  <img src="images/logo.svg" alt="PanghuSec" width="120">
   <h1>PanghuSec · 胖虎安全</h1>
   <p><strong>自托管的 Rust 安全 Agent 平台：让 AI 智能体在可核查、可治理的边界内完成安全作业。</strong></p>
   <p>
@@ -18,7 +18,7 @@ PanghuSec（胖虎安全）把交互式安全对话、目标驱动的深度测�
 
 | 系统仪表盘 | 系统仪表盘（深色） |
 | :---: | :---: |
-| ![系统仪表盘](images/dashboard.png) | ![系统仪表盘（深色）](images/dark.png) |
+| ![系统仪表盘](images/dashboard.svg) | ![系统仪表盘（深色）](images/dark.svg) |
 
 ## 快速开始（Docker，推荐）
 
