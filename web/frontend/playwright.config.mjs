@@ -9,8 +9,12 @@ export default defineConfig({
   // macOS AppleDouble sidecars (._*.spec.mjs) are binary metadata, not tests.
   testIgnore: '**/._*',
   outputDir: fileURLToPath(new URL('./test-results', import.meta.url)),
-  fullyParallel: false,
-  workers: 1,
+  // CI shards the suite across parallel jobs; fullyParallel + two workers
+  // per shard also split single-file suites (e.g. overlap-sweep's 105
+  // tests) that would otherwise serialise a whole shard. Tests use
+  // isolated contexts and unique screenshot/report names. Local serial.
+  fullyParallel: Boolean(process.env.CI),
+  workers: process.env.CI ? 2 : 1,
   retries: 0,
   forbidOnly: Boolean(process.env.CI),
   timeout: 45_000,

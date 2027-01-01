@@ -287,8 +287,13 @@ cargo test -p panghusec-server --test server_api native_rust_beacon_runs_real_en
 - **2026-12-30 · 裁剪溢出再修 + 对话框 `/` 调用技能**：修复对话会话筛选下拉裁剪「全部项目/不归属项目」（改堆叠布局）、对话控制条把摘要/「高级」按钮挤成竖排文字（控制条可换行、子项不收缩）、卡内工具栏贴卡片左右边缘导致边缘控件像被切掉（统一内缩 30px，移动 16px）。对话框输入 `/` 可从技能库选择技能（↑↓/Enter/Esc 键盘操作，已选技能以可移除 chip 显示）；发送携带 `skills: [name]`，后端校验技能存在后把完整 SKILL.md 指令注入系统提示词，未知/禁用技能明确报错、不静默失效。回归：`tests/clip-overflow.spec.mjs`。
 
 - **2026-12-30 · 低级 BUG 全量摸排 + Docker socket 默认挂载**：修复对话筛选「未归属项目」传 `project_unassigned=1` 导致整页「请求参数格式不正确」（前端改传 `true`，后端布尔/整数查询参数宽容解析 `1/0/yes/no` 与非数字筛选值，单个筛选框不再打挂整页；资产端口/漏洞数筛选非数字不发送）。compose 默认挂载 Docker socket、镜像内置 Docker CLI + Compose 插件，能力市场容器插件一键安装开箱可用；插件探针错误码与中文一步到位提示修复。回归：`tests/param-sweep.spec.mjs` + Rust 单测。设置模型通道等 5 张表单卡补内边距（左边缘文字裁剪），卡内文本/图表/页签行统一内缩；全量深扫分母 57 路由（21 页+设置 12 分区+子页签）+21 页抽屉打开态（13 个打开）逐个截图排查。回归：`tests/deep-sweep.spec.mjs`。CI Rust clippy 文档注释位置修复（分页说明移至 `normalize_limit` 上方）。
+- **2026-12-31 · 总览 KPI 卡片裁剪 + 卡片裁剪全量复核**：总览 KPI 环图与说明横排约 148px、宽于卡片内容区，未修复漏洞/受管资产/MTTR 的环图与文字被卡片右边缘切掉。现改为环图在上、说明在下居中，微图区按内容自适应、大数字区可收缩，任何宽度都不越卡边；活跃事件点阵同步收紧。上一轮深扫只查 `.card` 且把已越出卡边的元素排除在外（`.ph-kpi` 不是 `.card`），所以漏检——新增 `tests/card-clip-sweep.spec.mjs` 对全部卡片类容器（`.card/.ph-kpi/.ph-panel/.hitl-card/.pgb-flex-card/.settings-nav-card`）做 57 路由 × 1440/1024/390 越卡边/文本裁剪审计，另加 KPI 专项 1440/1280/1024/390 检查；复核同时查出并修复项目页「最近事实」行移动端溢出卡片（固定 260px+110px flex 改为可收缩）。功能、API、路由不变。
 
 - **2026-12-31 · 默认回环发布**：compose 与 `.env.example` 默认把控制台发布在 `127.0.0.1` 而非 `0.0.0.0`，照抄部署不会默认暴露到局域网/公网；局域网/公网访问须显式设置 `PANGHU_BIND_HOST=0.0.0.0`（TLS 反向代理 + 防火墙/白名单 + 先改初始密码）。注释里的 MCP 端口即使控制台绑定放宽也保持回环。启动警告覆盖所有非回环暴露（HTTPS 包含在内，此前只警告明文 HTTP）；Compose 下宿主发布绑定经 `PANGHU_BIND_HOST` 传入，回环发布不会因容器内 `0.0.0.0` 监听误报。回归：Rust 单测 `exposure_warning_covers_https_and_published_bind`。另修复 ARTEX 插件在 arm64 Mac 安装报 `plugin_artifact_unavailable`：内置清单升 ARTEX 0.7.2（amd64+arm64 双架构镜像）、PostgreSQL 镜像摘要锁定；镜像摘要解析校验索引含 linux/<宿主架构> 清单，注册表 HTTP API 不可达（TLS/代理）时回退宿主 Docker CLI（`docker manifest inspect`）解析，不再把注册表故障误报成架构不适配；错误文案同步修正。回归：Rust 单测 `index_and_docker_manifest_arch_selection`。
+
+- **2026-12-31 · 导航乙版拆筐（能力瘦身）**：「能力」只保留 6 核心（能力平台/MCP/知识/技能/智能体/角色管理，徽标 10→6）；原「更多作业」4 页按同类归位——项目管理、文件管理归入「任务」二级栏（任务管理/项目管理/文件管理，共 3 项），WebShell 管理、C2 归入「测评」二级栏（深度测评/WebShell 管理/C2，共 3 项）。左轨仍 9 项，二级栏沿用在流展开+计数样式，移动抽屉与命令面板不变。功能、API、路由不变。回归：`tests/v24-rail.spec.mjs` + `tests/overlay-fix.spec.mjs`。
+
+- **2026-12-31 · 前端 CI 超时修复**：400+ 浏览器回归测试此前在 15 分钟的 Frontend build 任务里单 worker 串行运行并超时。现 workflow 把构建/bundle/单测与浏览器套件拆开，浏览器套件分 4 个并行 job 分片、每片 2 个 worker，缓存 npm 与 Playwright 浏览器，同 ref 新推送自动取消旧运行，每片预算 20 分钟。每次 push/PR 仍全量跑全部测试；功能、API、路由不变。
 
 ## 许可证
 

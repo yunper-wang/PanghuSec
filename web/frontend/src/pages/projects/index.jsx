@@ -334,14 +334,14 @@ function ProjectList({ patch }) {
                 borderBottom: i < recentFacts.length - 1 ? '1px solid var(--hairline-2)' : 'none'
               }}>
                 <span className="mono small ellipsis"
-                  style={{ flex: '0 0 260px', minWidth: 0 }} title={fact.fact_key}>
+                  style={{ flex: '0 1 260px', minWidth: 0 }} title={fact.fact_key}>
                   {fact.fact_key || '—'}
                 </span>
                 <span className="muted small ellipsis"
                   style={{ flex: 1, minWidth: 0 }} title={fact.summary}>
                   {fact.summary || '—'}
                 </span>
-                <span className="faint small" style={{ flex: '0 0 110px', textAlign: 'right' }}
+                <span className="faint small ellipsis" style={{ flex: '0 1 110px', minWidth: 0, textAlign: 'right' }}
                   title={formatTime(fact.updated_at, { seconds: true })}>
                   {formatRelative(fact.updated_at)}
                 </span>

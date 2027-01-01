@@ -18,7 +18,7 @@ const PALETTE_KEY_LABEL = IS_MAC ? '⌘K' : 'Ctrl K';
 /**
  * 导航信息架构（v24 小样）：左侧轨只有 9 项主导航
  * （总览/对话/测评/资产/漏洞/任务/工作流 + 分隔线 + 能力/设置），
- * 其后 spacer 撑满；其余 14 页收纳进「能力 / 设置」二级飞出面板，
+ * 其后 spacer 撑满；其余 16 页收纳进测评/任务/能力/设置二级栏，
  * 21 页入口一个不丢。NAV_IA 仍是全集单一数据源（命令面板与移动
  * 抽屉列全部 21 页全名）；路径与权限守卫以 router 注册表为准。
  */
@@ -54,24 +54,27 @@ const NAV_IA = [
 const IA_PAGE_MAP = new Map(NAV_IA.flatMap(g => g.pages.map(pg => [pg.id, { ...pg, groupId: g.id }])));
 
 /**
- * v24 左侧轨 9 项（顺序/标签/图标逐项对小样）：
- * 前 7 项直达页面；「能力 / 设置」为二级入口，展开飞出面板收纳
- * 其余页面（sections 内为 page id，图标/全名取 NAV_IA + router）。
- * 能力 = 能力平台 6 页 + 更多作业 4 页；设置 = 系统 3 页 + 安全防护。
- * 7 + 10 + 4 = 21 页全覆盖。当前页在二级里时父项高亮。
+ * v24 左侧轨 9 项（顺序/标签/图标逐项对小样）+ 导航乙版拆筐：
+ * 总览/对话/资产/漏洞/工作流直达；测评/任务/能力/设置为二级入口，
+ * 展开在流二级栏收纳其余页面（sections 内为 page id，图标/全名取
+ * NAV_IA + router）。能力只保留 6 核心（能力平台/MCP/知识/技能/
+ * 智能体/角色）；原「更多作业」4 页按同类归位：项目/文件归任务，
+ * WebShell/C2 归测评。5 直达 + 3 + 3 + 6 + 4 = 21 页全覆盖。
+ * 当前页在二级里时父项高亮。
  */
 const RAIL_ITEMS = [
   { id: 'dashboard', label: '总览', icon: 'grid', pageId: 'dashboard' },
   { id: 'chat', label: '对话', icon: 'chat', pageId: 'chat' },
-  { id: 'deep-assessments', label: '测评', icon: 'target', pageId: 'deep-assessments' },
+  { id: 'assess-group', label: '测评', icon: 'target', sections: [
+    { label: '测评与控制', pages: ['deep-assessments', 'webshell', 'c2'] } ] },
   { id: 'assets', label: '资产', icon: 'box', pageId: 'assets' },
   { id: 'vulnerabilities', label: '漏洞', icon: 'alert', pageId: 'vulnerabilities' },
-  { id: 'tasks', label: '任务', icon: 'list', pageId: 'tasks' },
+  { id: 'tasks-group', label: '任务', icon: 'list', sections: [
+    { label: '任务与文件', pages: ['tasks', 'projects', 'chat-files'] } ] },
   { id: 'workflows', label: '工作流', icon: 'flow', pageId: 'workflows' },
   { sep: true },
   { id: 'capability', label: '能力', icon: 'star', sections: [
-    { label: '能力与工具', pages: ['plugin-hub', 'mcp', 'knowledge', 'skills', 'agents', 'roles-management'] },
-    { label: '更多作业', pages: ['projects', 'webshell', 'c2', 'chat-files'] } ] },
+    { label: '能力与工具', pages: ['plugin-hub', 'mcp', 'knowledge', 'skills', 'agents', 'roles-management'] } ] },
   { id: 'settings-group', label: '设置', icon: 'gear', sections: [
     { label: '系统', pages: ['settings', 'platform-rbac', 'api-docs'] },
     { label: '防护', pages: ['security'] } ] }
@@ -498,7 +501,7 @@ function isTypingTarget(target) {
  * 应用外壳（v24 小样）：全宽顶栏 60px（左 DF-1 Logo + PanghuSec 字标、
  * 搜索胶囊居左 480px、右新建作业黑按钮 + 主题/通知/头像）横贯全屏；
  * 其下 shell flex：80px 图标轨（v24 精确规格：9 项主导航 + 单条
- * 分隔线 + spacer，其余 14 页在能力/设置二级飞出面板）+ 主内容
+ * 分隔线 + spacer，其余 16 页在测评/任务/能力/设置二级栏）+ 主内容
  * （padding 12px 32px、max-width 1560 居中）。
  * 移动端抽屉列全部 21 页全名。页面标题由各页 PageHeader 承担。
  */
@@ -506,7 +509,7 @@ export default function AppLayout({ pageId, children }) {
   const { hasAnyPermission } = useAuth();
   const { setPreference } = useTheme();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [secondary, setSecondary] = useState(null); // 'capability' | 'settings-group' | null（在流二级栏，非浮层）
+  const [secondary, setSecondary] = useState(null); // 二级入口 id | null（在流二级栏，非浮层）
   const secondaryRef = useRef(null);
   const secondaryBtnRefs = useRef({});
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -702,7 +705,7 @@ export default function AppLayout({ pageId, children }) {
 
       <div className="shell-body">
         {/* 80px 图标轨（v24 小样）：9 项主导航 + 分隔线 + spacer；
-            能力/设置展开二级飞出收纳其余 14 页；移动端抽屉列全部 21 页 */}
+            测评/任务/能力/设置展开二级栏收纳其余 16 页；移动端抽屉列全部 21 页 */}
         <aside id="app-sidebar" aria-label="主导航"
           className={`sidebar ph24-rail${mobileOpen ? ' open' : ''}`}>
           <div className="rail-head">
