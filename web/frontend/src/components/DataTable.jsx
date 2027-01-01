@@ -24,8 +24,9 @@ import { Icon } from './icons.jsx';
  * - bulkActions=[{label,icon,danger,disabled,onClick(selectedIds,selectedRows)}]：
  *   有选中行时表格上方出现批量条（已选数 / 动作 / 清除）。selection.onClear
  *   或 selection.bulkBar=true 也可单独开启批量条。
- * - virtual='auto'|true|false（默认 auto）：无分页且 rows>virtualThreshold(200)
- *   时内部窗口化渲染（见下方性能说明）。density='comfortable'|'compact'
+ * - virtual='auto'|true|false（默认 auto）：rows>virtualThreshold(200) 且
+ *   超出当前分页页大小（或无分页）时内部窗口化渲染（见下方性能说明）。
+ *   正常分页（rows<=pageSize<=200）不受影响。density='comfortable'|'compact'
  *   受控密度 + onDensityChange；不传则读全局偏好。
  * - ariaLabel：表格无障碍名。emptyIcon：空态图标。
  *
@@ -33,7 +34,8 @@ import { Icon } from './icons.jsx';
  * col.hideable=false 不可隐藏；col.hidden 默认隐藏（无本地偏好时）；
  * col.title(row) 截断时的悬停全文；col.ellipsis 长文本截断 + title。
  *
- * 1000 行性能：分页模式只渲染一页；无分页 >200 行自动窗口化——滚动容器
+ * 1000 行性能：正常分页只渲染一页；实际行数 >200 且超出页大小时自动
+ * 窗口化（接口一次回大批行 / 页大小调大都不全渲染）——滚动容器
  * 定高，依据 scrollTop + 实测行高只渲染可视区 ±8 行，上下用 spacer 行撑高，
  * DOM 行数恒定 ~30，滚动不卡；虚拟模式下单元格单行截断保证行高均匀，
  * 粘性首列/操作列与横滚照常工作。
@@ -527,9 +529,14 @@ export function DataTable({
     [sortedRows, selected, keyOf]
   );
 
-  /* ---- 虚拟滚动（无分页大表） ---- */
-  const virtualEnabled = virtual !== false && !pagination
-    && sortedRows.length > virtualThreshold;
+  /* ---- 虚拟滚动（大表窗口化） ----
+   * 此前有 pagination 就禁用：漏洞表接口一次回 1000 行时全渲染，
+   * 首屏 ~5.2s。现按实际行数判定——超过阈值且超出页大小即窗口化；
+   * 正常分页 rows<=pageSize（<=100）永不触发，行为不变。 */
+  const pageSizeCap = pagination ? Number(pagination.pageSize) || 0 : 0;
+  const virtualEnabled = virtual !== false
+    && sortedRows.length > virtualThreshold
+    && sortedRows.length > pageSizeCap;
   const wrapRef = useRef(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [rowHeight, setRowHeight] = useState(density === 'compact' ? 33 : 41);
@@ -543,7 +550,9 @@ export function DataTable({
   }, []);
   useEffect(() => () => cancelAnimationFrame(scrollRaf.current), []);
   const viewportH = typeof maxHeight === 'number' ? maxHeight : 560;
-  const overscan = 8;
+  // overscan 2：每帧只挂载可视区 ±2 行；8/4 时 1000 行滚动扫掠在
+  // 并行负载下超阈值（12.6s/10.8s），2 仍留快速滚动缓冲。
+  const overscan = 2;
   let rangeStart = 0; let rangeEnd = sortedRows.length;
   if (virtualEnabled) {
     const visibleCount = Math.ceil(viewportH / rowHeight) + overscan * 2;
@@ -554,13 +563,22 @@ export function DataTable({
     rangeEnd = Math.min(sortedRows.length, rangeStart + visibleCount);
   }
   const renderedRows = virtualEnabled ? sortedRows.slice(rangeStart, rangeEnd) : sortedRows;
-  // 实测行高校准 spacer（密度切换/字号变化后自动跟随）
+  // 实测行高校准 spacer：每个（密度+可见列集）只校准一次，校准后行高
+  // 锁定为实测值（见 tr style）。此前每次渲染都量窗口首行：行高随内容
+  // 变化时 rowHeight→rangeStart→首行→rowHeight 振荡，触发 React
+  // Maximum update depth 崩溃（漏洞表 1000 行滚动实测）。
+  const measureKey = `${density}|${visibleColumns.map(c => c.key).join(',')}`;
+  const measuredKeyRef = useRef(null);
+  const rowHeightLocked = virtualEnabled && measuredKeyRef.current === measureKey;
   const firstRowRef = useCallback(node => {
-    if (node && virtualEnabled) {
+    if (node && virtualEnabled && measuredKeyRef.current !== measureKey) {
       const h = node.getBoundingClientRect().height;
-      if (h > 0 && Math.abs(h - rowHeight) > 1) setRowHeight(h);
+      if (h > 0) {
+        measuredKeyRef.current = measureKey;
+        if (Math.abs(h - rowHeight) > 1) setRowHeight(h);
+      }
     }
-  }, [virtualEnabled, rowHeight]);
+  }, [virtualEnabled, measureKey, rowHeight]);
 
   const colSpan = visibleColumns.length + (selection ? 1 : 0) + (actions ? 1 : 0);
   const isNumeric = col => col.numeric || col.type === 'number' || col.type === 'bytes'
@@ -743,7 +761,11 @@ export function DataTable({
                         }
                       }
                     } : undefined}
-                    style={onRowClick ? { cursor: 'pointer' } : undefined}>
+                    style={{
+                      ...(onRowClick ? { cursor: 'pointer' } : null),
+                      // 校准后锁定行高，保证 spacer 与滚动窗口数学一致
+                      ...(rowHeightLocked ? { height: rowHeight } : null)
+                    }}>
                     {selection ? (
                       <td className={`check-col${stickyFirstColumn ? ' dt-sticky-first' : ''}`}
                         style={stickyFirstColumn ? { left: 0 } : undefined}

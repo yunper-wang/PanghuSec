@@ -302,6 +302,8 @@ cargo test -p panghusec-server --test server_api native_rust_beacon_runs_real_en
 
 - **2026-12-31 · Frontend CI timeout fix**: the 400+ browser regression tests ran on a single Playwright worker inside the 15-minute Frontend build job and timed out. The workflow now splits build/bundle/unit checks from the browser suite, shards the suite across four parallel jobs with two workers each, caches npm and Playwright browsers, cancels superseded runs on the same ref, and gives each shard a 20-minute budget. Every test still runs on every push/PR; function, APIs, and routes are unchanged.
 
+- **2027-01-01 · Large-table virtual scrolling in paginated mode**: DataTable previously disabled virtual scrolling whenever pagination was present, so a vulnerabilities response returning 1000 rows at once rendered all 1000 into the DOM (~5.2s first paint). Virtualisation now keys off the actual row count — over 200 rows and beyond the page size window-renders ~10 DOM rows (1000-row first paint ~1.6s in the regression test) — while normal pagination (rows ≤ page size ≤ 100) is unchanged. Row-height calibration now runs once per density/column set and locks the measured height; re-measuring the window's first row on every render oscillated with variable-height rows and crashed the page (React maximum update depth) while scrolling. Regression: `tests/polish.spec.mjs` 1000-row case now asserts the DOM stays within the virtual window. Function, APIs, and routes are unchanged.
+
 ## License
 
 Licensed under the [Apache License 2.0](LICENSE); see [NOTICE](NOTICE) for attribution notices. Report security issues according to [SECURITY.md](SECURITY.md).
