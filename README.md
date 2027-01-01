@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="images/logo.png" alt="PanghuSec" width="144">
+  <img src="images/logo.svg" alt="PanghuSec" width="120">
   <h1>PanghuSec</h1>
   <p><strong>A self-hosted Rust security-agent platform: AI agents doing security work inside verifiable, governable boundaries.</strong></p>
   <p>
@@ -18,7 +18,7 @@ It is built around three ideas: **verifiable execution** (every tool call leaves
 
 | Dashboard | Dashboard (dark) |
 | :---: | :---: |
-| ![Dashboard](images/dashboard.png) | ![Dashboard (dark)](images/dark.png) |
+| ![Dashboard](images/dashboard.svg) | ![Dashboard (dark)](images/dark.svg) |
 
 ## Quick start (Docker, recommended)
 
