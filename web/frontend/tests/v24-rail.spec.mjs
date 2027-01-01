@@ -4,7 +4,8 @@ import { installAllMocks } from './mock-all.mjs';
 /**
  * v24 左侧轨回归：桌面轨只有 9 项（总览/对话/测评/资产/漏洞/任务/
  * 工作流 + 分隔线 + 能力/设置）+ spacer，几何逐项对小样 .rail 规格；
- * 其余 14 页在能力/设置在流二级栏（236px 挤开主内容）；移动抽屉列全部 21 页。
+ * 乙版拆筐：测评/任务/能力/设置二级栏收纳其余 16 页（236px 挤开
+ * 主内容），能力只留 6 核心；移动抽屉列全部 21 页。
  * 截图路径可由 V24FIX_SHOT 指定（默认 test-results/）。
  */
 const SHOT = process.env.V24FIX_SHOT || 'test-results/v24fix-dashboard.png';
@@ -68,15 +69,23 @@ test('v24 轨：9 项、几何对小样、无溢出，二级栏收纳其余页',
   expect(m.docOverflow).toBe(0);
   await page.screenshot({ path: SHOT });
 
-  // 能力二级栏：10 页；设置二级栏：4 页；合计 7 直达 + 14 = 21
-  await page.getByRole('button', { name: /能力，共 10 页/ }).click();
+  // 乙版：能力二级栏 6 核心；测评 3（深度测评/WebShell/C2）；
+  // 任务 3（任务/项目/文件）；设置 4；合计 5 直达 + 16 = 21
+  await page.getByRole('button', { name: /能力，共 6 页/ }).click();
   const flyout = page.locator('.rail-secondary');
   await expect(flyout).toBeVisible();
-  await expect(flyout.locator('.rail-secondary-item')).toHaveCount(10);
+  await expect(flyout.locator('.rail-secondary-item')).toHaveCount(6);
   await page.screenshot({ path: SHOT.replace(/dashboard\.png$/, 'dashboard-capability-secondary.png') });
+  await page.getByRole('button', { name: /测评，共 3 页/ }).click();
+  await expect(flyout.locator('.rail-secondary-item')).toHaveCount(3);
   await flyout.getByRole('button', { name: 'WebShell 管理' }).click();
   await expect(page).toHaveURL(/#\/webshell/);
-  await expect(page.locator('.rail-item.active .rail-label')).toHaveText('能力');
+  await expect(page.locator('.rail-item.active .rail-label')).toHaveText('测评');
+  await page.getByRole('button', { name: /任务，共 3 页/ }).click();
+  await expect(flyout.locator('.rail-secondary-item')).toHaveCount(3);
+  await flyout.getByRole('button', { name: '文件管理' }).click();
+  await expect(page).toHaveURL(/#\/chat-files/);
+  await expect(page.locator('.rail-item.active .rail-label')).toHaveText('任务');
 
   await page.getByRole('button', { name: /设置，共 4 页/ }).click();
   await expect(page.locator('.rail-secondary .rail-secondary-item')).toHaveCount(4);

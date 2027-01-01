@@ -571,3 +571,23 @@
   .ph-kpi-cap { white-space: normal; }
   .ph-kpi-micro { min-width: 0; }
 }
+
+/* 2026-12-31 KPI 卡右边缘裁剪修复（长官截图）：环图+说明横排约 148px，
+   超出卡片内容宽被 overflow:hidden 切掉。改为环图在上、说明在下居中，
+   微图区按内容自适应，主数字区可收缩，任何宽度都不越卡边。 */
+.ph-kpi-main { min-width: 0; }
+.ph-kpi-micro { width: auto; min-width: 0; flex: 0 1 auto; height: auto; }
+.ph-kpi-ringwrap {
+  display: flex; flex-direction: column; align-items: center;
+  gap: 6px; text-align: center; max-width: 96px;
+}
+.ph-kpi-ringwrap .ph-chart-micro { width: 56px; height: 56px; flex: none; }
+.ph-kpi-cap { white-space: normal; max-width: 96px; overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  .ph-kpi-cap { display: block; font-size: 10px; max-width: 76px; }
+  .ph-kpi-ringwrap { max-width: 80px; }
+  .ph-kpi-ringwrap .ph-chart-micro { width: 48px; height: 48px; }
+}
+.ph-kpi-micro { flex: none; }
+.ph-dots { grid-template-columns: repeat(6, 10px); gap: 4px; padding: 6px 0; }
+.ph-dots i { width: 10px; height: 10px; }
