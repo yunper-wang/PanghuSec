@@ -883,8 +883,9 @@ test.describe('大表格性能', () => {
     test.setTimeout(90_000);
     const errors = watchErrors(page);
     const rows = Array.from({ length: 1000 }, (_, i) => vulnRow(i, '性能漏洞'));
-    // mock 直接回 1000 行（不按 limit 截断）：前端要么全渲染要么虚拟滚动，
-    // 两条路线都接受——断言的是耗时、末行可达与操作列可见。
+    // mock 直接回 1000 行（不按 limit 截断）：分页模式下也必须虚拟滚动
+    // （2027-01-01 优化前全渲染首屏 ~5.2s）——断言窗口化、耗时、
+    // 末行可达与操作列可见。
     await installAllMocks(page, vulnListOverride(rows));
 
     const started = Date.now();
@@ -908,8 +909,10 @@ test.describe('大表格性能', () => {
     });
     expect(dom.docOverflowPx, '1000 行时文档级横向溢出应为 0').toBe(0);
     expect(dom.actionVisible, '操作列首屏应可见').toBe(true);
-    expect(dom.domRows, 'DOM 行数应为 1000（全渲染）或虚拟窗口（>=20）')
-      .toBeGreaterThanOrEqual(20);
+    expect(dom.domRows, 'DOM 行数应为虚拟窗口（>=10 且远小于 1000）')
+      .toBeGreaterThanOrEqual(10);
+    expect(dom.domRows, '1000 行不得全渲染进 DOM（虚拟滚动窗口上限）')
+      .toBeLessThanOrEqual(80);
 
     // 滚动扫掠：逐帧滚主滚动容器到底，量总耗时与最大帧间隔（卡顿）
     const sweep = await page.evaluate(async () => {
