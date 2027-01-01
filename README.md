@@ -1,20 +1,18 @@
 <div align="center">
   <img src="images/logo.png" alt="PanghuSec" width="144">
   <h1>PanghuSec</h1>
-  <p><strong>胖虎安全 · A high-performance security Agent platform written in Rust.</strong></p>
+  <p><strong>A self-hosted Rust security-agent platform: AI agents doing security work inside verifiable, governable boundaries.</strong></p>
+  <p>
+    <a href="https://github.com/yunper-wang/PanghuSec/actions/workflows/rust.yml"><img alt="Rust quality" src="https://github.com/yunper-wang/PanghuSec/actions/workflows/rust.yml/badge.svg"></a>
+    <a href="https://github.com/yunper-wang/PanghuSec/actions/workflows/frontend-build.yml"><img alt="Frontend build" src="https://github.com/yunper-wang/PanghuSec/actions/workflows/frontend-build.yml/badge.svg"></a>
+    <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue.svg"></a>
+  </p>
   <p><a href="README_CN.md">中文</a> · <strong>English</strong></p>
 </div>
 
-PanghuSec is a self-hosted, high-performance security Agent platform: a Rust-native backend (`panghusec-server`), a Rust agent runtime, and a React 19 single-page frontend in one SQLite-backed application. It brings interactive security chat, goal-driven deep assessments, batch task queues, project assets, vulnerability records, evidence capture, tool governance, and operational tooling together with verifiable execution evidence.
+PanghuSec brings interactive security chat, goal-driven deep assessments, batch task queues, project assets, and vulnerability/evidence management into one self-hosted platform. The backend and agent runtime are native Rust (`panghusec-server`), the frontend is a React 19 single-page app, and data lives in SQLite — a single container is enough to deploy.
 
-**Why PanghuSec**
-
-- **Lightweight**: ~33 MB idle memory for the Rust server; no JVM/Node runtime in production.
-- **Skill system**: packaged Skills, roles, YAML tool recipes and sub-agents you can extend from the Web UI.
-- **One-command Docker deployment**: `docker compose up -d` pulls the published `slim` image for amd64/arm64 (`ghcr.io/yunper-wang/panghusec:slim`); the `kali` full-tooling flavor is built locally (`PANGHU_DOCKER_TARGET=kali docker compose up -d --build`) until its prebuilt image is published.
-- **Tested in CI**: Rust workspace tests, frontend unit tests, an API contract audit (`audit:api`), and plugin-auth checks run in GitHub Actions workflows in this repository.
-
-PanghuSec（胖虎安全）is an independent Rust security-operations platform maintained by the PanghuSec team. Configuration uses `PANGHU_*` environment variables; encrypted backups use the `.panghu-backup` format.
+It is built around three ideas: **verifiable execution** (every tool call leaves a receipt and an evidence ledger entry), **extensible capability** (skills, roles, agents, tool recipes, MCP servers, and plugins are all managed in the UI), and **governable boundaries** (RBAC, scope discipline, human-in-the-loop approvals, audit logs, and loopback-only publishing by default).
 
 ## Screenshots
 
@@ -22,290 +20,185 @@ PanghuSec（胖虎安全）is an independent Rust security-operations platform m
 | :---: | :---: |
 | ![Dashboard](images/dashboard.png) | ![Dashboard (dark)](images/dark.png) |
 
-## Highlights
+## Quick start (Docker, recommended)
 
-- **Rust agent runtime**: OpenAI-compatible, DeepSeek, Anthropic, and echo providers with streaming, tool-calling loops, context compaction, cancellation and steering, HITL approvals, JSON Schema validation, YAML tool recipes, subagents, workflows, missions, and Run persistence/recovery.
-- **Multi-agent coordination**: `deep`, `plan_execute`, and `supervisor` modes with real `subagent`, `write_todos` / `Task*`, `transfer`, and `exit` tools. Plan Board, transfer state, and terminal exits are persisted per conversation and enforced by runtime gates.
-- **Security workbench**: projects, assets, vulnerabilities, evidence, attack chains, ASM tasks, C2 listeners/sessions/tasks, WebShell management, knowledge base, skills, roles, agents, MCP federation, Plugin Hub, and chat bots.
-- **Governance and operations**: RBAC with per-permission scopes, audit logs, token monitoring, scope discipline, tool call guards, encrypted backup/restore, system update with rollback, storage cleanup, and Prometheus metrics.
-- **React 19 frontend**: Vite-built SPA using a small in-repo component layer and Cytoscape graphs. Domain pages are grouped into focused workspaces with deep links, permission-aware tabs, and shared drawers/tables.
+On a new machine you only need Docker with Compose:
 
-## Feature Modules
+```bash
+git clone https://github.com/yunper-wang/PanghuSec.git
+cd PanghuSec
+docker compose pull && docker compose up -d
+```
 
-| Module | Capabilities |
+Open **https://127.0.0.1:8080/** and sign in as `admin` with the initial password `Admin@123`; the first sign-in forces a password change. The certificate is self-signed, so click **Advanced → Proceed to 127.0.0.1** once when the browser warns — otherwise the login request is blocked by the certificate check.
+
+Out-of-the-box defaults:
+
+- **Loopback-only publishing**: the console port binds `127.0.0.1` by default, so copying the compose file onto a cloud host does not expose the console to your LAN or the internet.
+- **Storage bound automatically**: six Docker named volumes are created for you and survive container/image upgrades. A soft quota defaults to 10 GB (`PANGHU_STORAGE_QUOTA_GB`, `0` = unlimited); exceeding it only warns — it never blocks startup or deletes data.
+- **One-click container plugins**: compose mounts the Docker socket by default and the image bundles the Docker CLI and Compose plugin, so container plugins from the capability marketplace (e.g. ARTEX) install in one click. Socket access is effectively host-root — only run trusted plugins. To disable it, delete the socket line in `docker-compose.yml` and run `docker compose up -d` again.
+- **Dual-architecture image**: the published `ghcr.io/yunper-wang/panghusec:slim` supports both `linux/amd64` and `linux/arm64`, built natively (no emulation).
+
+If `docker compose` is not recognized (no Compose plugin — common with Colima), install the standalone binary (macOS: `brew install docker-compose`) and use `docker-compose` in place of `docker compose`.
+
+### First run
+
+1. Change the initial password (mandatory, cannot be skipped).
+2. Under **Settings → Model channels & connection test**, configure a model channel that supports tool calling — OpenAI-compatible, DeepSeek, or Anthropic. API keys stay server-side; the browser never sees them.
+3. Give tasks in **Chat**; type `/` to pick a skill from the library and inject it into the conversation.
+4. Use **Deep assessments** for long-running autonomous exploration, and the **Tasks** queue for batch work.
+
+### Updating an existing deployment
+
+```bash
+cd PanghuSec
+git pull
+docker compose pull && docker compose up -d
+```
+
+Data in the named volumes is unaffected. If your older deployment used a `./docker-data` directory mount, read the migration notes in the [deployment docs](docs/en-US/deployment.md) before updating, so the switch to named volumes does not look like lost data.
+
+### Exposing it beyond loopback (careful)
+
+To reach the console from your LAN or the internet, explicitly set `PANGHU_BIND_HOST=0.0.0.0` in `.env` — and only with the initial admin password changed, a TLS reverse proxy in front, and a firewall/allowlist. Non-loopback binds print a startup warning (HTTPS included). When a reverse proxy terminates TLS, set `PANGHU_HTTP=true` so the container serves plain HTTP behind it.
+
+## Features
+
+The UI has 21 pages behind a 9-item rail grouped by work domain. "Capability" keeps only its 6 core pages (capability platform / MCP / knowledge / skills / agents / roles); projects and files live under "Tasks", WebShell and C2 under "Assess".
+
+| Domain | Capability |
 | --- | --- |
-| Chat and Agent Runtime | Single-agent, Deep, Plan-Execute, and Supervisor modes; SSE/NDJSON streaming; cancel, steering, approvals, tool calls and results; session persistence and recovery |
-| Deep Assessments | Goals, acceptance criteria, exploration graph, intent queue, operator Q&A, pause/resume/reopen/archive, step dependencies, deadlock diagnosis, and receipt checks |
-| Batch Tasks | Task queue, subtasks, concurrency control, pause/resume/rerun, Cron schedules, and execution records |
-| Projects and Assets | Projects, project facts, evidence links, asset library, bulk import/update/delete, and scope discipline |
-| Vulnerabilities and Evidence | Vulnerability CRUD, filters and stats, verification levels, retesting, evidence request/import/export, and conversation/project links |
-| Attack Chain | Nodes and edges built from real tool executions, evidence, and vulnerabilities; cache, replay, and permission-filtered views |
-| ASM | Resource management, task create/sync/stop, continuation, result sync, screenshots, and asset/vulnerability imports |
-| C2 | HTTP/HTTPS/WebSocket/TCP listeners, sessions, tasks, events, profiles, file transfer, native Rust payload builds, and runtime watchdog |
-| WebShell | Connection CRUD, connection tests, command history, file read/write, and multi-encoding output decoding |
-| MCP | External MCP config, HTTP/SSE/stdio tool discovery, start/stop, SHA-256 tool-catalog trust baseline, and drift detection |
-| Knowledge Base | Markdown files plus SQLite dual-write, category pagination, keyword/local vector search, directory scan, index rebuild, and search logs |
-| Skills and Roles | Role YAML, Markdown Agent front matter, Skills package create/update/delete, file tree, and file read/write |
-| Workflows | Workflow definition CRUD, DAG/node validation, Dry Run, draft generation, run details, node replay, and approval resume |
-| HITL and Tool Guard | Conversation-level approval policy, global defaults, bypass allowlist, approval logs, regex blocking, argument/URL encoding checks, and version control |
-| Plugin Hub | Plugin catalog, manifest validation, install/upgrade/start/stop/uninstall, runtime lease, data snapshot rollback, health checks, Embed proxy, and LLM gateway |
-| Bots | Single-use bind codes, WeChat iLink, WeCom, Telegram, Slack Socket Mode, Discord Gateway, DingTalk Stream, Feishu Long Connection, and QQ official bot Gateway |
-| Notifications | Aggregate HITL, vulnerability, failed tool execution, and C2 online events; filter by permission and resource scope; persist read state |
-| Backup and Updates | `PANGHUB1` encrypted backup, manifest and per-file SHA-256 checks; Git update, Rust release build, atomic replacement, and rollback |
-| RBAC and Audit | Users, roles, resource assignments, per-permission scopes, login failure limits, session revocation, audit logs, token usage, and Prometheus metrics |
+| Chat & agent runtime | Single-agent, Deep, Plan-Execute, and Supervisor multi-agent modes; streaming output, tool-call loop, cancellation and steering, context compaction, session persistence and resume; `/` in the composer picks a skill and injects its full instructions into the system prompt, with explicit errors for unknown/disabled skills |
+| Deep assessments | Goal- and acceptance-driven long-running autonomous exploration: exploration graph, intent queue, human Q&A, pause/resume/reopen/archive, step dependencies, deadlock diagnosis, receipt reconciliation |
+| Tasks & projects | Batch task queue (concurrency control, pause/resume/rerun, cron schedules), projects with fact boards, file management, evidence linking |
+| Assets & vulnerabilities | Asset library (bulk import/update/delete, scope discipline), vulnerability CRUD and statistics, verification levels, retesting, evidence request/import/export, attack-chain graph, ASM tasks and result sync |
+| Assessment tooling | WebShell connections with command history and multi-encoding output decoding; C2 HTTP/HTTPS/WebSocket/TCP listeners, sessions, tasks, profiles, file transfer, and native Rust payload builds |
+| Capability & tools | Capability platform (plugin catalog, manifest validation, install/upgrade/enable/disable/uninstall, health checks, data-snapshot rollback), MCP federation (HTTP/SSE/stdio tool discovery, enable/disable, SHA-256 trust baseline and drift detection for tool catalogs), knowledge base (Markdown + SQLite dual-write, keyword/local-vector retrieval), skills, agents, roles |
+| Workflows | Workflow definition CRUD, DAG/node validation, dry runs, run details, node replay, approval recovery |
+| Governance & operations | RBAC with per-permission scopes, HITL approval policies and allowlists, tool-call guards, audit logs, token-usage monitoring, notification center, encrypted backup/restore, system updates with rollback, storage cleanup, Prometheus metrics |
+| Chat bots | One-time binding codes; WeChat iLink, WeCom, Telegram, Slack, Discord, DingTalk, Feishu, and official QQ bot gateways |
+
+The repository ships **23 skill packs, 13 roles, 14 agents, and 90 YAML tool recipes**, all viewable and extensible in the UI. Tool recipes describe how to invoke tools; they do not bundle third-party security binaries. The `kali` image variant (local build) preinstalls common tools.
+
+The frontend uses a light, premium design system (DF-1 aperture-watch mark) with unified layout tokens across all 21 pages, separate desktop/mobile control sizing, and windowed virtual scrolling for thousand-row tables. Layout, occlusion, clipping, and component states are guarded by 400+ browser regression tests (see [Development & testing](#development--testing)).
 
 ## Architecture
 
 | Component | Responsibility |
 | --- | --- |
-| `rust/crates/panghusec-server` | HTTP/SSE/NDJSON APIs, SQLite schema and migrations, RBAC, runtime execution, scheduler workers, Plugin Hub, C2/ASM/WebShell, updates, backup, and static frontend serving |
-| `rust/crates/agent-runtime` | Run state machine, tool loop, compaction, steering, evidence ledger, missions, subagents, coordination state machines, and workflows |
-| `rust/crates/agent-provider` | OpenAI-compatible, DeepSeek, Anthropic, and echo providers with streaming events, retries, and failover |
-| `rust/crates/agent-tools`, `agent-builtin-tools`, `agent-tool-recipes` | Tool registry, workspace-bounded built-ins, YAML security tool recipes, HITL, and execution receipts |
-| `rust/crates/agent-host` | Optional stdio JSONL and HTTP host for embedding the runtime |
-| `web/frontend` | React 19 + Vite source; builds into `web/static/app` |
-| `data/`, `config.yaml` | SQLite databases and YAML configuration |
-
-### Repository Layout
+| `rust/crates/panghusec-server` | HTTP/SSE/NDJSON API, SQLite schema and migrations, RBAC, runtime execution, scheduler workers, Plugin Hub, C2/ASM/WebShell, updates, backups, static frontend hosting |
+| `rust/crates/agent-runtime` | Run state machine, tool loop, context compaction, steering, evidence ledger, mission acceptance, sub-agents and multi-agent coordination, workflows |
+| `rust/crates/agent-provider` | OpenAI-compatible, DeepSeek, Anthropic, and echo providers; streaming events, retries, failover |
+| `rust/crates/agent-tools` et al. | Tool registry, workspace-bounded built-in tools, YAML security tool recipes, HITL, execution receipts |
+| `web/frontend` | React 19 + Vite source; build output goes to `web/static/app` and is committed |
+| `skills/`, `roles/`, `agents/`, `tools/` | Skill packs, roles, agent prompts, tool recipes |
 
 ```text
 PanghuSec/
-├── rust/
-│   └── crates/
-│       ├── panghusec-server/          # Product backend service
-│       ├── agent-runtime/        # Agent state machine and coordination
-│       ├── agent-provider/       # Model providers
-│       ├── agent-tools/          # Tool registry and approvals
-│       ├── agent-builtin-tools/  # Workspace-bounded built-in tools
-│       ├── agent-tool-recipes/   # YAML tool recipes
-│       ├── agent-session/        # Session storage
-│       ├── agent-host/           # Embedding host
-│       └── agent-core/           # Shared types
+├── rust/crates/          # Backend and agent runtime (Cargo workspace)
 ├── web/
-│   ├── frontend/                 # React 19 + Vite source
-│   └── static/app/               # Prebuilt static assets
-├── agents/                       # Agent prompts
-├── roles/                        # Role configuration
-├── skills/                       # Skill packages
-├── tools/                        # Tool recipes
-├── docs/                         # Bilingual documentation
-├── scripts/                      # Build and acceptance scripts
-├── plugins/                      # Browser and Burp extensions
-├── config.example.yaml           # Configuration template
-├── run.sh                        # Startup script
-├── upgrade.sh                    # Upgrade script
-├── Dockerfile
-└── docker-compose.yml
+│   ├── frontend/         # React 19 + Vite source and browser regression tests
+│   └── static/app/       # Prebuilt frontend, served by panghusec-server
+├── skills/  roles/  agents/  tools/   # Built-in capability assets
+├── mcp-servers/          # Built-in MCP servers
+├── plugins/              # Burp Suite and browser extensions
+├── docs/                 # English and Chinese documentation
+├── config.example.yaml   # Configuration template
+├── docker-compose.yml    # Recommended deployment
+└── Dockerfile            # slim / kali build targets
 ```
 
-## Quick Start
+Tool-safety boundaries in the runtime: built-in file tools (`read_file` / `write_file` / `list_files` / `grep`) are confined to `agent.workspace_root_dir` with path-traversal and symlink-escape protection; `shell` and `http_fetch` are off by default and must be enabled explicitly. Tool calls go through JSON Schema validation, HITL approval, and idempotent receipts, with output isolation and spill files.
 
-### Requirements
+## Configuration
 
-| Dependency | Requirement | Purpose |
+[`config.example.yaml`](config.example.yaml) is the source of truth for configuration. Only `PANGHU_*` environment variables are honored; legacy names are refused at startup by a fail-closed guard that tells you to rename them, instead of being silently ignored. Common variables:
+
+| Variable | Default | Meaning |
 | --- | --- | --- |
-| Rust | Stable toolchain | Build and run `panghusec-server` and the agent runtime |
-| Node.js + npm | Node.js 22+ | Rebuild the frontend (prebuilt assets are included) |
-| Python | 3.10+ with `venv` | Local security tool dependencies |
-| Git | On `PATH` | Source checkout and in-app system updates |
+| `PANGHU_IMAGE` | `ghcr.io/yunper-wang/panghusec:slim` | Image compose pulls |
+| `PANGHU_BIND_HOST` | `127.0.0.1` | Console publish bind; set `0.0.0.0` only to expose it deliberately |
+| `PANGHU_PORT` | `8080` | Host port |
+| `PANGHU_HTTP` / `PANGHU_HTTPS` | follows config | Protocol override; set `PANGHU_HTTP=true` behind a TLS-terminating reverse proxy |
+| `PANGHU_STORAGE_QUOTA_GB` | `10` | Storage soft quota in GB; `0` = unlimited |
+| `PANGHU_ADMIN_PASSWORD` | unset | If set, the initial admin uses it with no forced change; otherwise `Admin@123` with a forced change |
+| `PANGHU_DOCKER_TARGET` | `slim` | Local build target: `slim` or `kali` (full tooling, no prebuilt image yet) |
 
-You also need a model channel that supports tool calling, plus any local security tools or external MCP servers your tasks require. The repository ships tool recipes, not the third-party security binaries themselves.
+Forgot the admin password? `--reset-admin-password` resets it to `Admin@123` with a forced change. Model channels, knowledge base, backups, audit retention, and more are managed in Settings; see the [configuration docs](docs/en-US/configuration.md).
 
-### Start Locally
+## Local development
+
+Requirements: a stable Rust toolchain, Node.js 22+ (to rebuild the frontend), Python 3.10+ (local security-tool dependencies), and Git.
 
 ```bash
 cp config.example.yaml config.yaml
-bash run.sh --http
+bash run.sh --http        # builds the release binary, prepares a Python venv, starts the server
 ```
 
-`run.sh` builds the Rust release binary, prepares the Python virtual environment, and starts the server. Plain HTTP is selected with `--http`; without it, the server uses HTTPS with a persistent local self-signed certificate when no certificate is configured. The default port is `8080`; the actual URL and initial `admin` password are printed in the terminal.
-
-Manual build:
+Or build manually:
 
 ```bash
 cargo build --release --manifest-path rust/Cargo.toml -p panghusec-server
 ./rust/target/release/panghusec-server --config config.yaml --http
 ```
 
-Note the defaults differ by entry point: `run.sh` and Docker (via `config.example.yaml`) enable HTTPS with a persistent self-signed certificate, but the bare binary defaults to plain HTTP unless you pass `--https`, set `PANGHU_HTTPS=true`, or enable `tls_enabled`/`tls_auto_self_sign` (or a certificate pair) in the config. Serving on a non-loopback address prints a startup warning (HTTPS included); with plain HTTP the admin password and session tokens would also cross the network in clear text.
+Entry points differ in defaults: `run.sh` and Docker (via `config.example.yaml`) enable HTTPS with a reusable self-signed certificate; the bare binary defaults to plain HTTP unless you pass `--https`, set `PANGHU_HTTPS=true`, or enable TLS in config. The initial admin is likewise `admin` / `Admin@123` with a forced change (unless `PANGHU_ADMIN_PASSWORD` is set).
 
-Frontend rebuild:
-
-```bash
-cd web/frontend
-npm ci
-npm run build
-```
-
-The build writes static assets to `web/static/app`, which `panghusec-server` serves directly.
-
-### Docker Compose
-
-```bash
-docker compose pull && docker compose up -d   # published slim image, no local build
-```
-
-Then open **https://127.0.0.1:8080/** and log in as `admin` with the initial
-password `Admin@123`. The first login forces a password change before the
-platform can be used (unless `PANGHU_ADMIN_PASSWORD` was set for the initial
-account). `--reset-admin-password` also resets to `Admin@123` with the same
-forced change. The default certificate is self-signed, so
-the browser shows a privacy warning first: choose **Advanced → Proceed to
-127.0.0.1** once, otherwise the login request is blocked by the certificate.
-If `docker compose` is not recognised (no Compose plugin, common with Colima),
-install it (`brew install docker-compose` on macOS) and use `docker-compose`
-in place of `docker compose`. Container plugins from the capability market work out of the box:
-the compose file mounts the Docker socket by default and the image
-bundles the Docker CLI + Compose plugin, so one-click install just
-works. Socket access is effectively host-root equivalent -- only
-install trusted plugins; to disable, delete the socket line from
-`docker-compose.yml` and recreate (`docker compose up -d`).
-
-The compose file defaults to the published `slim` image (`ghcr.io/yunper-wang/panghusec:slim`); `docker compose up -d --build` builds locally instead, and `PANGHU_DOCKER_TARGET=kali` selects the full-tooling local build (no prebuilt kali image is published yet). To use a different prebuilt image, set `PANGHU_IMAGE` in `.env` and run `docker compose pull && docker compose up -d`. Storage is bound automatically via Docker named volumes (no manual setup), with a 10GB soft quota configurable via `PANGHU_STORAGE_QUOTA_GB` (`0` = unlimited). Set `PANGHU_HTTP=true` when TLS is terminated by a reverse proxy.
-
-The console port is published on **127.0.0.1 only by default**, so copying the compose file onto a cloud host does not expose it to the LAN or the public internet. To expose it deliberately, set `PANGHU_BIND_HOST=0.0.0.0` in `.env` — then change the initial admin password first and put it behind a TLS reverse proxy with a firewall/allowlist (the default Docker socket mount is host-root equivalent). A non-loopback bind prints a startup warning, HTTPS included.
-
-## Configuration
-
-Use [`config.example.yaml`](config.example.yaml) as the reference. Main sections:
-
-| Section | Purpose |
-| --- | --- |
-| `server` | Bind address, port, TLS certificate, HTTP-to-HTTPS redirect, static directory |
-| `database` | SQLite database path |
-| `auth` | Session lifetime, initial admin, and login policy |
-| `ai.channels` / `ai.default_channel` | Model providers, base URLs, API keys, and default model |
-| `openai` | Legacy OpenAI-compatible configuration entry |
-| `agent` | Max iterations, task timeout, workspace root, shell/network tool switches |
-| `security` | Tool directory, command policy, sandbox, and execution limits |
-| `mcp` | Built-in MCP service and external MCP configuration |
-| `knowledge` | Knowledge base enablement, storage paths, and retrieval settings |
-| `update` | System update repository and build settings |
-
-API keys and tokens stay in server-side configuration or environment variables. Model channels can also be configured under **Settings → Model Channels and Connection Tests**.
-
-## Agent Runtime
-
-The runtime owns the built-in tool registry and YAML tool recipes. Default built-ins are `read_file`, `write_file`, `list_files`, and `grep`, all bounded by `agent.workspace_root_dir` with path traversal and symlink escape protection. `shell` and `http_fetch` are disabled by default and must be enabled explicitly.
-
-- **Providers**: OpenAI-compatible, DeepSeek, Anthropic, and echo; streaming text, reasoning, tool-call deltas, usage events, timeouts, retries, and `fallback_models` failover.
-- **Tool safety**: incremental argument assembly and JSON validation, concurrent execution, cancellation, idempotent execution receipts, output isolation and spill files, and input/output JSON Schema validation.
-- **Context and recovery**: sliding-window or model-summary compaction, orphan Tool message cleanup, step-budget wrap-up, atomic `native-session.json` persistence, and interrupted-run recovery.
-- **HITL and evidence**: approval policy, approval timeout, persisted `hitl_interrupts`, tool evidence ledger, independent Reviewer Missions, and checkpoints.
-- **Multi-agent coordination**:
-  - `subagent`: isolated child Run inheriting the parent's active model and allowlisted tools with bounded recursion.
-  - `write_todos` / `TaskCreate` / `TaskGet` / `TaskUpdate` / `TaskList`: operate on a per-conversation persisted Plan Board enforcing at most one `in_progress`, existing dependencies, acyclic graphs, and Run isolation.
-  - `transfer`: available only to the `supervisor` root Run; invokes a real child agent and persists `running → completed/failed`.
-  - `exit`: the only completion exit for `plan_execute` / `supervisor`; incomplete plans, running transfers, stale `planRevision`, or duplicate exits are rejected.
-  - A role's YAML `tools` allowlist must explicitly permit required control tools; subagents do not inherit control tools.
-- **Workflows**: sequential steps and `depends_on` DAGs, missing-dependency and cycle detection, topological parallel waves, template variables, and approval resume.
-
-## Frontend Development
-
-The frontend lives in `web/frontend` and uses React 19, Vite, and Cytoscape:
+Frontend development:
 
 ```bash
 cd web/frontend
 npm ci
-npm run dev       # local development
-npm run build     # builds into web/static/app
-npm run audit:api # checks frontend calls against Rust routes
-npm run test:unit
-npm run test:ui
+npm run dev        # local development
+npm run build      # build into web/static/app
 ```
 
-`npm run audit:api` treats the Rust `Router::route` as the source of truth and checks frontend API calls against the backend contract.
-
-The frontend uses one unified layout system across all 21 pages: 44px content padding, 24/16px spacing tiers, 18px-radius cards with 28px padding, 64px list rows, 42px controls, a single-layer page header (no stacked cards), and a frameless chat canvas whose message column and composer share a 1000px width. Misalignment/overlap is regression-tested by `tests/overlap-audit.spec.mjs` (21 pages × 1440/1024/390).
-
-> **Change rule**: every change to this repository must update the README (both `README.md` and `README_CN.md`) in the same PR.
-
-## Documentation
-
-| Topic | Link |
-| --- | --- |
-| Documentation index | [English](docs/en-US/README.md) · [中文](docs/zh-CN/README.md) |
-| Rust runtime and backend details | [`rust/README.md`](rust/README.md) |
-| Agent runtime | [English](docs/en-US/agent-runtime.md) · [中文](docs/zh-CN/agent-runtime.md) |
-| Multi-agent coordination | [English](docs/en-US/multi-agent-runtime.md) · [中文](docs/zh-CN/multi-agent-runtime.md) |
-| Deployment | [English](docs/en-US/deployment.md) · [中文](docs/zh-CN/deployment.md) |
-| Configuration | [English](docs/en-US/configuration.md) · [中文](docs/zh-CN/configuration.md) |
-| API reference | [English](docs/en-US/api-reference.md) · [中文](docs/zh-CN/api-reference.md) |
-| Security model | [English](docs/en-US/security-model.md) · [中文](docs/zh-CN/security-model.md) |
-| Testing | [English](docs/en-US/testing.md) · [中文](docs/zh-CN/testing.md) |
-
-## Testing and Quality Gates
+## Development & testing
 
 ```bash
+# Rust
 cd rust
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace --all-targets
-```
 
-```bash
+# Frontend
 cd web/frontend
-npm run build
-npm run audit:api
+npm run build       # output must be committed in sync with sources
+npm run audit:api   # frontend calls vs. Rust route contract audit
 npm run test:unit
-npm run test:ui
+npm run test:ui     # 400+ Playwright browser regression tests (4 parallel CI shards)
 ```
 
-Two ignored C2 tests compile and run a real native beacon:
+CI runs Rust quality, frontend build and browser regression, the API contract audit, container configuration, and plugin authentication checks on every push/PR. `scripts/run-production-acceptance.sh` wraps the local acceptance flow; `--live` checks a deployed instance.
 
-```bash
-cd rust
-cargo test -p panghusec-server --lib c2::tests::native_beacon_template_compiles_for_the_host --locked -- --ignored --nocapture
-cargo test -p panghusec-server --test server_api native_rust_beacon_runs_real_encrypted_http_task --locked -- --ignored --nocapture
-```
+> **Repository rule**: every change must update both `README.md` and `README_CN.md` in the same PR.
 
-`scripts/run-production-acceptance.sh` wraps the local acceptance checks and supports a `--live` mode for a deployed instance.
+## Documentation
 
-## Operations and Troubleshooting
+| Topic | Links |
+| --- | --- |
+| Documentation index | [English](docs/en-US/README.md) · [中文](docs/zh-CN/README.md) |
+| Deployment | [English](docs/en-US/deployment.md) · [中文](docs/zh-CN/deployment.md) |
+| Configuration | [English](docs/en-US/configuration.md) · [中文](docs/zh-CN/configuration.md) |
+| Agent runtime / multi-agent coordination | [English](docs/en-US/agent-runtime.md) · [中文](docs/zh-CN/agent-runtime.md) / [English](docs/en-US/multi-agent-runtime.md) · [中文](docs/zh-CN/multi-agent-runtime.md) |
+| Security model / hardening | [English](docs/en-US/security-model.md) · [中文](docs/zh-CN/security-model.md) / [English](docs/en-US/security-hardening.md) · [中文](docs/zh-CN/security-hardening.md) |
+| API reference | [English](docs/en-US/api-reference.md) · [中文](docs/zh-CN/api-reference.md) |
+| Testing | [English](docs/en-US/testing.md) · [中文](docs/zh-CN/testing.md) |
+| Changelog | [CHANGELOG.md](CHANGELOG.md) |
 
-- **Self-signed HTTPS**: browser certificate warnings are expected for a local self-signed certificate. Use a trusted certificate or terminate TLS at a reverse proxy in production.
-- **Model request failures**: `provider transport error` and `error decoding response body` usually indicate an unreachable model gateway, proxy issue, malformed response, or timeout. Check Base URL, API key, model name, and connectivity under **Settings → Model Channels and Connection Tests**.
-- **System updates**: the updater pulls the Git repository configured in `update.repo`, builds a Rust release binary, atomically replaces the running binary, and keeps the previous binary for rollback. It does not manage systemd, supervisor, or container orchestration.
-- **Backup restore**: `PANGHUB1` export and manifest checks are online; restoration is offline. Stop the service, preserve `data/` and the secret key, and restore according to the archive manifest.
-- **Storage cleanup**: preview and confirm cleanup in the UI; deletion scope and permissions are validated by the backend.
+Browser and proxy plugins: [Burp Suite extension](plugins/burp-suite/panghusec-burp-extension) · [Chrome / Edge extension](plugins/browser-extension/panghusec-browser-extension).
 
-## Runtime Boundaries
+## Operational boundaries & troubleshooting
 
-- Plugin Release/Git artifacts must be provided by the plugin repository with verifiable entrypoints; container drivers require local Docker and Docker Compose.
-- Native Rust C2 payload builds require `rustc`, `cargo`, and the target toolchain; the `slim` / `kali` images do not bundle a Rust toolchain by default.
-- System updates require the service to run from a Git worktree with a Rust toolchain; container orchestration and systemd/supervisor remain the deployment environment's responsibility.
-- Automated tests do not replace live acceptance on a deployed instance; model compatibility, token cost, and real-target results depend on the actual configuration.
-- Use this software only on systems you own or are explicitly authorized to test, within the agreed scope and applicable law.
-
-## Browser and Proxy Extensions
-
-- Burp Suite extension: [`plugins/burp-suite/panghusec-burp-extension`](plugins/burp-suite/panghusec-burp-extension)
-- Chrome / Edge extension: [`plugins/browser-extension/panghusec-browser-extension`](plugins/browser-extension/panghusec-browser-extension)
-
-## Recent Changes
-
-- **2026-12-29 · Layout refactor v2 (breathing room) + misalignment sweep**: all 21 pages moved to the unified layout tokens above; the chat page dropped its nested cards (active tasks merged into the title pill, frameless message canvas, 1000px message/composer column, 272px collapsible session rail); a full overlap/clipping audit across 21 pages × 3 viewports fixed tab/result-count squeezing (e.g. Security “Pending · 0 items”), long-filename truncation, mobile chat stacking, toolbar cut-off, and row menus being covered by the next row’s sticky action cell. Function, APIs, and routes are unchanged.
-
-- **2026-12-30 · Overlap deep sweep**: a stricter audit (21 pages × 1440/1280/1024/768/390, including absolutely-positioned elements and text-clipping assertions the previous audit skipped) found and fixed: the mobile topbar pushing the user avatar off-screen, table sort buttons clipping their labels, long URLs/filenames spilling over neighbouring cells, the chat session “more” button floating over the row, the mobile composer dock (sticky) covering the empty-state/examples, card headers squeezing titles against their actions, and KPI sub-text crushed beside ring charts. Follow-up CI fixes: card-header toolbars wrap full-width on mobile instead of overflowing (Knowledge/Settings @390), and dashboard KPI captions wrap instead of pushing past the viewport (@1024). The audit ships as `tests/overlap-sweep.spec.mjs`. Function, APIs, and routes are unchanged.
-
-- **2026-12-30 · Interactive-component sweep**: every button/link/input/select/switch/tab/menu on all 21 pages × 1440/390 was enumerated and audited (static layout, hover shift, focus ring, and menu/tab/create-drawer expanded states). Fixes: the sticky first-column header losing its z-index and being covered blank by later columns after horizontal scroll (C2 @390), mobile sticky first + actions columns filling the viewport and crushing middle columns (first column capped at 140px, actions tightened), header sort buttons spilling over neighbouring columns (label ellipsis), long filename buttons overlapping the actions column in Files, undersized dashboard KPI jump buttons (now 28px), and a faint focus ring on the chat composer dock, and workflow stat cards whose inline outline suppressed the keyboard focus ring. The audit ships as `tests/component-sweep.spec.mjs`. Function, APIs, and routes are unchanged.
-
-- **2026-12-30 · Unified button/control styles (desktop & mobile)**: all buttons/inputs/selects/tabs/chips/menu items now share one control-token set (desktop 42px primary / 34px small, 12/10px radius, 18/14px padding, 42px icon buttons; mobile tokens step up to 44/38px with 44px icon buttons and ≥44px touch targets), with identical hover/active/disabled/focus states site-wide; removed divergent inline pill-toolbar styles from 8 pages. Function, APIs, and routes are unchanged.
-
-- **2026-12-30 · Clipping/overflow fixes + `/` skill invocation in chat**: fixed the chat session-filter selects clipping “全部项目/不归属项目” (stacked layout), the chat control bar squeezing its summary/“高级” button into vertical text (wrapping bar, non-shrinking items), and card toolbars sitting flush against card edges so edge controls looked cut off (30px inset, 16px on mobile). Chat now supports typing `/` in the composer to pick a skill from the skill library (keyboard ↑↓/Enter/Esc, selected skills shown as removable chips); sending carries `skills: [name]` and the backend validates each skill and injects its full SKILL.md instructions into the system prompt — unknown or disabled skills error explicitly instead of silently doing nothing. Regression: `tests/clip-overflow.spec.mjs`.
-
-- **2026-12-30 · Low-level bug sweep + Docker socket by default**: fixed the chat "unassigned project" filter sending `project_unassigned=1`, which 400'd the whole page (frontend now sends `true`; backend leniently parses boolean/integer query params `1/0/yes/no` and non-numeric filter values so one filter box cannot break a page; asset port/vulnerability-count filters only send digits). Compose mounts the Docker socket by default and the image bundles Docker CLI + Compose, so capability-market container plugins install one-click out of the box; plugin probe error codes and actionable Chinese guidance fixed. Regression: `tests/param-sweep.spec.mjs` + Rust unit test. Settings form cards (model channels etc.) gained padding (left-edge text clipping), in-card text/charts/tab rows inset uniformly; deep sweep denominator 57 routes (21 pages + 12 settings sections + sub-tabs) + drawer open states on 21 pages (13 opened), each screenshotted. Regression: `tests/deep-sweep.spec.mjs`. CI Rust clippy doc-comment placement fixed (pagination doc moved above `normalize_limit`).
-- **2026-12-31 · Dashboard KPI card clipping + full card-clip re-audit**: the overview KPI ring chart + caption sat side-by-side (~148px) wider than the card content box, so 未修复漏洞/受管资产/MTTR rings and captions were cut off at the right card edge. Ring now sits above its caption, centred, the micro-chart area sizes to content and the headline area shrinks, so nothing crosses the card edge at any width; the 活跃事件 dot matrix was also tightened. The previous deep sweep only audited `.card` and excluded elements already past the card edge (`.ph-kpi` is not a `.card`), which is why this slipped through — new `tests/card-clip-sweep.spec.mjs` audits every card-like container (`.card/.ph-kpi/.ph-panel/.hitl-card/.pgb-flex-card/.settings-nav-card`) across 57 routes × 1440/1024/390 for content crossing card edges or text clipping, plus a KPI-specific check at 1440/1280/1024/390; it also caught and fixed the Projects recent-facts row overflowing its card on mobile (fixed 260px+110px flex bases now shrink). Function, APIs, and routes are unchanged.
-
-- **2026-12-31 · Loopback-only publish by default**: compose and `.env.example` now publish the console on `127.0.0.1` instead of `0.0.0.0`, so a copied deployment is not reachable from LAN/public networks out of the box; LAN/public access requires explicitly setting `PANGHU_BIND_HOST=0.0.0.0` (TLS reverse proxy + firewall/allowlist + changed initial password). The commented MCP port stays loopback-only even when the console bind is widened. Startup now warns on any non-loopback exposure, HTTPS included (previously plain HTTP only); under Compose the host publish bind is passed through as `PANGHU_BIND_HOST` so a loopback publish does not false-alarm on the in-container `0.0.0.0` listen address. Regression: Rust unit test `exposure_warning_covers_https_and_published_bind`. Also fixed ARTEX plugin install failing on arm64 Macs with `plugin_artifact_unavailable`: the built-in manifest moves to ARTEX 0.7.2 (multi-arch amd64+arm64 image) with the PostgreSQL image digest-pinned, image-digest resolution now verifies the index carries a linux/<host-arch> manifest and falls back to the host Docker CLI (`docker manifest inspect`) when the registry HTTP API is unreachable (TLS/proxy), instead of misreporting a registry failure as a missing architecture; the error text no longer claims an architecture mismatch. Regression: Rust unit test `index_and_docker_manifest_arch_selection`.
-
-- **2026-12-31 · Navigation rebalance (capability slimming)**: “能力” (Capability) now keeps only its 6 core pages (Capability Platform / MCP / Knowledge / Skills / Agents / Roles; badge 10→6). The former “更多作业” (More work) 4 pages moved to their nearest neighbours — Projects and Files joined the “任务” (Tasks) secondary column (Tasks / Projects / Files, 3 items), WebShell and C2 joined the “测评” (Assessments) secondary column (Deep Assessments / WebShell / C2, 3 items). The rail stays at 9 items, secondary columns keep the in-flow expand + count style, and the mobile drawer and command palette are unchanged. Function, APIs, and routes are unchanged. Regression: `tests/v24-rail.spec.mjs` + `tests/overlay-fix.spec.mjs`.
-
-- **2026-12-31 · Frontend CI timeout fix**: the 400+ browser regression tests ran on a single Playwright worker inside the 15-minute Frontend build job and timed out. The workflow now splits build/bundle/unit checks from the browser suite, shards the suite across four parallel jobs with two workers each, caches npm and Playwright browsers, cancels superseded runs on the same ref, and gives each shard a 20-minute budget. Every test still runs on every push/PR; function, APIs, and routes are unchanged.
-
-- **2027-01-01 · Large-table virtual scrolling in paginated mode**: DataTable previously disabled virtual scrolling whenever pagination was present, so a vulnerabilities response returning 1000 rows at once rendered all 1000 into the DOM (~5.2s first paint). Virtualisation now keys off the actual row count — over 200 rows and beyond the page size window-renders ~10 DOM rows (1000-row first paint ~1.6s in the regression test) — while normal pagination (rows ≤ page size ≤ 100) is unchanged. Row-height calibration now runs once per density/column set and locks the measured height; re-measuring the window's first row on every render oscillated with variable-height rows and crashed the page (React maximum update depth) while scrolling. Regression: `tests/polish.spec.mjs` 1000-row case now asserts the DOM stays within the virtual window. Function, APIs, and routes are unchanged.
+- **Model request failures**: check Base URL, API key, model name, and network under **Settings → Model channels & connection test** first; `provider transport error` usually means an unreachable gateway, proxy issue, or timeout.
+- **Knowledge base disabled / no retrieval key**: requests fail fast with configuration guidance instead of hanging.
+- **Native C2 payload builds** need `rustc` / `cargo` and the target toolchain in the runtime environment; the `slim` / `kali` images do not bundle a Rust toolchain.
+- **System updates** require running from a Git worktree with a Rust toolchain; container orchestration and systemd/supervisor remain the deployment environment's job. Backup export works online; restore is an offline procedure.
+- **Plugins**: release/Git artifacts must provide a verifiable entry point from the plugin repository; the container driver needs local Docker and Compose. Some plugins (e.g. ARTEX) also depend on their own sandbox components for full task execution — a successful install does not guarantee every plugin feature works.
+- Automated tests do not replace live acceptance in a real deployment; model compatibility, token cost, and real-target effectiveness depend on your configuration.
 
 ## License
 
-Licensed under the [Apache License 2.0](LICENSE); see [NOTICE](NOTICE) for attribution notices. Report security issues according to [SECURITY.md](SECURITY.md).
+Released under the [Apache License 2.0](LICENSE); attribution in [NOTICE](NOTICE). Report security issues per [SECURITY.md](SECURITY.md).
 
-> **Authorized use only.** PanghuSec is provided for education, research, and authorized security testing. Only use it against systems you own or have explicit written permission to test, within the agreed scope and applicable law. You are responsible for your own actions.
+> **Authorized use only.** PanghuSec is for education, research, and authorized security testing. Use it only on systems you own or have explicit written authorization to test, within the agreed scope and applicable law. You are responsible for your own actions.
