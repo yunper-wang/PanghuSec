@@ -142,10 +142,12 @@ npm run build
 
 ```bash
 docker compose pull && docker compose up -d   # 拉已发布 slim 镜像，不本地构建
-docker compose logs panghusec | grep -A1 'Initial admin'
 ```
 
-然后打开 **https://127.0.0.1:8080/**，用日志里打印的初始密码以 `admin` 登录。
+然后打开 **https://127.0.0.1:8080/**，以 `admin` / 初始密码 `Admin@123` 登录。
+首次登录会强制修改密码后才能使用平台（若初始账号已通过
+`PANGHU_ADMIN_PASSWORD` 设置则除外）。`--reset-admin-password` 同样重置为
+`Admin@123` 并强制修改。
 默认是自签名证书，浏览器会先报隐私警告：点**高级 → 继续前往 127.0.0.1** 一次，
 否则登录请求会被证书拦截。若 `docker compose` 不识别（没装 Compose 插件，
 Colima 常见），装一下（macOS：`brew install docker-compose`）并用
