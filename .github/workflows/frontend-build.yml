@@ -8,6 +8,11 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: frontend-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -17,6 +22,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: npm
+          cache-dependency-path: web/frontend/package-lock.json
       - name: Build React + Semi Design bundle
         run: |
           npm ci --prefix web/frontend
@@ -34,8 +41,36 @@ jobs:
           test -f web/static/i18n/en-US.json
           test -f web/static/i18n/zh-CN.json
       - run: node --test web/frontend/tests/*.test.mjs
+
+  browser-tests:
+    name: Browser regression (shard ${{ matrix.shard }}/4)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/frontend/package-lock.json
+      - run: npm ci --prefix web/frontend
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('web/frontend/package-lock.json') }}
       - name: Install Chromium for isolated UI tests
         working-directory: web/frontend
-        run: npx playwright install --with-deps chromium
-      - name: Browser regression tests
-        run: npm run --prefix web/frontend test:ui -- --reporter=line
+        run: |
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
+      - name: Browser regression tests (shard ${{ matrix.shard }}/4)
+        run: npm run --prefix web/frontend test:ui -- --reporter=line --shard=${{ matrix.shard }}/4
